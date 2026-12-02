@@ -1,0 +1,11 @@
+build/
+.gradle/
+local.properties
+*.iml
+.idea/
+.cxx/
+app/.cxx/
+app/build/
+app/src/main/assets/shieldos.zip
+shield-data/
+*.key
