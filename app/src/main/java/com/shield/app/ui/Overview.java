@@ -219,7 +219,7 @@ final class Overview extends LinearLayout {
             col.addView(head, new LayoutParams(-1, label));
             ImageView shot = new ImageView(c);
             shot.setImageBitmap(win.thumb);
-            shot.setScaleType(ImageView.ScaleType.FIT_XY);
+            shot.setScaleType(ImageView.ScaleType.CENTER_CROP);
             shot.setBackgroundColor(Theme.window());
             shot.setContentDescription("Janela: " + win.entry.name);
             shot.setElevation(Ui.dp(8));

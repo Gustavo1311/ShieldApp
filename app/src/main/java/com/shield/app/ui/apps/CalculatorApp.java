@@ -41,7 +41,10 @@ public final class CalculatorApp extends ShellApp {
             for (String k : line) {
                 boolean op = "÷×−+C()⌫".contains(k);
                 TextView b = Ui.button(c, k, k.equals("=") ? Ui.SUGGESTED : Ui.FLAT, v -> press(k));
-                b.setTextSize(24);
+                b.setTextSize(22);
+                b.setPadding(0, 0, 0, 0);  // em paisagem as teclas ficam baixas
+                b.setMinHeight(0);
+                b.setIncludeFontPadding(false);
                 if (op) b.setTextColor(Theme.accentText());
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
                 lp.setMargins(Theme.dp(4), Theme.dp(4), Theme.dp(4), Theme.dp(4));

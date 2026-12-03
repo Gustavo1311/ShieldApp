@@ -243,7 +243,7 @@ public final class Shell extends FrameLayout {
             indicators.removeAllViews();
             List<String[]> vs = v.rows(2);
             if (p.text().contains("location=on")) addIndicator(R.drawable.ic_location, "Localização ligada");
-            if (!vs.isEmpty() && vs.get(0)[1].equals("1")) addIndicator(R.drawable.ic_lock, "Cofre aberto");
+            if (!vs.isEmpty() && vs.get(0)[1].equals("1")) addIndicator(R.drawable.ic_unlock, "Cofre aberto");
             indicators.addView(battery);
         }, "vault"), "read", "/sys/kernel/privacy");
     }

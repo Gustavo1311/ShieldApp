@@ -10,7 +10,7 @@ O Android não permite que um app dê boot num kernel próprio direto no hardwar
 
 ```
 ┌──────────────────────── Shield App (Java) ────────────────────────┐
-│ MainActivity · TerminalView/TerminalEmulator · RootfsInstaller     │
+│ Interface gráfica (ui/) · Terminal · RootfsInstaller               │
 │ HAL: bateria, sensores, GPS, vibração, rede, Keystore, entropia    │
 └──────────────────────────────┬─────────────────────────────────────┘
                                │ JNI (libshieldos.so)
@@ -65,22 +65,20 @@ tools/build_rootfs.sh build/shieldos.zip
 
 ## Usando o Shield OS
 
-No primeiro boot, um assistente cria sua conta. Ela é administradora e usa `sudo`, e a conta root fica bloqueada. Comandos úteis:
+O app abre numa interface gráfica para celular inspirada no GNOME. Na primeira vez, ele baixa o sistema e pede para você criar uma conta.
 
-```text
-help                         lista os comandos
-shieldfetch                  resumo do sistema
-man security                 resumo do modelo de segurança
-vault init / unlock / lock   cofre criptografado em ~/Vault
-spi list / search / info     pacotes
-sudo spi install arq.spi     instala um pacote
-sudo fw allow example.com    libera um destino no firewall
-sudo perms grant PKG sensors concede permissão a um pacote
-sudo privacy location on     liga a localização (vem desligada)
-edit arquivo                 editor de texto (^S salva, ^Q sai)
-```
+- **Visão geral:** toque ou deslize a barra inferior para ver janelas, busca e aplicativos. Arraste um cartão para cima para fechar o app.
+- **Configurações rápidas:** toque na barra superior.
+- **Bloqueio:** acontece quando a tela apaga.
+- **Aplicativos:** Arquivos, Terminal, Programas, Configurações, Editor de Texto, Cofre, Monitor e Calculadora.
 
-O toque longo na tela abre o menu do app. Ele tem colar, copiar, tamanho da fonte, importar arquivo para `/mnt/import`, desligar e reset de fábrica.
+A interface roda com a identidade de quem fez login. Ações administrativas pedem a senha, como o `sudo`.
+
+No Terminal, `help` lista os comandos e `man security` resume o modelo de segurança.
+
+## Assinatura do APK
+
+Rode `tools/create_signing_key.sh` uma vez, antes da primeira Release. Sem a chave fixa, cada build tem outra assinatura, e o Android exige desinstalar o app (perdendo os dados) para atualizar.
 
 ## Formato `.spi`
 
