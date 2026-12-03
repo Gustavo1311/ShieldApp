@@ -69,7 +69,10 @@ O app abre numa interface gráfica para celular inspirada no GNOME. Na primeira 
 
 - **Tela inicial:** relógio e barra de aplicativos. O botão Voltar sempre termina nela.
 - **Menu de aplicativos:** o último botão da barra abre todos os aplicativos e a busca.
-- **Barra:** segure um ícone e arraste para reorganizar. Segure e solte para remover. No menu, segure um aplicativo para adicioná-lo à barra.
+- **Ícones e barra:** segure um aplicativo no menu e arraste para a tela inicial ou para a barra. Arraste de novo para reorganizar ou soltar em Remover. A barra só aparece na tela inicial.
+- **Voltar do menu:** puxe a lista de aplicativos para baixo.
+- **Contas:** em Configurações > Contas. A administradora instala, remove e muda o sistema com a senha. A comum só usa os aplicativos e os próprios arquivos.
+- **Digital e rosto:** em Configurações > Conta. Usa o que já está cadastrado no celular (Android 9+ para digital, 11+ para rosto).
 - **Janelas abertas:** toque ou deslize a linha fina no fim da tela. Arraste um cartão para cima para fechar o app.
 - **Configurações rápidas:** toque na barra superior.
 - **Bloqueio:** acontece quando a tela apaga.
@@ -133,7 +136,8 @@ Depois de instalado, um programa de pacote que tenha sido modificado não é exe
 - **Núcleo:**
   - Jaula de caminhos e permissões Unix (dono, grupo, rwx, sticky bit) checadas em toda chamada.
   - Senhas com PBKDF2-SHA256 de 100 mil iterações e atraso contra força bruta.
-  - Conta root bloqueada e uso de `sudo` restrito ao grupo `wheel`.
+  - Conta root bloqueada e uso de `sudo` restrito ao grupo `wheel` (contas administradoras).
+  - Biometria ligada a uma chave do Android Keystore. O sistema guarda só o SHA-256 de um código aleatório, e o Cofre continua pedindo a senha.
 - **Auditoria:** `/var/log/audit.log` é escrito só pelo núcleo. Nem o root consegue alterar ou apagar o log.
 - **Cofre:** usa ChaCha20-Poly1305. A chave combina a sua senha com um segredo guardado no **Android Keystore**, então o cofre não abre em outro aparelho. Aberto, o conteúdo fica só na RAM. Ele é trancado ao sair da sessão e ao desligar.
 - **Download inicial:** é a única conexão feita pelo próprio app, só por HTTPS e só para o GitHub.

@@ -75,13 +75,15 @@ final class LockScreen extends FrameLayout {
         auth.addView(message, Ui.wide(8));
         enter = Ui.button(c, T.t("Entrar"), Ui.SUGGESTED, v -> submit());
         auth.addView(enter, Ui.wide(8));
-        if (biometric() != null) auth.addView(light(Ui.button(c, T.t("Usar digital ou rosto"), Ui.FLAT, v -> scan())), Ui.wide(8));
+        android.widget.LinearLayout more = new android.widget.LinearLayout(c);
+        if (biometric() != null) more.addView(light(Ui.button(c, T.t("Digital ou rosto"), Ui.FLAT, v -> scan())), half());
         TextView other = light(Ui.button(c, T.t("Trocar de conta"), Ui.FLAT, v -> {
             shell.hideKeyboard();
             shell.switchAccount();
         }));
         other.setVisibility(GONE);
-        auth.addView(other, Ui.wide(8));
+        more.addView(other, half());
+        auth.addView(more, Ui.wide(8));
         Session.call(r -> {
             if (r.text().split("\0").length > 2) other.setVisibility(VISIBLE);
         }, "state");
@@ -90,9 +92,16 @@ final class LockScreen extends FrameLayout {
         tick();
     }
 
+    private static android.widget.LinearLayout.LayoutParams half() {
+        android.widget.LinearLayout.LayoutParams p = new android.widget.LinearLayout.LayoutParams(0, -2, 1);
+        p.setMargins(Ui.dp(3), 0, Ui.dp(3), 0);
+        return p;
+    }
+
     /** Botao sobre o papel de parede: branco em qualquer tema. */
     private static TextView light(TextView b) {
         b.setTextColor(Color.WHITE);
+        b.setPadding(Ui.dp(6), Ui.dp(8), Ui.dp(6), Ui.dp(8));
         b.setBackground(Ui.press(Ui.round(0x33FFFFFF, 12), 12, Color.WHITE));
         return b;
     }
