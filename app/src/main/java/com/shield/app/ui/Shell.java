@@ -40,6 +40,8 @@ public final class Shell extends FrameLayout {
         void importFiles(String[] types, Function<String, String> folder, Consumer<List<String>> done);
         /** Copia arquivos do Shield OS para o Android. */
         void exportFiles(List<String> paths);
+        /** Asks Android again when a permission was granted only once; false if it was refused. */
+        boolean askAgain(String permission);
         void power(int mode);
         void factoryReset();
         void restartUi();
@@ -171,19 +173,28 @@ public final class Shell extends FrameLayout {
                 int icon = getResources().getIdentifier("ic_" + d.get("icon"), "drawable", getContext().getPackageName());
                 String name = d.get(T.lang().equals("en") && d.containsKey("name.en") ? "name.en" : "name");
                 Entry a = new Entry(x[0], name == null ? x[0] : name, icon != 0 ? icon : R.drawable.ic_package,
-                        0xFF000000 | AppLoader.number(d.get("color"), 16, 0x6F8396), null, null, AppLoader.number(d.get("order"), 10, 50));
+                        0xFF000000 | AppLoader.number(d.get("color"), 16, 0x6F8396), "program".equals(d.get("type")) ? s -> new ScriptApp(s, x[0], name) : null, null, AppLoader.number(d.get("order"), 10, 50));
                 a.pkg = "app-" + x[0];
                 entries.add(a);
             }
             for (String[] x : cmds.rows(3)) {
                 Entry a = new Entry("cmd:" + x[0], x[0], R.drawable.ic_terminal, 0xFF2190A4, null, x[1], 100);
                 a.pkg = x[2];
+                a.hidden = true;  // command-line tools only show up in the Terminal
                 entries.add(a);
             }
             entries.sort((p, q) -> p.order != q.order ? p.order - q.order : p.name.compareToIgnoreCase(q.name));
             overview.rebuild();
             if (then != null) then.run();
         }, "commands"), "apps");
+    }
+
+    /** Opens a program that is still being made ("shield-tools run"), replacing its previous window. */
+    public void openProgram(String path) {
+        if (!loggedIn || lock != null) return;
+        String name = path.replaceFirst("/build/run$", "");
+        String title = name.substring(name.lastIndexOf('/') + 1);
+        closeThen("run:" + path, () -> launch(new Entry("run:" + path, title, R.drawable.ic_package, 0xFF6F8396, s -> new ScriptApp(s, path, title), null, 100), null));
     }
 
     Entry entry(String id) {
@@ -493,6 +504,8 @@ public final class Shell extends FrameLayout {
         active = want;
         if (full) fullscreen(false, false);
         if (old != null) old.paused();
+        Window t = find("terminal");
+        if (t != null && t.app == old) refreshApps();  // something may have been installed there
         if (want != null) want.resumed();
     }
 
@@ -830,6 +843,27 @@ public final class Shell extends FrameLayout {
         t.setAlpha(0);
         t.animate().alpha(1).setDuration(150).start();
         t.postDelayed(() -> removeView(t), 3200);
+    }
+
+    private boolean opening;
+
+    /** Can the app use this? If Android refused it, says so and opens the phone settings. */
+    public boolean permission(String name, String what) {
+        if (getContext().checkSelfPermission(name) == android.content.pm.PackageManager.PERMISSION_GRANTED) return true;
+        if (!platform.askAgain(name)) refused(what);
+        return false;
+    }
+
+    public void refused(String what) {
+        if (opening || lock != null || boot != null) return;
+        opening = true;
+        toast(T.t("Permissão recusada: %s. Abrindo as configurações do celular…", what));
+        postDelayed(() -> {
+            opening = false;
+            Context c = getContext();
+            c.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + c.getPackageName())));
+        }, 2200);
     }
 
     public void showKeyboard(View v) {

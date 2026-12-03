@@ -6,7 +6,7 @@ import imageio_ffmpeg
 import xml.etree.ElementTree as ET
 
 apk, rootfs, shots, release = sys.argv[1:5]
-OLD = "https://github.com/Gustavo1311/ShieldApp/releases/download/build-29/ShieldApp-build-29.apk"
+OLD = "https://github.com/Gustavo1311/ShieldApp/releases/download/build-39/ShieldApp-build-39.apk"
 PKG = "com.shield.app"
 os.makedirs(shots, exist_ok=True)
 count = 0
@@ -212,6 +212,52 @@ def launch(*extra):
     adb("shell", "am", "start", "-n", PKG + "/.MainActivity", *extra, check=True)
 
 
+def permissions(*refuse):
+    """Answers the permission dialogs of Android, refusing the ones named."""
+    asked = []
+    end = time.time() + 25
+    while time.time() < end and len(asked) < 3:
+        ns = nodes()
+        msg = " ".join(n.get("text") or "" for n in ns)
+        kind = next((k for k in ("pictures", "audio", "location") if k in msg and "allow" in msg.lower()), None)
+        if not kind or kind in asked:
+            time.sleep(0.7)
+            continue
+        if not asked: shot("permissoes")
+        want = r"don.t allow" if kind in refuse else r"while using the app"
+        b = next((n for n in ns if re.fullmatch(want, n.get("text") or "", re.I)), None)
+        if b is None: continue
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", b.get("bounds")))
+        adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+        asked.append(kind)
+        time.sleep(1)
+    need(len(asked) == 3, f"permissions asked: {asked}")
+
+
+def refused(what):
+    """A refused permission shows a message at the bottom center, then the phone settings."""
+    n = find(f"Permissão recusada: {what}. Abrindo as configurações do celular…", 6)
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+    need(abs((x1 + x2) / 2 - 540) < 12 and y1 > 1800, f"message is not at the bottom center: {n.get('bounds')}")
+    shot("permissao-recusada")
+    time.sleep(3)
+    need(b"com.android.settings" in adb("shell", "dumpsys activity activities | grep -i resumedactivity"), "phone settings did not open")
+    shot("configuracoes-do-celular")
+
+
+def term(line, wait=2):
+    adb("shell", "input", "text", "'" + line.replace(" ", "%s") + "'")
+    key("KEYCODE_ENTER")
+    time.sleep(wait)
+
+
+def exists(path, timeout=40):
+    for _ in range(timeout):
+        if b"yes" in adb("shell", f"[ -s '{DATA}/rootfs{path}' ] && echo yes"): return True
+        time.sleep(1)
+    return False
+
+
 adb("root")
 adb("wait-for-device")
 time.sleep(2)
@@ -249,6 +295,7 @@ adb("shell", "am", "force-stop", PKG)
 adb("install", "-r", release, check=True)
 put(rootfs, f"{DATA}/shieldos.zip")
 launch()
+permissions()
 unlock("segredo1")
 find("Barra: Programas")
 if on_screen("Barra: Terminal"):
@@ -256,6 +303,7 @@ if on_screen("Barra: Terminal"):
 tap(MENU)
 for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Programas", "Configurações", "Galeria", "Câmera", "Vídeo", "Música"]:
     find(a)
+need(not on_screen("sysinfo") and not on_screen("hello-shield"), "command-line tools are still in the menu")
 tap("Arquivos")
 find("Download")
 find("antiga")
@@ -267,7 +315,7 @@ tap("Abrir")
 find("Cofre aberto", 60)
 if logs():
     raise SystemExit("FALHOU: travou na atualizacao")
-step("atualiza do build-29 por cima, com conta, barra, arquivos e cofre preservados")
+step("atualiza do build-39 por cima, com conta, barra, arquivos e cofre preservados")
 adb("shell", "am", "force-stop", PKG)
 adb("uninstall", PKG, check=True)
 time.sleep(20)  # o Android ainda encerra a tarefa antiga e mataria o processo novo
@@ -281,6 +329,7 @@ find("Idioma / Language", 60)
 tap("Português")
 shot("idioma")
 tap("Continuar")
+permissions("audio", "location")
 find("Crie sua conta", 90)
 shot("conta")
 account(*PT)
@@ -431,11 +480,6 @@ step("musica continua fora do aplicativo e com a tela apagada; fechar para")
 
 # ---------- camera ----------
 app("Câmera")
-for i in range(6):
-    time.sleep(2)
-    for b in ["While using the app", "WHILE USING THE APP"]:
-        if on_screen(b):
-            tap(b)
 find("Tirar foto")
 time.sleep(3)
 shot("camera")
@@ -456,6 +500,11 @@ tap("Tirar foto")
 time.sleep(4)
 need(len(saved()) == 2, "a camera da frente nao tirou foto")
 tap("Vídeo")
+time.sleep(3)
+tap("Gravar vídeo")
+refused("microfone")
+adb("shell", "pm", "grant", PKG, "android.permission.RECORD_AUDIO", check=True)
+key("KEYCODE_BACK")
 time.sleep(3)
 x, y = center("Gravar vídeo")
 adb("shell", "input", "tap", str(x), str(y))
@@ -617,6 +666,69 @@ while not on_screen("Suas pastas"):
 find("feito")
 step("terminal na mesma sessao")
 
+# ---------- Shield Tools ----------
+for f in ["shield-tools", "shield-compiler"]:
+    put(f"{os.path.dirname(rootfs)}/packages/{f}.spi", f"{DATA}/packages/{f}.spi")
+app("Terminal")
+term("clear")
+term("hello-shield > ola.txt")
+need(exists("/home/ana/ola.txt"), "command-line tools stopped working in the Terminal")
+term("sudo spi install shield-tools")
+term("segredo1", 5)
+need(exists("/usr/bin/shield-tools") and exists("/usr/bin/shield-compiler"), "tools were not downloaded")
+shot("ferramentas-baixadas")
+term("shield-tools new contador counter")
+code = f"{DATA}/rootfs/home/ana/contador/main.shield"
+need(exists("/home/ana/contador/main.shield"), "project was not created")
+good = adb("exec-out", "cat", code)
+open("/tmp/bad.shield", "wb").write(good.replace(b"total = total + 1", b"total = totl + 1"))
+put("/tmp/bad.shield", code)
+term("clear")
+term("shield-compiler contador", 5)
+shot("erro-do-compilador")
+need(not exists("/home/ana/contador/build/run", 3), "code with a mistake was compiled")
+open("/tmp/good.shield", "wb").write(good)
+put("/tmp/good.shield", code)
+term("clear")
+term("shield-tools run contador", 5)
+find("Total: 0")
+tap("+1")
+find("Total: 1")
+shot("aplicativo-criado")
+key("KEYCODE_BACK")
+find("Terminal")
+term("shield-tools install contador", 4)
+if not exists("/usr/lib/apps/contador.run", 6): term("segredo1", 5)
+need(exists("/usr/lib/apps/contador.run"), "app was not installed")
+shot("aplicativo-instalado")
+term("clear")
+term("shield-tools new tarefas todo")
+term("shield-tools run tarefas", 5)
+write("New task", "leite")
+tap("Add")
+find("leite")
+write("New task", "pao")
+find("pao")
+shot("lista-de-tarefas")
+tap("Add")
+tap("leite")
+time.sleep(1)
+need(not on_screen("leite") and on_screen("pao"), "tapping an item did not remove it")
+home()
+tap(MENU)
+need(not on_screen("hello-shield") and not on_screen("sysinfo"), "command-line tools are in the menu")
+shot("menu-com-aplicativo-criado")
+tap("contador")
+find("Total: 0")
+tap("+1")
+find("Total: 1")
+tap("Visão geral")
+tap("Fechar contador")
+app("contador")
+find("Total: 1")
+home()
+step("Shield Tools: download, create, compiler error, run, install and open from the menu")
+
 # ---------- instalador ----------
 app("Programas")
 scroll("hello-shield")
@@ -669,6 +781,12 @@ tap("Privacidade")
 tap("Localização")
 confirm_password()
 find("Localização ligada")
+app("Terminal")
+term("location", 0)
+refused("localização")
+key("KEYCODE_BACK")
+time.sleep(2)
+app("Configurações")
 key("KEYCODE_BACK")
 tap("Aparência")
 tap("Tema escuro")
@@ -914,6 +1032,7 @@ launch("--ez", "ui_test", "true")
 find("Idioma / Language", 60)
 tap("English")
 tap("Continue")
+permissions()
 find("Create your account", 90)
 shot("en-conta")
 account(*EN)

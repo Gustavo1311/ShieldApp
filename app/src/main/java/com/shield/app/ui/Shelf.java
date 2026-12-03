@@ -46,10 +46,15 @@ final class Shelf {
     List<Shell.Entry> shown() {
         List<Shell.Entry> out = new ArrayList<>();
         for (String id : ids) {
-            Shell.Entry e = shell.entry(id);
+            Shell.Entry e = visible(id);
             if (e != null || id.equals(GAP)) out.add(e);
         }
         return out;
+    }
+
+    private Shell.Entry visible(String id) {
+        Shell.Entry e = shell.entry(id);
+        return e == null || e.hidden ? null : e;
     }
 
     boolean has(String id) { return ids.contains(id); }
@@ -84,7 +89,7 @@ final class Shelf {
         ids.remove(GAP);
         if (n >= 0) {
             int at = 0;
-            for (int seen = 0; at < ids.size() && seen < n; at++) if (shell.entry(ids.get(at)) != null) seen++;
+            for (int seen = 0; at < ids.size() && seen < n; at++) if (visible(ids.get(at)) != null) seen++;
             ids.add(at, GAP);
         }
         return !before.equals(ids);

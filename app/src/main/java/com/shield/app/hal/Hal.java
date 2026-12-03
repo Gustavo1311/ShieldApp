@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class Hal {
     public interface PermissionRequester {
-        void requestPermissions(String[] perms);
+        void refused(String permission);
     }
 
     private static Context ctx;
@@ -122,7 +122,7 @@ public final class Hal {
         boolean coarse = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         if (!fine && !coarse) {
             PermissionRequester r = requester;
-            if (r != null) r.requestPermissions(new String[] {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
+            if (r != null) r.refused(Manifest.permission.ACCESS_COARSE_LOCATION);
             return new double[0];
         }
         LocationManager lm = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
@@ -208,6 +208,39 @@ public final class Hal {
         } finally {
             if (c != null) c.disconnect();
         }
+    }
+
+    // ---------------- official packages and tools ----------------
+    public interface Official {
+        byte[] download(String name) throws java.io.IOException;
+        void openWindow(String path);
+    }
+
+    private static volatile Official official;
+    private static volatile String appKey = "";
+
+    public static void setOfficial(String key, Official o) {
+        appKey = key;
+        official = o;
+    }
+
+    public static String appKey() { return appKey; }
+
+    public static void openWindow(String path) { official.openWindow(path); }
+
+    /** Package published with this build. The installer checks its signature. */
+    public static byte[] officialPackage(String name) {
+        try {
+            return official.download(name);
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
+    /** Runs a tool whose signature was already checked. It only sees Java itself, never the app or Android. */
+    public static byte[] tool(byte[] dex, byte[] request) throws ReflectiveOperationException {
+        Class<?> c = new dalvik.system.InMemoryDexClassLoader(java.nio.ByteBuffer.wrap(dex), Object.class.getClassLoader()).loadClass("Main");
+        return (byte[]) c.getMethod("run", byte[].class).invoke(null, (Object) request);
     }
 
     // ---------------- segredo do aparelho ----------------

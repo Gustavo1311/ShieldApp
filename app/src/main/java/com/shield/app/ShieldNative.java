@@ -70,6 +70,10 @@ public final class ShieldNative {
     /** Pedido da interface. Use com.shield.app.ui.Session, que garante a thread certa. */
     public static native byte[] nativeSession(byte[][] args);
 
+    /** Next window content after version "seen"; empty on timeout, null when the program ended. */
+    public static native byte[] windowFrame(long id, int seen, int timeoutMs);
+    public static native void windowEvent(long id, byte[] event);
+
     private static native int nativeBoot(String rootfs, String data);
     private static native int nativeWait();
     private static native void nativeInput(byte[] data);

@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 #include "session.h"
+#include "appwin.h"
 
 extern "C" {
 #include "shield/kernel.h"
@@ -23,7 +24,7 @@ extern "C" {
 
 static JavaVM *g_vm = nullptr;
 static jclass g_native = nullptr, g_hal = nullptr;
-static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_random, m_fetch, m_secret;
+static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open;
 static pthread_key_t g_key;
 
 static void detach_thread(void *) {
@@ -69,6 +70,10 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     m_random = e->GetStaticMethodID(g_hal, "random", "(I)[B");
     m_fetch = e->GetStaticMethodID(g_hal, "fetch", "(Ljava/lang/String;)[B");
     m_secret = e->GetStaticMethodID(g_hal, "deviceSecret", "()[B");
+    m_package = e->GetStaticMethodID(g_hal, "officialPackage", "(Ljava/lang/String;)[B");
+    m_tool = e->GetStaticMethodID(g_hal, "tool", "([B[B)[B");
+    m_appKey = e->GetStaticMethodID(g_hal, "appKey", "()Ljava/lang/String;");
+    m_open = e->GetStaticMethodID(g_hal, "openWindow", "(Ljava/lang/String;)V");
     if (check_exc(e)) return JNI_ERR;
     return JNI_VERSION_1_6;
 }
@@ -124,6 +129,21 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_shield_app_ShieldNative_nativeS
     jbyteArray r = e->NewByteArray((jsize)res.size());
     if (r) e->SetByteArrayRegion(r, 0, (jsize)res.size(), (const jbyte *)res.data());
     return r;
+}
+
+// Windows of programs built with Shield Tools. Any thread may wait for them.
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_shield_app_ShieldNative_windowFrame(JNIEnv *e, jclass, jlong id, jint seen, jint ms) {
+    std::string f;
+    if (!appwin::wait_frame(id, seen, ms, f)) return nullptr;
+    jbyteArray r = e->NewByteArray((jsize)f.size());
+    if (r) e->SetByteArrayRegion(r, 0, (jsize)f.size(), (const jbyte *)f.data());
+    return r;
+}
+
+extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_windowEvent(JNIEnv *e, jclass, jlong id, jbyteArray data) {
+    std::string s((size_t)e->GetArrayLength(data), '\0');
+    if (!s.empty()) e->GetByteArrayRegion(data, 0, (jsize)s.size(), (jbyte *)&s[0]);
+    appwin::send(id, s);
 }
 
 // ---------------- HAL ----------------
@@ -214,24 +234,69 @@ extern "C" int hal_random(uint8_t *buf, size_t n) {
     return 0;
 }
 
-extern "C" int hal_net_fetch(const char *url, char **out, size_t *len) {
-    JNIEnv *e = env();
-    if (!e) return -ENODEV;
-    jstring u = e->NewStringUTF(url);
-    jbyteArray a = (jbyteArray)e->CallStaticObjectMethod(g_hal, m_fetch, u);
-    e->DeleteLocalRef(u);
+// copies a Java byte[] to memory the kernel frees
+static int take(JNIEnv *e, jbyteArray a, char **out, size_t *len) {
     if (check_exc(e) || !a) return -EIO;
     jsize n = e->GetArrayLength(a);
     *out = (char *)malloc((size_t)n + 1);
-    if (!*out) {
-        e->DeleteLocalRef(a);
+    if (*out) {
+        e->GetByteArrayRegion(a, 0, n, (jbyte *)*out);
+        (*out)[n] = 0;
+        *len = (size_t)n;
+    }
+    e->DeleteLocalRef(a);
+    return *out ? 0 : -ENOMEM;
+}
+
+static int fetch_with(jmethodID m, const char *arg, char **out, size_t *len) {
+    JNIEnv *e = env();
+    if (!e) return -ENODEV;
+    jstring u = e->NewStringUTF(arg);
+    jbyteArray a = (jbyteArray)e->CallStaticObjectMethod(g_hal, m, u);
+    e->DeleteLocalRef(u);
+    return take(e, a, out, len);
+}
+
+extern "C" int hal_net_fetch(const char *url, char **out, size_t *len) { return fetch_with(m_fetch, url, out, len); }
+
+extern "C" int hal_pkg_fetch(const char *name, char **out, size_t *len) { return fetch_with(m_package, name, out, len); }
+
+extern "C" int hal_tool_run(const char *dex, size_t n, const char *req, size_t rn, char **out, size_t *len) {
+    JNIEnv *e = env();
+    if (!e) return -ENODEV;
+    jbyteArray d = e->NewByteArray((jsize)n), q = e->NewByteArray((jsize)rn);
+    if (!d || !q) {
+        check_exc(e);
         return -ENOMEM;
     }
-    e->GetByteArrayRegion(a, 0, n, (jbyte *)*out);
-    (*out)[n] = 0;
-    *len = (size_t)n;
-    e->DeleteLocalRef(a);
+    e->SetByteArrayRegion(d, 0, (jsize)n, (const jbyte *)dex);
+    e->SetByteArrayRegion(q, 0, (jsize)rn, (const jbyte *)req);
+    jbyteArray a = (jbyteArray)e->CallStaticObjectMethod(g_hal, m_tool, d, q);
+    int r = take(e, a, out, len);
+    e->DeleteLocalRef(d);
+    e->DeleteLocalRef(q);
+    return r;
+}
+
+extern "C" int hal_app_key(char hex[65]) {
+    JNIEnv *e = env();
+    if (!e) return -ENODEV;
+    jstring s = (jstring)e->CallStaticObjectMethod(g_hal, m_appKey);
+    if (check_exc(e) || !s) return -ENODEV;
+    const char *c = e->GetStringUTFChars(s, nullptr);
+    snprintf(hex, 65, "%s", c);
+    e->ReleaseStringUTFChars(s, c);
+    e->DeleteLocalRef(s);
     return 0;
+}
+
+extern "C" int hal_open_window(const char *path) {
+    JNIEnv *e = env();
+    if (!e) return -ENODEV;
+    jstring p = e->NewStringUTF(path);
+    e->CallStaticVoidMethod(g_hal, m_open, p);
+    e->DeleteLocalRef(p);
+    return check_exc(e) ? -EIO : 0;
 }
 
 extern "C" int hal_device_secret(uint8_t out[32]) {

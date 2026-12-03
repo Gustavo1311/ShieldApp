@@ -459,3 +459,9 @@ Velocidade	Speed
 Tela cheia	Full screen
 Não foi possível reproduzir	Could not play
 O celular não reconhece o formato deste vídeo.	The phone does not recognize this video's format.
+localização	location
+Permissão recusada: %s. Abrindo as configurações do celular…	Permission denied: %s. Opening the phone settings…
+câmera	camera
+microfone	microphone
+O aplicativo não abriu	The app did not open
+O arquivo dele foi alterado ou não pode ser executado.	Its file was changed or cannot be run.

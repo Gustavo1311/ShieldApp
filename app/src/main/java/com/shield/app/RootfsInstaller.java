@@ -62,31 +62,49 @@ final class RootfsInstaller {
         return info;
     }
 
-    /** Baixa o zip para destino, conferindo tamanho e SHA-256. */
-    static void download(Info info, File dest, Log log) throws IOException {
-        File part = new File(dest.getPath() + ".part");
-        String url = info.url;
-        HttpURLConnection c = null;
+    private static HttpURLConnection connect(String from) throws IOException {
+        String url = from;
         for (int hop = 0; ; hop++) {
-            // so HTTPS; o GitHub redireciona para o servidor de arquivos dele
+            // HTTPS only; GitHub redirects to its file server
             if (!url.startsWith("https://") || hop > 5) throw new IOException(T.t("redirecionamento inválido"));
-            c = (HttpURLConnection) new URL(url).openConnection();
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(20000);
             c.setReadTimeout(30000);
             c.setInstanceFollowRedirects(false);
             c.setRequestProperty("User-Agent", "ShieldApp/1.0");
             int code = c.getResponseCode();
-            if (code >= 300 && code < 400 && c.getHeaderField("Location") != null) {
-                url = new URL(new URL(url), c.getHeaderField("Location")).toString();
-                c.disconnect();
-                continue;
-            }
-            if (code != 200) {
-                c.disconnect();
-                throw new IOException("HTTP " + code + " ao baixar " + info.url);
-            }
-            break;
+            if (code == 200) return c;
+            c.disconnect();
+            if (code < 300 || code >= 400 || c.getHeaderField("Location") == null) throw new IOException("HTTP " + code + " " + from);
+            url = new URL(new URL(url), c.getHeaderField("Location")).toString();
         }
+    }
+
+    /** Extra package from the same Release as the system. */
+    static byte[] fetchPackage(Context ctx, File base, String name) throws IOException {
+        File local = new File(base, "packages/" + name + ".spi");  // automated tests run before the Release exists
+        boolean debug = (ctx.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        if (debug && local.exists()) return java.nio.file.Files.readAllBytes(local.toPath());
+        String url = readInfo(ctx).url;
+        HttpURLConnection c = connect(url.substring(0, url.lastIndexOf('/') + 1) + name + ".spi");
+        try (InputStream in = c.getInputStream()) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[65536];
+            int r;
+            while ((r = in.read(buf)) > 0) {
+                out.write(buf, 0, r);
+                if (out.size() > 8 * 1024 * 1024) throw new IOException(T.t("arquivo maior que o esperado"));
+            }
+            return out.toByteArray();
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    /** Baixa o zip para destino, conferindo tamanho e SHA-256. */
+    static void download(Info info, File dest, Log log) throws IOException {
+        File part = new File(dest.getPath() + ".part");
+        HttpURLConnection c = connect(info.url);
         MessageDigest md = sha256();
         long total = 0;
         int lastPct = -1;

@@ -1,5 +1,6 @@
 package com.shield.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.ContentValues;
@@ -7,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -113,6 +115,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     private File baseDir() { return new File(getFilesDir(), "shieldos"); }
 
     private void startSystem() {
+        askPermissions();
         shell.bootProgress(T.t("Iniciando…"), -1);
         if (bootThread != null && bootThread.isAlive()) return;
         File base = baseDir();
@@ -144,6 +147,13 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
             }
             onUi(a -> {
                 a.shell.appKey(key);
+                Hal.setOfficial(key, new Hal.Official() {
+                    @Override
+                    public byte[] download(String name) throws IOException { return RootfsInstaller.fetchPackage(app, base, name); }
+
+                    @Override
+                    public void openWindow(String path) { onUi(m -> m.shell.openProgram(path)); }
+                });
                 a.shell.bootProgress(T.t("Iniciando serviços…"), -1);
             });
             File data = new File(base, "private");
@@ -399,7 +409,32 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     }
 
     @Override
-    public void requestPermissions(String[] perms) { ui.post(() -> requestPermissions(perms, REQ_PERMS)); }
+    public void refused(String permission) { ui.post(() -> shell.permission(permission, T.t("localização"))); }
+
+    private android.content.SharedPreferences granted() { return getSharedPreferences("permissions", MODE_PRIVATE); }
+
+    /** Asked once, when the app opens for the first time. */
+    private void askPermissions() {
+        if (granted().getBoolean("asked", false)) return;
+        granted().edit().putBoolean("asked", true).apply();
+        requestPermissions(new String[] {Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO,
+                Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_PERMS);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] names, int[] results) {
+        android.content.SharedPreferences.Editor e = granted().edit();
+        for (int i = 0; i < names.length; i++) e.putBoolean(names[i], results[i] == PackageManager.PERMISSION_GRANTED);
+        e.apply();
+    }
+
+    @Override
+    public boolean askAgain(String permission) {
+        if (!granted().getBoolean(permission, false)) return false;
+        granted().edit().remove(permission).apply();
+        requestPermissions(new String[] {permission}, REQ_PERMS);
+        return true;
+    }
 
     @Override
     protected void onDestroy() {
