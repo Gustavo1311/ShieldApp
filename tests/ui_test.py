@@ -26,7 +26,7 @@ def shot(name):
 
 
 def nodes():
-    adb("shell", "uiautomator", "dump", "/sdcard/u.xml")
+    adb("shell", "rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml")
     raw = adb("exec-out", "cat", "/sdcard/u.xml").decode("utf-8", "replace")
     try:
         return list(ET.fromstring(raw).iter("node"))
@@ -181,7 +181,9 @@ find("Cofre aberto", 60)
 if logs():
     raise SystemExit("FALHOU: travou na atualizacao")
 step("atualiza do build-8 por cima, com conta, arquivos e cofre preservados")
+adb("shell", "am", "force-stop", PKG)
 adb("uninstall", PKG, check=True)
+time.sleep(20)  # o Android ainda encerra a tarefa antiga e mataria o processo novo
 
 # ---------- instalacao nova ----------
 adb("install", "-r", apk, check=True)
