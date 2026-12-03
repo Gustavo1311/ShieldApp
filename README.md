@@ -67,7 +67,7 @@ tools/build_rootfs.sh build/shieldos.zip
 
 O app abre numa interface gráfica para celular inspirada no GNOME. Na primeira vez, ele pergunta o idioma (português ou inglês), baixa o sistema e pede conta, aparência e opções de privacidade.
 
-- **Tela inicial:** relógio e barra de aplicativos. O botão Voltar sempre termina nela.
+- **Tela inicial:** relógio e barra de aplicativos. O botão Voltar leva para onde o aplicativo foi aberto: o menu, a tela inicial ou outro aplicativo.
 - **Menu de aplicativos:** o último botão da barra abre todos os aplicativos e a busca.
 - **Ícones e barra:** segure um aplicativo no menu e arraste para a tela inicial ou para a barra. Arraste de novo para reorganizar ou soltar em Remover. A barra só aparece na tela inicial.
 - **Voltar do menu:** puxe a lista de aplicativos para baixo.
@@ -78,7 +78,10 @@ O app abre numa interface gráfica para celular inspirada no GNOME. Na primeira 
 - **Bloqueio:** acontece quando a tela apaga.
 - **Arquivos:** separa Download, Mídia e Documentos, extrai `.zip`, `.tar` e `.tar.gz` e compacta em `.zip`.
 - **Instalador:** abrir um `.spi` mostra o que ele pede e pergunta a pasta de instalação.
-- **Aplicativos:** Arquivos, Terminal, Editor de Texto, Cofre, Monitor e Calculadora são pacotes `.spi` (`packages/app-*`), que dá para remover e reinstalar em Programas. Os atalhos ficam em `/usr/share/applications` e o código em `/usr/lib/apps`. Programas, Configurações e o Instalador ficam no APK.
+- **Galeria:** fotos e vídeos do Shield OS em álbuns, que são pastas dentro de `Midia`. Importa do celular e salva cópias nele.
+- **Câmera:** fotos e vídeos com flash, zoom, foco por toque, temporizador e grade. A localização nunca é gravada.
+- **Vídeo e Música:** a música continua com a tela apagada.
+- **Aplicativos:** Arquivos, Terminal, Editor de Texto, Cofre, Monitor, Calculadora, Galeria, Câmera, Vídeo e Música são pacotes `.spi` (`packages/app-*`), que dá para remover e reinstalar em Programas. Os atalhos ficam em `/usr/share/applications` e o código em `/usr/lib/apps`. Programas, Configurações e o Instalador ficam no APK.
 
 Aplicativos com janela só abrem se forem assinados com a chave do projeto, cuja parte pública fica gravada no APK.
 

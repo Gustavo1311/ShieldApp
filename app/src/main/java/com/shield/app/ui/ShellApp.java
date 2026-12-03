@@ -56,6 +56,7 @@ public abstract class ShellApp {
         final TextView title, subtitle;
         final ImageView back;
         final LinearLayout actions;
+        private final View bar;
         public final FrameLayout body;
         /** Retorna true se a pagina tratou o Voltar sozinha. */
         public BooleanSupplier onBack;
@@ -64,6 +65,7 @@ public abstract class ShellApp {
             root = Ui.column(c);
             root.setBackgroundColor(Theme.window());
             FrameLayout bar = new FrameLayout(c);
+            this.bar = bar;
             bar.setBackgroundColor(Theme.sidebar());
             LinearLayout names = Ui.column(c);
             names.setGravity(Gravity.CENTER);
@@ -92,6 +94,12 @@ public abstract class ShellApp {
         public Page body(View v) {
             body.removeAllViews();
             body.addView(v, new FrameLayout.LayoutParams(-1, -1));
+            return this;
+        }
+
+        /** Sem barra de titulo, para imagens em tela cheia. */
+        public Page plain(boolean on) {
+            bar.setVisibility(on ? View.GONE : View.VISIBLE);
             return this;
         }
 

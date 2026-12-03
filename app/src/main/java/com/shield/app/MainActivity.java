@@ -2,6 +2,7 @@ package com.shield.app;
 
 import android.app.Activity;
 import android.content.BroadcastReceiver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -12,6 +13,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
+import android.provider.DocumentsContract;
+import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.WindowInsets;
@@ -20,17 +24,25 @@ import android.view.WindowManager;
 
 import com.shield.app.hal.Biometric;
 import com.shield.app.hal.Hal;
+import com.shield.app.ui.Media;
+import com.shield.app.ui.Session;
 import com.shield.app.ui.Shell;
 import com.shield.app.ui.T;
 import com.shield.app.ui.Theme;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 /** Instala e inicia o Shield OS e hospeda a interface grafica. */
 public final class MainActivity extends Activity implements Shell.Platform, Hal.PermissionRequester {
-    private static final int REQ_FILE = 41, REQ_PERMS = 42;
+    private static final int REQ_FILE = 41, REQ_PERMS = 42, REQ_IMPORT = 43, REQ_EXPORT = 44;
     private static final int MAX_IMPORT = 32 * 1024 * 1024;
 
     private static Thread bootThread;
@@ -40,6 +52,9 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     private final Handler ui = new Handler(Looper.getMainLooper());
     private Shell shell;
     private Shell.Picked picked;
+    private Function<String, String> importFolder;
+    private Consumer<List<String>> importDone;
+    private List<String> exports;
 
     private final BroadcastReceiver screenOff = new BroadcastReceiver() {
         @Override
@@ -201,15 +216,22 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     @Override
     protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
+        if (result == RESULT_OK && data != null && req == REQ_IMPORT && importFolder != null) {
+            List<Uri> uris = new ArrayList<>();
+            if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
+            else if (data.getData() != null) uris.add(data.getData());
+            importAll(uris, importFolder, importDone);
+            return;
+        }
+        if (result == RESULT_OK && data != null && req == REQ_EXPORT && exports != null) {
+            exportAll(exports, data.getData());
+            return;
+        }
         if (req != REQ_FILE || result != RESULT_OK || data == null || data.getData() == null || picked == null) return;
         Uri uri = data.getData();
         Shell.Picked cb = picked;
         new Thread(() -> {
-            String name = "arquivo";
-            try (Cursor c = getContentResolver().query(uri, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-                if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0).replace('/', '_');
-            } catch (RuntimeException ignored) {
-            }
+            String name = nameOf(uri);
             try (InputStream in = getContentResolver().openInputStream(uri)) {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 byte[] buf = new byte[65536];
@@ -226,7 +248,146 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         }).start();
     }
 
+    private String nameOf(Uri uri) {
+        try (Cursor c = getContentResolver().query(uri, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0).replace('/', '_');
+        } catch (RuntimeException ignored) {
+        }
+        return "arquivo";
+    }
+
+    @Override
+    public void importFiles(String[] types, Function<String, String> folder, Consumer<List<String>> done) {
+        importFolder = folder;
+        importDone = done;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(types.length == 1 ? types[0] : "*/*");
+        if (types.length > 1) i.putExtra(Intent.EXTRA_MIME_TYPES, types);
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        startActivityForResult(i, REQ_IMPORT);
+    }
+
+    private static void copy(InputStream in, OutputStream out) throws IOException {
+        byte[] buf = new byte[262144];
+        int r;
+        while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
+    }
+
+    private void importAll(List<Uri> uris, Function<String, String> folder, Consumer<List<String>> done) {
+        shell.toast(uris.size() == 1 ? T.t("Importando…") : T.t("Importando %s arquivos…", uris.size()));
+        new Thread(() -> {
+            List<String> saved = new ArrayList<>();
+            String error = null;
+            for (Uri u : uris) {
+                String n = nameOf(u), path = Media.unused(folder.apply(n), n);
+                try (InputStream in = getContentResolver().openInputStream(u)) {
+                    try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(Session.open(path, true))) {
+                        copy(in, out);
+                    } catch (Session.OpenError e) {
+                        if (e.status != Session.EXDEV) throw e;
+                        // cofre e pastas temporarias ficam so na memoria: vao de uma vez, com limite
+                        ByteArrayOutputStream all = new ByteArrayOutputStream();
+                        byte[] buf = new byte[65536];
+                        int r;
+                        while ((r = in.read(buf)) > 0) {
+                            all.write(buf, 0, r);
+                            if (all.size() > MAX_IMPORT) throw new IOException(T.t("o limite é 32 MB"));
+                        }
+                        Session.Result w = Session.now("write", path, all.toByteArray());
+                        if (!w.ok()) throw new IOException(w.error());
+                    }
+                    saved.add(path);
+                } catch (Exception e) {
+                    if (!(e instanceof Session.OpenError)) Session.now("run", "", "rm", "-f", "--", path);
+                    error = e.getMessage();
+                }
+            }
+            String err = error;
+            ui.post(() -> {
+                if (err != null) shell.toast(T.t("Não foi possível importar: %s", err));
+                done.accept(saved);
+            });
+        }, "importar").start();
+    }
+
+    @Override
+    public void exportFiles(List<String> paths) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            exportAll(paths, null);
+            return;
+        }
+        exports = paths;
+        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_EXPORT);
+    }
+
+    /** Sem pasta escolhida, cada tipo vai para a pasta publica dele (Pictures, Movies, Music ou Download). */
+    private void exportAll(List<String> paths, Uri tree) {
+        new Thread(() -> {
+            String error = null;
+            for (String p : paths) {
+                String name = p.substring(p.lastIndexOf('/') + 1), mime = Media.mime(name);
+                Uri to = null;
+                try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(Session.open(p, false))) {
+                    to = tree != null ? DocumentsContract.createDocument(getContentResolver(),
+                            DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)), mime, name) : publicFile(name, mime);
+                    if (to == null) throw new IOException(name);
+                    try (OutputStream out = getContentResolver().openOutputStream(to)) {
+                        copy(in, out);
+                    }
+                    if (tree == null) {
+                        ContentValues v = new ContentValues();
+                        v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                        getContentResolver().update(to, v, null, null);
+                    }
+                } catch (Exception e) {
+                    error = e.getMessage();
+                    if (to != null && tree == null) getContentResolver().delete(to, null, null);
+                }
+            }
+            String err = error;
+            ui.post(() -> shell.toast(err != null ? T.t("Não foi possível salvar: %s", err) : T.t("Salvo no celular, na pasta Shield OS")));
+        }, "exportar").start();
+    }
+
+    private Uri publicFile(String name, String mime) {
+        Uri base;
+        String dir;
+        if (mime.startsWith("image/")) {
+            base = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+            dir = "Pictures";
+        } else if (mime.startsWith("video/")) {
+            base = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
+            dir = "Movies";
+        } else if (mime.startsWith("audio/")) {
+            base = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+            dir = "Music";
+        } else {
+            if (Build.VERSION.SDK_INT < 29) return null;
+            base = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+            dir = "Download";
+        }
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, dir + "/Shield OS");
+        v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        return getContentResolver().insert(base, v);
+    }
+
     // ---------------- ciclo de vida ----------------
+
+    @Override
+    protected void onPause() {
+        shell.away(true);
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        shell.away(false);
+    }
 
     @Override
     public void onBackPressed() { shell.back(); }

@@ -67,9 +67,10 @@ public final class SettingsApp extends ShellApp {
         Page p = reuse != null ? reuse : page(T.t("Privacidade"));
         if (reuse == null) detail(p);
         Session.call(r -> {
-            String[][] k = {{"location", T.t("Localização"), T.t("GPS e redes próximas")}, {"sensors", T.t("Sensores"), T.t("Movimento, luz e bússola")},
+            String[][] k = {{"location", T.t("Localização"), T.t("GPS e redes próximas")},
+                    {"camera", T.t("Câmera"), T.t("Fotos e vídeos")}, {"microphone", T.t("Microfone"), T.t("Som dos vídeos")}, {"sensors", T.t("Sensores"), T.t("Movimento, luz e bússola")},
                     {"net", T.t("Rede"), T.t("Acesso à internet")}, {"vibrator", T.t("Vibração"), ""}};
-            int[] ic = {R.drawable.ic_location, R.drawable.ic_sensors, R.drawable.ic_net, R.drawable.ic_vibrator};
+            int[] ic = {R.drawable.ic_location, R.drawable.ic_camera, R.drawable.ic_mic, R.drawable.ic_sensors, R.drawable.ic_net, R.drawable.ic_vibrator};
             Ui.Group g = new Ui.Group(c, T.t("Acesso ao aparelho"), T.t("Desligado aqui, nenhum programa consegue usar."));
             for (int i = 0; i < k.length; i++) {
                 String key = k[i][0];

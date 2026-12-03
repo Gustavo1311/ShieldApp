@@ -141,17 +141,18 @@ final class BootScreen extends ScrollView {
     private void privacy(String user, String pass) {
         Context c = getContext();
         step(4, T.t("Privacidade"), T.t("Escolha o que os programas podem usar. Desligado aqui, nenhum consegue."));
-        String[] keys = {"location", "sensors", "net", "vibrator"}, names = {T.t("Localização"), T.t("Sensores"), T.t("Rede"), T.t("Vibração")};
-        int[] icons = {R.drawable.ic_location, R.drawable.ic_sensors, R.drawable.ic_net, R.drawable.ic_vibrator};
-        boolean[] on = {false, true, true, true}, start = on.clone();
+        String[][] keys = Shell.PRIVACY;
+        boolean[] on = new boolean[keys.length];
+        for (int i = 0; i < on.length; i++) on[i] = !keys[i][0].equals("location");
+        boolean[] start = on.clone();
         Ui.Group g = new Ui.Group(c, null, null);
         for (int i = 0; i < keys.length; i++) {
             int n = i;
-            g.add(Ui.switchRow(c, icons[i], names[i], null, on[i], v -> on[n] = v));
+            g.add(Ui.switchRow(c, Shell.PRIVACY_ICONS[i], T.t(keys[i][1]), null, on[i], v -> on[n] = v));
         }
         col.addView(g, Ui.wide(24));
         col.addView(Ui.button(c, T.t("Começar a usar"), Ui.SUGGESTED, v -> {
-            for (int i = 0; i < keys.length; i++) if (on[i] != start[i]) Session.call(null, "admin", pass, "", "privacy", keys[i], on[i] ? "on" : "off");
+            for (int i = 0; i < keys.length; i++) if (on[i] != start[i]) Session.call(null, "admin", pass, "", "privacy", keys[i][0], on[i] ? "on" : "off");
             shell.unlocked(user);
         }), Ui.wide(16));
     }

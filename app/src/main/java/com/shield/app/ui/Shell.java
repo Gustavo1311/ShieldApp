@@ -36,6 +36,10 @@ public final class Shell extends FrameLayout {
     /** O que so a Activity pode fazer. */
     public interface Platform {
         void pickFile(Picked cb);
+        /** Copia arquivos do Android para o Shield OS. folder: pasta de destino para cada nome. */
+        void importFiles(String[] types, Function<String, String> folder, Consumer<List<String>> done);
+        /** Copia arquivos do Shield OS para o Android. */
+        void exportFiles(List<String> paths);
         void power(int mode);
         void factoryReset();
         void restartUi();
@@ -65,6 +69,8 @@ public final class Shell extends FrameLayout {
         Entry entry;
         ShellApp app;
         Bitmap thumb;
+        Window from;  // aplicativo que abriu este; null se foi a tela inicial ou o menu
+        int mode = Overview.HOME;
     }
 
     public final Platform platform;
@@ -72,6 +78,8 @@ public final class Shell extends FrameLayout {
     final List<Window> windows = new ArrayList<>();
     final FrameLayout windowHost;
     Window current, last;
+    private ShellApp active;  // quem esta na tela, desbloqueado e em primeiro plano
+    private boolean away, full;
     boolean loggedIn;
     private String user = "";
     private final Overview overview;
@@ -254,7 +262,7 @@ public final class Shell extends FrameLayout {
 
     private void place() {
         LayoutParams main = new LayoutParams(-1, -1);
-        main.topMargin = barHeight;
+        main.topMargin = full ? 0 : barHeight;
         main.bottomMargin = handle.getVisibility() == VISIBLE ? Ui.dp(26) : 0;
         overview.setLayoutParams(main);
         windowHost.setLayoutParams(new LayoutParams(main));
@@ -287,11 +295,12 @@ public final class Shell extends FrameLayout {
                 for (Rect q : cut.getBoundingRects()) if (q.top == 0 && q.left < mid + Ui.dp(40) && q.right > mid - Ui.dp(40)) centered = true;
             }
         }
+        if (full && !ime) l = r = b = 0;
         setPadding(l, 0, r, b);
         barHeight = Math.max(Ui.dp(36), top);
         // furo da camera no meio: o relogio vai para a esquerda
         clock.setLayoutParams(new LayoutParams(-2, -1, centered ? Gravity.START : Gravity.CENTER));
-        handle.setVisibility(ime ? GONE : VISIBLE);
+        handle.setVisibility(ime || full || lock != null || boot != null ? GONE : VISIBLE);
         place();
         return in;
     }
@@ -411,6 +420,7 @@ public final class Shell extends FrameLayout {
         nextUser = who;
         for (Window w : windows) w.app.closed();
         windows.clear();
+        Media.forget();
         Session.call(r -> {
             com.shield.app.ShieldNative.emulator().clear();
             platform.restartUi();
@@ -434,6 +444,7 @@ public final class Shell extends FrameLayout {
         handle.setVisibility(GONE);
         clock.setVisibility(GONE);
         invalidate();
+        sync();
     }
 
     public void lock() {
@@ -464,6 +475,40 @@ public final class Shell extends FrameLayout {
             notice = null;
         }
         refreshStatus();
+        sync();
+    }
+
+    /** O Android escondeu ou mostrou o Shield App. */
+    public void away(boolean v) {
+        away = v;
+        sync();
+    }
+
+    /** Avisa o aplicativo que saiu da tela e o que entrou. */
+    private void sync() {
+        ShellApp want = current != null && lock == null && boot == null && !away ? current.app : null;
+        if (want == active) return;
+        ShellApp old = active;
+        active = want;
+        if (full) fullscreen(false, false);
+        if (old != null) old.paused();
+        if (want != null) want.resumed();
+    }
+
+    /** Esconde as barras enquanto o aplicativo atual estiver na tela. */
+    public void fullscreen(boolean on, boolean landscape) {
+        if (full == on) return;
+        full = on;
+        bar.setVisibility(on ? GONE : VISIBLE);
+        handle.setVisibility(on || lock != null ? GONE : VISIBLE);
+        ((android.app.Activity) getContext()).setRequestedOrientation(on && landscape
+                ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        if (Build.VERSION.SDK_INT >= 30 && getWindowInsetsController() != null) {
+            if (on) getWindowInsetsController().hide(WindowInsets.Type.navigationBars());
+            else getWindowInsetsController().show(WindowInsets.Type.navigationBars());
+        }
+        place();
+        requestApplyInsets();
     }
 
     public String user() { return user; }
@@ -512,15 +557,26 @@ public final class Shell extends FrameLayout {
             app.start();
             windows.add(w);
         }
+        if (w != current) origin(w);
         focus(w);
         if (arg != null) w.app.open(arg);
     }
 
+    /** Guarda de onde o aplicativo foi aberto, para o Voltar. */
+    private void origin(Window w) {
+        for (Window x = current; x != null; x = x.from) if (x == w) return;  // voltando a quem abriu o atual
+        w.from = current;
+        if (current == null) w.mode = overview.mode() == Overview.APPS ? Overview.APPS : Overview.HOME;
+    }
+
+    /** Sai do aplicativo atual para onde ele foi aberto. */
+    private void leaveToOrigin(Window w) {
+        if (w.from != null) focus(w.from);
+        else leave(w.mode);
+    }
+
     void focus(Window w) {
-        if (current != null && current != w) {
-            snapshot(current);
-            current.app.paused();
-        }
+        if (current != null && current != w) snapshot(current);
         current = last = w;
         windowHost.removeAllViews();
         windowHost.addView(w.app.host, new LayoutParams(-1, -1));
@@ -532,7 +588,7 @@ public final class Shell extends FrameLayout {
         windowHost.setScaleY(0.92f);
         windowHost.animate().alpha(1).scaleX(1).scaleY(1).setDuration(180).setListener(null).start();
         invalidate();
-        w.app.resumed();
+        sync();
     }
 
     private void snapshot(Window w) {
@@ -558,8 +614,8 @@ public final class Shell extends FrameLayout {
             return;
         }
         snapshot(current);
-        current.app.paused();
         current = null;
+        sync();
         windowHost.animate().alpha(0).scaleX(0.7f).scaleY(0.7f).setDuration(160).withEndAction(() -> {
             if (current == null) windowHost.setVisibility(GONE);
         }).start();
@@ -579,17 +635,19 @@ public final class Shell extends FrameLayout {
 
     private void close(Window w, Runnable then) {
         w.app.confirmClose(() -> {
+            boolean front = current == w;
+            if (front) leaveToOrigin(w);
             w.app.closed();
             windows.remove(w);
-            if (current == w) {
-                current = null;
-                windowHost.removeAllViews();
-                windowHost.setVisibility(GONE);
-                overview.setVisibility(VISIBLE);
-                overview.show(Overview.HOME);
-                invalidate();
+            for (Window x : windows) if (x.from == w) {
+                x.from = w.from;
+                x.mode = w.mode;
             }
-            if (current == null) overview.rebuild();
+            if (current == null) {
+                // fechou a ultima janela aberta: volta para onde ela foi aberta
+                if (!front && windows.isEmpty() && overview.mode() == Overview.WINDOWS) overview.show(w.mode);
+                else overview.rebuild();
+            }
             if (then != null) then.run();
         });
     }
@@ -633,7 +691,7 @@ public final class Shell extends FrameLayout {
         else if (lock != null) lock.back();
         else if (boot != null) return;
         else if (current != null) {
-            if (!current.app.back()) showHome();
+            if (!current.app.back()) leaveToOrigin(current);
         } else if (overview.mode() != Overview.HOME) overview.show(Overview.HOME);
     }
 
@@ -823,6 +881,10 @@ public final class Shell extends FrameLayout {
         admin(T.t("Para mudar os interruptores de privacidade."), r -> {
             if (!r.ok() && r.status != Session.EACCES) toast(r.error());
             refreshStatus();
+            if (active != null && (key.equals("camera") || key.equals("microphone"))) {  // vale na hora
+                active.paused();
+                active.resumed();
+            }
             after.run();
         }, "privacy", key, on ? "on" : "off");
     }
@@ -853,8 +915,8 @@ public final class Shell extends FrameLayout {
 
     // ---------------- configuracoes rapidas ----------------
 
-    private static final String[][] PRIVACY = /* traduzir */ {{"location", "Localização"}, {"sensors", "Sensores"}, {"net", "Rede"}, {"vibrator", "Vibração"}};
-    private static final int[] PRIVACY_ICONS = {R.drawable.ic_location, R.drawable.ic_sensors, R.drawable.ic_net, R.drawable.ic_vibrator};
+    static final String[][] PRIVACY = /* traduzir */ {{"location", "Localização"}, {"camera", "Câmera"}, {"microphone", "Microfone"}, {"sensors", "Sensores"}, {"net", "Rede"}, {"vibrator", "Vibração"}};
+    static final int[] PRIVACY_ICONS = {R.drawable.ic_location, R.drawable.ic_camera, R.drawable.ic_mic, R.drawable.ic_sensors, R.drawable.ic_net, R.drawable.ic_vibrator};
 
     private void quickSettings() {
         Session.call(r -> {

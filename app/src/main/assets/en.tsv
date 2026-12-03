@@ -352,3 +352,110 @@ Todos os arquivos e o cofre dela serão apagados para sempre.	All of its files a
 Para apagar a conta.	To delete the account.
 Conta apagada	Account deleted
 Só uma conta administradora instala e remove programas.	Only an administrator account can install and remove programs.
+Importando…	Importing…
+Importando %s arquivos…	Importing %s files…
+Salvo no celular, na pasta Shield OS	Saved to the phone, in the Shield OS folder
+Música	Music
+Anterior	Previous
+Pausar	Pause
+Tocar	Play
+Próxima	Next
+Câmera	Camera
+Microfone	Microphone
+Fotos e vídeos	Photos and videos
+Som dos vídeos	Sound in videos
+Imagem da câmera	Camera image
+Brilho	Brightness
+Temporizador desligado	Timer off
+Temporizador de %s segundos	%s second timer
+Grade	Grid
+Formato e resolução	Format and resolution
+Última foto	Last photo
+Trocar de câmera	Switch camera
+Pausar gravação	Pause recording
+Flash desligado	Flash off
+Flash automático	Auto flash
+Flash ligado	Flash on
+Lanterna	Flashlight
+Continuar gravação	Resume recording
+Tirar foto	Take photo
+Parar gravação	Stop recording
+Gravar vídeo	Record video
+Vídeo	Video
+Foto	Photo
+Câmera desligada	Camera off
+A câmera está desligada na privacidade do Shield OS.	The camera is off in Shield OS privacy settings.
+Sem permissão	No permission
+O Android não liberou a câmera para o Shield App.	Android has not allowed Shield App to use the camera.
+Permitir	Allow
+Nenhuma câmera	No camera
+Este aparelho não tem câmera.	This device has no camera.
+Não foi possível abrir a câmera	Could not open the camera
+A câmera está em uso por outro aplicativo	The camera is in use by another app
+Esta câmera não tem flash	This camera has no flash
+Resolução do vídeo	Video resolution
+Formato da foto	Photo format
+A foto falhou. Tente de novo.	The photo failed. Try again.
+Não foi possível gravar	Could not record
+Gravando sem som: o microfone está desligado	Recording without sound: the microphone is off
+%s arquivos importados	%s files imported
+Galeria	Gallery
+Novo álbum	New album
+Álbuns	Albums
+Tudo	All
+1 item	1 item
+%s itens	%s items
+Nenhuma foto ainda	No photos yet
+Tire uma foto com a Câmera ou importe do Android.	Take a photo with Camera or import from Android.
+Nenhum álbum	No albums
+Crie um álbum com o botão acima.	Create an album with the button above.
+Opções do álbum	Album options
+Renomear álbum	Rename album
+Apagar álbum	Delete album
+Nome do álbum	Album name
+Apagar o álbum “%s”?	Delete the album “%s”?
+%s serão apagados. Não é possível desfazer.	%s will be deleted. This can't be undone.
+Mover para álbum	Move to album
+Copiar para álbum	Copy to album
+Salvar no celular	Save to phone
+Copiado para %s	Copied to %s
+Movido para %s	Moved to %s
+Salvar no celular?	Save to phone?
+Outros aplicativos do Android poderão ver a cópia.	Other Android apps will be able to see the copy.
+Nome	Name
+Formato	Format
+Tamanho	Size
+Resolução	Resolution
+Duração	Duration
+Data	Date
+Pasta	Folder
+gravada no arquivo	stored in the file
+não gravada	not stored
+Informações	Information
+Reproduzir	Play
+%s (não foi possível abrir)	%s (could not open)
+Buscar músicas	Search music
+Músicas	Songs
+Artistas	Artists
+Não foi possível tocar %s	Could not play %s
+Nenhuma música ainda	No music yet
+Nada encontrado	Nothing found
+Importe suas músicas com o botão acima.	Import your music with the button above.
+Desconhecido	Unknown
+1 música	1 song
+%s músicas	%s songs
+Tocando agora	Now playing
+Posição	Position
+Aleatório	Shuffle
+Repetir	Repeat
+Repetir todas	Repeat all
+Repetir esta música	Repeat this song
+Sem repetir	Repeat off
+Nenhum vídeo ainda	No videos yet
+Grave um vídeo com a Câmera ou importe do Android.	Record a video with Camera or import from Android.
+Voltar 10 segundos	Back 10 seconds
+Avançar 10 segundos	Forward 10 seconds
+Velocidade	Speed
+Tela cheia	Full screen
+Não foi possível reproduzir	Could not play
+O celular não reconhece o formato deste vídeo.	The phone does not recognize this video's format.

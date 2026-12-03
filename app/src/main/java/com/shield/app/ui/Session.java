@@ -6,16 +6,20 @@ import android.os.Looper;
 
 import com.shield.app.ShieldNative;
 
+import android.os.ParcelFileDescriptor;
+
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * Fala com o sistema em nome do usuario que fez login.
  * O nucleo liga a identidade a UMA thread, por isso todos os pedidos passam por ela.
  */
 public final class Session {
-    public static final int EPERM = -1, ENOENT = -2, EACCES = -13, EEXIST = -17, EINVAL = -22, EFBIG = -27;
+    public static final int EPERM = -1, ENOENT = -2, EACCES = -13, EEXIST = -17, EINVAL = -22, EFBIG = -27, EXDEV = -18;
 
     public interface Callback {
         void done(Result r);
@@ -91,14 +95,61 @@ public final class Session {
 
     private Session() {}
 
-    /** args: String ou byte[]. O retorno chega na thread principal. */
-    public static void call(Callback cb, Object... args) {
+    private static byte[][] pack(Object[] args) {
         byte[][] a = new byte[args.length][];
         for (int i = 0; i < args.length; i++)
             a[i] = args[i] instanceof byte[] ? (byte[]) args[i] : String.valueOf(args[i]).getBytes(StandardCharsets.UTF_8);
+        return a;
+    }
+
+    private static Result run(byte[][] a) { return new Result(ShieldNative.isBooted() ? ShieldNative.nativeSession(a) : null); }
+
+    /** args: String ou byte[]. O retorno chega na thread principal. */
+    public static void call(Callback cb, Object... args) {
+        byte[][] a = pack(args);
         worker.post(() -> {
-            Result r = new Result(ShieldNative.isBooted() ? ShieldNative.nativeSession(a) : null);
+            Result r = run(a);
             if (cb != null) main.post(() -> cb.done(r));
         });
+    }
+
+    /** Espera a resposta. So para threads de apoio, nunca na principal. */
+    public static Result now(Object... args) {
+        byte[][] a = pack(args);
+        Result[] r = new Result[1];
+        CountDownLatch done = new CountDownLatch(1);
+        worker.post(() -> {
+            try {
+                r[0] = run(a);
+            } finally {
+                done.countDown();
+            }
+        });
+        try {
+            done.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new Result(null);
+        }
+        return r[0];
+    }
+
+    /** Abre um arquivo do Shield OS para leitura ou gravacao direta. Nunca na thread principal. */
+    public static ParcelFileDescriptor open(String path, boolean write) throws IOException {
+        Result r = now("fd", path, write ? "w" : "");
+        if (!r.ok()) throw new OpenError(r);
+        return adopt(r);
+    }
+
+    /** Descritor devolvido por uma chamada "fd" que deu certo. Quem recebe precisa fechar. */
+    public static ParcelFileDescriptor adopt(Result r) { return ParcelFileDescriptor.adoptFd(Integer.parseInt(r.text())); }
+
+    public static final class OpenError extends IOException {
+        public final int status;
+
+        OpenError(Result r) {
+            super(r.error());
+            status = r.status;
+        }
     }
 }

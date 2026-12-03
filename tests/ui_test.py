@@ -5,7 +5,7 @@ import os, re, subprocess, sys, time, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 
 apk, rootfs, shots, release = sys.argv[1:5]
-OLD = "https://github.com/Gustavo1311/ShieldApp/releases/download/build-23/ShieldApp-build-23.apk"
+OLD = "https://github.com/Gustavo1311/ShieldApp/releases/download/build-29/ShieldApp-build-29.apk"
 PKG = "com.shield.app"
 os.makedirs(shots, exist_ok=True)
 count = 0
@@ -101,7 +101,7 @@ def on_screen(t):
 
 def home():
     """Volta ate a tela inicial so com o botao Voltar."""
-    for _ in range(10):
+    for _ in range(25):
         ns = nodes()
         if any(match(n, MENU) for n in ns):
             return
@@ -242,7 +242,7 @@ find("Barra: Programas")
 if on_screen("Barra: Terminal"):
     raise SystemExit("FALHOU: a barra personalizada se perdeu na atualizacao")
 tap(MENU)
-for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Programas", "Configurações"]:
+for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Programas", "Configurações", "Galeria", "Câmera", "Vídeo", "Música"]:
     find(a)
 tap("Arquivos")
 find("Download")
@@ -255,7 +255,7 @@ tap("Abrir")
 find("Cofre aberto", 60)
 if logs():
     raise SystemExit("FALHOU: travou na atualizacao")
-step("atualiza do build-23 por cima, com conta, barra, arquivos e cofre preservados")
+step("atualiza do build-29 por cima, com conta, barra, arquivos e cofre preservados")
 adb("shell", "am", "force-stop", PKG)
 adb("uninstall", PKG, check=True)
 time.sleep(20)  # o Android ainda encerra a tarefa antiga e mataria o processo novo
@@ -538,6 +538,197 @@ find("Aplicativo recusado")
 tap("Fechar")
 step("codigo adulterado e recusado")
 
+# ---------- fotos, videos e musicas ----------
+def make(*a):
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *a], check=True)
+
+
+def playing():
+    return "state=PLAYING" in adb("shell", "dumpsys", "media_session").decode("utf-8", "replace") or "state=3" in adb("shell", "dumpsys", "media_session").decode("utf-8", "replace")
+
+
+def pick(*names):
+    """Escolhe arquivos no seletor do Android."""
+    time.sleep(3)
+    if not on_screen(names[0]):
+        if on_screen("Show roots"):
+            tap("Show roots")
+        tap("Downloads")
+        time.sleep(2)
+    if len(names) == 1:
+        tap(names[0])
+        return
+    for n in names:
+        hold(n) if n == names[0] else tap(n)
+    shot("seletor")
+    tap("Select" if on_screen("Select") else "SELECT" if on_screen("SELECT") else "Open")
+
+
+make("-f", "lavfi", "-i", "testsrc2=size=1600x1200", "-frames:v", "1", "/tmp/praia.jpg")
+make("-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30", "-f", "lavfi", "-i", "sine=440", "-t", "40", "-pix_fmt", "yuv420p", "/tmp/onda.mp4")
+with open("/tmp/onda.mp4", "ab") as f:  # bloco vazio valido: passa do limite antigo de 32 MB
+    f.write((36 * 1024 * 1024).to_bytes(4, "big") + b"free" + bytes(36 * 1024 * 1024 - 8))
+make("-f", "lavfi", "-i", "sine=330", "-t", "60", "-metadata", "title=Mar", "-metadata", "artist=Banda Teste", "/tmp/mar.mp3")
+for f in ["praia.jpg", "onda.mp4", "mar.mp3"]:
+    adb("push", "/tmp/" + f, "/sdcard/Download/" + f, check=True)
+    adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_file", "--arg", "/storage/emulated/0/Download/" + f)
+home()
+tap(MENU)
+tap("Galeria")
+find("Nenhuma foto ainda")
+key("KEYCODE_BACK")
+find("Buscar aplicativos")  # aberto pelo menu: volta para o menu
+tap("Galeria")
+tap("Importar do Android")
+pick("praia.jpg", "onda.mp4")
+find("onda.mp4", 60)
+find("praia.jpg")
+time.sleep(3)
+shot("galeria")
+tap("Novo álbum")
+write("Nome do álbum", "Ferias")
+tap("Criar")
+time.sleep(1)
+tap("praia.jpg")
+find("Informações")
+shot("foto")
+tap("Informações")
+time.sleep(2)
+need(any("1600 × 1200" in (n.get("text") or "") and "JPG" in n.get("text") for n in nodes()), "informacoes da foto")
+shot("foto-informacoes")
+tap("Fechar")
+tap("Renomear")
+write("Novo nome", "_azul")
+key("KEYCODE_ENTER")
+find("praia_azul.jpg")
+tap("Salvar no celular")
+tap("Salvar")
+time.sleep(4)
+need(b"praia_azul.jpg" in adb("shell", "ls", "/sdcard/Pictures/Shield OS"), "foto nao foi salva no celular")
+tap("Mover para álbum")
+tap("Ferias")
+find("Álbuns")
+tap("Álbuns")
+find("Ferias")
+time.sleep(1)
+shot("albuns")
+tap("Ferias")
+find("praia_azul.jpg")
+home()
+app("Galeria")
+tap("Tudo")
+tap("onda.mp4")
+tap("Reproduzir")
+time.sleep(6)
+shot("video")
+key("KEYCODE_BACK")
+find("Informações")  # aberto pela Galeria: volta para ela
+home()
+step("galeria: importar, album, informacoes, renomear, salvar, mover e video maior que 32 MB")
+
+app("Vídeo")
+find("onda.mp4")
+time.sleep(1)
+shot("video-lista")
+home()
+app("Música")
+tap("Importar do Android")
+pick("mar.mp3")
+tap("Mar", 60)
+time.sleep(3)
+need(playing(), "a musica nao tocou")
+tap("Tocando agora")
+time.sleep(2)
+shot("musica")
+home()
+need(playing(), "a musica parou ao sair do aplicativo")
+key("KEYCODE_POWER")
+time.sleep(8)
+need(playing(), "a musica parou com a tela apagada")
+key("KEYCODE_WAKEUP")
+adb("shell", "wm", "dismiss-keyguard")
+unlock("segredo1")
+tap("Visão geral")
+tap("Fechar Música")
+time.sleep(1)
+need(not playing(), "fechar a musica nao parou o som")
+step("musica continua fora do aplicativo e com a tela apagada; fechar para")
+
+# ---------- camera ----------
+app("Câmera")
+for i in range(6):
+    time.sleep(2)
+    for b in ["While using the app", "WHILE USING THE APP"]:
+        if on_screen(b):
+            tap(b)
+find("Tirar foto")
+time.sleep(3)
+shot("camera")
+tap("Tirar foto")
+time.sleep(4)
+PHOTOS = f"{DATA}/rootfs/home/ana/Midia/Camera"
+
+
+def saved():
+    return adb("shell", "ls", PHOTOS).decode().split()
+
+
+need(len(saved()) == 1, f"foto nao foi salva: {saved()}")
+tap("Grade")
+tap("Trocar de câmera")
+time.sleep(3)
+tap("Tirar foto")
+time.sleep(4)
+need(len(saved()) == 2, "a camera da frente nao tirou foto")
+tap("Vídeo")
+time.sleep(3)
+x, y = center("Gravar vídeo")
+adb("shell", "input", "tap", str(x), str(y))
+time.sleep(7)
+shot("camera-gravando")
+adb("shell", "input", "tap", str(x), str(y))
+time.sleep(4)
+vids = [f for f in saved() if f.endswith(".mp4")]
+need(len(vids) == 1, f"video nao foi salvo: {saved()}")
+adb("pull", f"{PHOTOS}/{vids[0]}", "/tmp/gravado.mp4", check=True)
+probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type:format=duration", "-of", "csv=p=0", "/tmp/gravado.mp4"], capture_output=True, text=True).stdout
+print("video gravado:", probe.split())
+need("video" in probe and "audio" in probe, "video sem imagem ou som")
+
+
+def camera_open():
+    s = adb("shell", "dumpsys", "media.camera").decode("utf-8", "replace")
+    return bool(re.search(r"Client package: " + re.escape(PKG) + r"|Client Package Name: " + re.escape(PKG), s))
+
+
+need(camera_open(), "a camera deveria estar ligada")
+adb("shell", "settings", "put", "system", "user_rotation", "1")
+time.sleep(4)
+shot("camera-paisagem")
+adb("shell", "settings", "put", "system", "user_rotation", "0")
+time.sleep(3)
+tap("Barra superior")
+tap("Câmera: ligado")
+confirm_password()
+find("A câmera está desligada na privacidade do Shield OS.")
+shot("camera-privacidade")
+need(not camera_open(), "o interruptor nao desligou a camera")
+tap("Barra superior")
+tap("Câmera: desligado")
+confirm_password()
+find("Gravar vídeo")
+tap("Barra superior")
+tap("Bloquear")
+time.sleep(2)
+need(not camera_open(), "a camera ficou ligada com a tela bloqueada")
+unlock("segredo1")
+tap("Última foto")
+find("Informações")
+key("KEYCODE_BACK")
+find("Gravar vídeo")  # aberta pela Camera: volta para ela
+home()
+step("camera: foto, frente e tras, video com som, privacidade e bloqueio")
+
 # ---------- contas ----------
 app("Configurações")
 tap("Contas")
@@ -707,6 +898,7 @@ find(MENU)
 shot("en-inicial")
 tap(MENU)
 find("Calculator")
+find("Gallery")
 shot("en-menu")
 tap("Terminal")
 time.sleep(3)
