@@ -47,11 +47,17 @@ jobs:
       - name: Compilar APK
         env:
           KEYSTORE_B64: ${{ secrets.SHIELD_KEYSTORE_B64 }}
+          SPI_KEY: ${{ secrets.SHIELD_SPI_KEY }}
           SHIELD_KEYSTORE_PASS: ${{ secrets.SHIELD_KEYSTORE_PASS }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/shield.p12"
             export SHIELD_KEYSTORE="$RUNNER_TEMP/shield.p12"
+          fi
+          if [ -n "$SPI_KEY" ]; then
+            mkdir -p build/keys && printf '%s\n' "$SPI_KEY" > build/keys/shield-official.key
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then
+            echo "Falta o Secret SHIELD_SPI_KEY: rode tools/create_signing_key.sh"; exit 1
           fi
           gradle --no-daemon assembleDebug assembleRelease -PbuildNumber="${{ github.run_number }}" -ProotfsTag="$ROOTFS_TAG" -ProotfsRepo="${{ github.repository }}"
 
@@ -77,7 +83,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 tests/ui_test.py app/build/outputs/apk/debug/app-debug.apk app/build/rootfs/shieldos.zip shots
+          script: python3 tests/ui_test.py app/build/outputs/apk/debug/app-debug.apk app/build/rootfs/shieldos.zip shots app/build/outputs/apk/release/app-release.apk
 
       - name: Guardar capturas de tela
         if: always()

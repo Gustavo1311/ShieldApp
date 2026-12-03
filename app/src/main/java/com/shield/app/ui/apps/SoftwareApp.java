@@ -37,13 +37,15 @@ public final class SoftwareApp extends ShellApp {
                 .button("Instalar", Ui.SUGGESTED, () -> install(p)).button("Cancelar", Ui.FLAT, null);
     }
 
+    private static String label(String[] x) { return x[5].isEmpty() ? x[0] : x[5]; }
+
     private void refresh(String reopen) {
         Session.call(r -> {
             Ui.Group in = new Ui.Group(c, "Instalados", null), av = new Ui.Group(c, "Disponíveis", "Já vieram com o sistema");
             int a = 0, b = 0;
-            for (String[] x : r.rows(7)) {
-                boolean have = x[6].equals("installed");
-                (have ? in : av).add(Ui.nextRow(c, R.drawable.ic_package, x[0], x[2], v -> details(x)));
+            for (String[] x : r.rows(8)) {
+                boolean have = x[7].equals("installed");
+                (have ? in : av).add(Ui.nextRow(c, R.drawable.ic_package, label(x), x[2], v -> details(x)));
                 if (have) a++;
                 else b++;
                 if (x[0].equals(reopen)) details(x);
@@ -57,7 +59,7 @@ public final class SoftwareApp extends ShellApp {
         shell.admin(why, r -> {
             if (r.ok()) shell.toast(done);
             else if (r.status != Session.EACCES) shell.dialog("Não foi possível concluir", r.error(), null).button("Fechar", Ui.FLAT, null);
-            shell.refreshCommands();
+            shell.refreshApps();
             refresh(reopen);
         }, argv);
     }
@@ -65,8 +67,8 @@ public final class SoftwareApp extends ShellApp {
     private void install(String file) { act("Para instalar o programa.", "Programa instalado", null, "spi", "install", file); }
 
     private void details(String[] x) {
-        boolean have = x[6].equals("installed");
-        Page p = page(x[0]);
+        boolean have = x[7].equals("installed");
+        Page p = page(label(x));
         Ui.Group info = new Ui.Group(c, null, null)
                 .add(Ui.row(c, R.drawable.ic_info, x[2], "Versão " + x[1] + (x[3].isEmpty() ? "" : "  ·  " + x[3]), null, null));
         Ui.Group perms = null;
@@ -74,15 +76,19 @@ public final class SoftwareApp extends ShellApp {
             perms = new Ui.Group(c, "Permissões", "O programa só acessa o que você ligar aqui.");
             for (String[] q : PERMS) {
                 if (!Arrays.asList(x[4].split("[, ]+")).contains(q[0])) continue;
-                perms.add(Ui.switchRow(c, 0, q[1], null, Arrays.asList(x[5].split(",")).contains(q[0]),
+                perms.add(Ui.switchRow(c, 0, q[1], null, Arrays.asList(x[6].split(",")).contains(q[0]),
                         on -> act("Para mudar as permissões.", on ? "Permissão concedida" : "Permissão retirada", x[0], "perms", on ? "grant" : "revoke", x[0], q[0])));
             }
         }
         android.widget.TextView b = have
-                ? Ui.button(c, "Remover", Ui.DESTRUCTIVE, v -> shell.dialog("Remover " + x[0] + "?", null, null)
+                ? Ui.button(c, "Remover", Ui.DESTRUCTIVE, v -> shell.dialog("Remover " + label(x) + "?", null, null)
                         .button("Remover", Ui.DESTRUCTIVE, () -> {
-                            pop();
-                            act("Para remover o programa.", "Programa removido", null, "spi", "remove", x[0]);
+                            Runnable go = () -> {
+                                pop();
+                                act("Para remover o programa.", "Programa removido", null, "spi", "remove", x[0]);
+                            };
+                            if (x[0].startsWith("app-")) shell.closeThen(x[0].substring(4), go);
+                            else go.run();
                         }).button("Cancelar", Ui.FLAT, null))
                 : Ui.button(c, "Instalar", Ui.SUGGESTED, v -> {
                     pop();

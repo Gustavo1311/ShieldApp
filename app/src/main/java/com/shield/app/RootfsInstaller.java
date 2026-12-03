@@ -37,7 +37,7 @@ final class RootfsInstaller {
 
     /** URL, SHA-256 e tamanho esperados do shieldos.zip (gerados no build). */
     static final class Info {
-        String url = "", sha256 = "";
+        String url = "", sha256 = "", appkey = "";
         long size = -1;
     }
 
@@ -51,6 +51,7 @@ final class RootfsInstaller {
                 String k = line.substring(0, eq).trim(), v = line.substring(eq + 1).trim();
                 if (k.equals("url")) info.url = v;
                 else if (k.equals("sha256")) info.sha256 = v.toLowerCase();
+                else if (k.equals("appkey")) info.appkey = v;
                 else if (k.equals("size")) info.size = Long.parseLong(v);
             }
         }
@@ -123,11 +124,29 @@ final class RootfsInstaller {
         return new File(base, ".installed").exists() && new File(rootfs(base), "etc/os-release").exists();
     }
 
-    static void install(Context ctx, File base, Log log) throws IOException {
+    /** Instala ou atualiza o sistema. Retorna um aviso para a pessoa, ou null. */
+    static String install(Context ctx, File base, Log log) throws IOException {
         File root = rootfs(base);
         File marker = new File(base, ".installed");
-        if (isInstalled(base)) return;
         Info info = readInfo(ctx);
+        if (isInstalled(base)) {
+            if (new String(java.nio.file.Files.readAllBytes(marker.toPath()), StandardCharsets.UTF_8).trim().equals(info.sha256)) return null;
+            File zip = new File(base, "shieldos.zip");
+            try {
+                if (!zip.exists() || !fileHash(zip).equals(info.sha256)) {
+                    log.line("Baixando a atualização do sistema…");
+                    download(info, zip, log);
+                }
+            } catch (IOException e) {
+                return "Há uma atualização do sistema. Conecte à internet e abra o app de novo.";
+            }
+            log.line("Atualizando o sistema…");
+            update(root, zip);
+            writeMarker(marker, info.sha256);
+            //noinspection ResultOfMethodCallIgnored
+            zip.delete();
+            return null;
+        }
         //noinspection ResultOfMethodCallIgnored
         base.mkdirs();
         File zip = new File(base, "shieldos.zip");
@@ -179,12 +198,83 @@ final class RootfsInstaller {
                 if (!want.equals(got)) throw new IOException("arquivo corrompido: " + path);
             }
         }
-        try (OutputStream os = new FileOutputStream(marker)) {
-            os.write(info.sha256.getBytes(StandardCharsets.UTF_8));
-        }
+        writeMarker(marker, info.sha256);
         // o zip ja foi extraido e conferido: libera o espaco
         //noinspection ResultOfMethodCallIgnored
         zip.delete();
+        return null;
+    }
+
+    private static void writeMarker(File marker, String sha) throws IOException {
+        try (OutputStream os = new FileOutputStream(marker)) {
+            os.write(sha.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    /** Arquivos que pertencem ao sistema. Todo o resto e da pessoa e so e criado se faltar. */
+    private static final String[] SYSTEM = {"bin/", "sbin/", "boot/", "etc/init.d/", "etc/skel/", "etc/os-release", "etc/issue",
+            "etc/motd", "etc/profile", "etc/spi/preinstall", "etc/spi/trusted.d/shield-official.pub", "var/cache/spi/"};
+
+    private static boolean isSystem(String name) {
+        if (name.equals("boot/kernel.cfg")) return false;
+        for (String s : SYSTEM) if (s.endsWith("/") ? name.startsWith(s) : name.equals(s)) return true;
+        return false;
+    }
+
+    /**
+     * Atualiza um sistema ja instalado sem tocar em contas, arquivos, cofre e configuracoes.
+     * O zip ja foi conferido contra o SHA-256 do APK. Pode ser repetido se for interrompido.
+     */
+    private static void update(File root, File zip) throws IOException {
+        String canonRoot = root.getCanonicalPath() + File.separator;
+        File meta = new File(root, "var/lib/meta.db");
+        Map<String, String> perms = new java.util.LinkedHashMap<>();
+        readPerms(new FileInputStream(meta), perms, null);
+        File[] old = new File(root, "var/cache/spi").listFiles();
+        if (old != null) for (File f : old) deleteTree(f);
+        try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zip)))) {
+            ZipEntry e;
+            byte[] buf = new byte[65536];
+            while ((e = zis.getNextEntry()) != null) {
+                String name = e.getName();
+                File out = new File(root, name);
+                if (!(out.getCanonicalPath() + File.separator).startsWith(canonRoot)) throw new IOException("entrada inválida no zip: " + name);
+                if (e.isDirectory()) {
+                    out.mkdirs();
+                } else if (name.equals("var/lib/meta.db")) {
+                    java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                    int r;
+                    while ((r = zis.read(buf)) > 0) b.write(buf, 0, r);
+                    readPerms(new java.io.ByteArrayInputStream(b.toByteArray()), perms, "novo");
+                } else if (isSystem(name) || !out.exists()) {
+                    File parent = out.getParentFile(), tmp = new File(out.getPath() + ".upd");
+                    if (parent != null) parent.mkdirs();
+                    try (OutputStream os = new FileOutputStream(tmp)) {
+                        int r;
+                        while ((r = zis.read(buf)) > 0) os.write(buf, 0, r);
+                    }
+                    if (!tmp.renameTo(out)) throw new IOException("não foi possível atualizar " + name);
+                }
+            }
+        }
+        File tmp = new File(meta.getPath() + ".upd");
+        try (OutputStream os = new FileOutputStream(tmp)) {
+            for (Map.Entry<String, String> p : perms.entrySet()) os.write((p.getValue() + p.getKey() + "\n").getBytes(StandardCharsets.UTF_8));
+        }
+        if (!tmp.renameTo(meta)) throw new IOException("não foi possível atualizar as permissões");
+    }
+
+    /** Linhas "modo uid gid /caminho". As novas so valem para o sistema ou para caminhos ineditos. */
+    private static void readPerms(InputStream in, Map<String, String> perms, String fresh) throws IOException {
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+            String l;
+            while ((l = br.readLine()) != null) {
+                int p = l.indexOf(" /");
+                if (l.startsWith("#") || p < 0) continue;
+                String path = l.substring(p + 1);
+                if (fresh == null || !perms.containsKey(path) || isSystem(path.substring(1))) perms.put(path, l.substring(0, p + 1));
+            }
+        }
     }
 
     private static String fileHash(File f) throws IOException {

@@ -75,12 +75,35 @@ def rootfsInfoDir = layout.buildDirectory.dir('generated/rootfsInfo').get().asFi
 
 android.sourceSets.main.assets.srcDir(rootfsInfoDir)
 
+def appsDir = layout.buildDirectory.dir('apps').get().asFile
+
+// Aplicativos com janela: compilados contra o app, mas entregues como pacotes .spi
+tasks.register('compileApps', Exec) {
+    description = 'Compila packages/app-*/src em arquivos .dex'
+    def base = tasks.named('compileReleaseJavaWithJavac', JavaCompile)
+    dependsOn base
+    workingDir rootProject.projectDir
+    inputs.dir(rootProject.file('packages'))
+    inputs.file(rootProject.file('tools/build_apps.sh'))
+    inputs.files(base)
+    outputs.dir(appsDir)
+    doFirst {
+        def t = base.get()
+        def cp = [t.destinationDirectory.get().asFile] + t.classpath.files
+        commandLine 'bash', 'tools/build_apps.sh', cp.join(':'), android.sdkDirectory.absolutePath, appsDir.absolutePath
+    }
+}
+
 tasks.register('packRootfs', Exec) {
-    description = 'Gera o shieldos.zip e o rootfs.info (URL + SHA-256) embutido no APK'
+    description = 'Gera o shieldos.zip e o rootfs.info (URL, SHA-256 e chave dos aplicativos) embutido no APK'
+    dependsOn 'compileApps'
+    def number = (project.findProperty('buildNumber') ?: '0').toString()
     workingDir rootProject.projectDir
     commandLine 'bash', 'tools/build_rootfs.sh', rootfsZip.absolutePath,
-            new File(rootfsInfoDir, 'rootfs.info').absolutePath, rootfsUrl
+            new File(rootfsInfoDir, 'rootfs.info').absolutePath, rootfsUrl, appsDir.absolutePath, number
     inputs.property('url', rootfsUrl)
+    inputs.property('number', number)
+    inputs.dir(appsDir)
     inputs.dir(rootProject.file('rootfs'))
     inputs.dir(rootProject.file('packages'))
     inputs.dir(rootProject.file('tools'))
@@ -89,4 +112,5 @@ tasks.register('packRootfs', Exec) {
     outputs.file(rootfsZip)
     outputs.dir(rootfsInfoDir)
 }
-preBuild.dependsOn packRootfs
+// o sistema precisa das classes do app ja compiladas e tem de ficar pronto antes dos assets
+tasks.matching { it.name ==~ /merge(Debug|Release)Assets/ }.configureEach { dependsOn 'packRootfs' }

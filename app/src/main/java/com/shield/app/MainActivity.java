@@ -98,8 +98,10 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         File base = baseDir();
         Context app = getApplicationContext();
         bootThread = new Thread(() -> {
+            String notice, key;
             try {
-                RootfsInstaller.install(app, base, new RootfsInstaller.Log() {
+                key = RootfsInstaller.readInfo(app).appkey;
+                notice = RootfsInstaller.install(app, base, new RootfsInstaller.Log() {
                     private String last = "";
 
                     @Override
@@ -120,7 +122,10 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
                 onUi(a -> a.shell.bootError(m, a::startSystem));
                 return;
             }
-            onUi(a -> a.shell.bootProgress("Iniciando serviços…", -1));
+            onUi(a -> {
+                a.shell.appKey(key);
+                a.shell.bootProgress("Iniciando serviços…", -1);
+            });
             File data = new File(base, "private");
             //noinspection ResultOfMethodCallIgnored
             data.mkdirs();
@@ -129,7 +134,10 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
                 onUi(a -> a.shell.bootError("O núcleo não iniciou (código " + r + ").", a::startSystem));
                 return;
             }
-            onUi(a -> a.shell.booted());
+            onUi(a -> {
+                a.shell.notice(notice);
+                a.shell.booted();
+            });
             int mode = ShieldNative.waitForHalt();
             if (resetOnHalt) RootfsInstaller.factoryReset(base);
             onUi(a -> a.halted(mode == ShieldNative.POWER_REBOOT || resetOnHalt));

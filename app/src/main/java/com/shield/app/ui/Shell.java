@@ -20,18 +20,13 @@ import android.widget.TextView;
 
 import com.shield.app.R;
 import com.shield.app.hal.Hal;
-import com.shield.app.ui.apps.CalculatorApp;
-import com.shield.app.ui.apps.EditorApp;
-import com.shield.app.ui.apps.FilesApp;
-import com.shield.app.ui.apps.MonitorApp;
 import com.shield.app.ui.apps.SettingsApp;
 import com.shield.app.ui.apps.SoftwareApp;
-import com.shield.app.ui.apps.TerminalApp;
-import com.shield.app.ui.apps.VaultApp;
 
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -48,16 +43,17 @@ public final class Shell extends FrameLayout {
 
     public static final class Entry {
         final String id, name, command;
-        final int icon, color;
+        final int icon, color, order;
         final Function<Shell, ShellApp> make;
 
-        Entry(String id, String name, int icon, int color, Function<Shell, ShellApp> make, String command) {
+        Entry(String id, String name, int icon, int color, Function<Shell, ShellApp> make, String command, int order) {
             this.id = id;
             this.name = name;
             this.icon = icon;
             this.color = color;
             this.make = make;
             this.command = command;
+            this.order = order;
         }
     }
 
@@ -85,6 +81,7 @@ public final class Shell extends FrameLayout {
     private Bitmap wall;
     private int barHeight;
     private boolean resetAsked;
+    private String notice;
 
     public Shell(Context c, Platform p) {
         super(c);
@@ -139,23 +136,50 @@ public final class Shell extends FrameLayout {
 
     private void baseEntries() {
         entries.clear();
-        entries.add(new Entry("files", "Arquivos", R.drawable.ic_folder, 0xFF3584E4, FilesApp::new, null));
-        entries.add(new Entry("terminal", "Terminal", R.drawable.ic_terminal, 0xFF3D3846, TerminalApp::new, null));
-        entries.add(new Entry("software", "Programas", R.drawable.ic_package, 0xFF9141AC, SoftwareApp::new, null));
-        entries.add(new Entry("settings", "Configurações", R.drawable.ic_settings, 0xFF6F8396, SettingsApp::new, null));
-        entries.add(new Entry("editor", "Editor de Texto", R.drawable.ic_text, 0xFFC88800, EditorApp::new, null));
-        entries.add(new Entry("vault", "Cofre", R.drawable.ic_lock, 0xFF26A269, VaultApp::new, null));
-        entries.add(new Entry("monitor", "Monitor", R.drawable.ic_activity, 0xFFE62D42, MonitorApp::new, null));
-        entries.add(new Entry("calculator", "Calculadora", R.drawable.ic_calculator, 0xFFED5B00, CalculatorApp::new, null));
+        // sem estes dois nao haveria como reinstalar os demais, por isso ficam no APK
+        entries.add(new Entry("software", "Programas", R.drawable.ic_package, 0xFF9141AC, SoftwareApp::new, null, 3));
+        entries.add(new Entry("settings", "Configurações", R.drawable.ic_settings, 0xFF6F8396, SettingsApp::new, null, 4));
     }
 
-    /** Comandos instalados por pacotes viram icones que abrem no Terminal. */
-    public void refreshCommands() {
-        Session.call(r -> {
+    /** Monta a grade com o que esta instalado: aplicativos com janela e comandos de pacotes. */
+    public void refreshApps() { refreshApps(null); }
+
+    private void refreshApps(Runnable then) {
+        Session.call(apps -> Session.call(cmds -> {
             baseEntries();
-            for (String[] x : r.rows(2)) entries.add(new Entry("cmd:" + x[0], x[0], R.drawable.ic_terminal, 0xFF2190A4, null, x[0]));
+            for (String[] x : apps.rows(2)) {
+                if (x[0].equals("software") || x[0].equals("settings")) continue;
+                Map<String, String> d = AppLoader.parse(x[1]);
+                int icon = getResources().getIdentifier("ic_" + d.get("icon"), "drawable", getContext().getPackageName());
+                String name = d.get("name");
+                entries.add(new Entry(x[0], name == null ? x[0] : name, icon != 0 ? icon : R.drawable.ic_package,
+                        0xFF000000 | AppLoader.number(d.get("color"), 16, 0x6F8396), null, null, AppLoader.number(d.get("order"), 10, 50)));
+            }
+            for (String[] x : cmds.rows(2)) entries.add(new Entry("cmd:" + x[0], x[0], R.drawable.ic_terminal, 0xFF2190A4, null, x[0], 100));
+            entries.sort((p, q) -> p.order != q.order ? p.order - q.order : p.name.compareToIgnoreCase(q.name));
             overview.rebuild();
-        }, "commands");
+            if (then != null) then.run();
+        }, "commands"), "apps");
+    }
+
+    /** Aplicativo ausente: oferece instalar o que ja veio com o sistema. */
+    private void offerInstall(String id, Object arg) {
+        Session.call(r -> {
+            for (String[] x : r.rows(8)) {
+                if (!x[0].equals("app-" + id) || x[7].equals("installed")) continue;
+                dialog("Instalar " + x[5] + "?", "Este aplicativo é necessário e não está instalado.", null)
+                        .button("Instalar", Ui.SUGGESTED, () -> admin("Para instalar o aplicativo.", q -> {
+                            if (!q.ok()) {
+                                if (q.status != Session.EACCES) toast(q.error());
+                                return;
+                            }
+                            refreshApps(() -> launch(id, arg));
+                        }, "spi", "install", x[0]))
+                        .button("Cancelar", Ui.FLAT, null);
+                return;
+            }
+            toast("Este aplicativo não está instalado");
+        }, "packages");
     }
 
     // ---------------- disposicao ----------------
@@ -270,6 +294,12 @@ public final class Shell extends FrameLayout {
 
     public void bootError(String text, Runnable retry) { bootScreen().error(text, retry); }
 
+    /** Chave publica que assina os aplicativos com janela. */
+    public void appKey(String k) { AppLoader.key = k; }
+
+    /** Aviso mostrado depois do primeiro desbloqueio. */
+    public void notice(String s) { notice = s; }
+
     /** Nucleo no ar: espera os servicos e decide entre criar conta e bloquear. */
     public void booted() {
         Session.call(r -> {
@@ -317,7 +347,9 @@ public final class Shell extends FrameLayout {
         invalidate();
         if (first) {
             overview.show();
-            refreshCommands();
+            refreshApps();
+            if (notice != null) toast(notice);
+            notice = null;
         }
         refreshStatus();
     }
@@ -341,22 +373,34 @@ public final class Shell extends FrameLayout {
             launch(e, arg);
             return;
         }
+        offerInstall(id, arg);
+    }
+
+    private Window find(String id) {
+        for (Window x : windows) if (x.entry.id.equals(id)) return x;
+        return null;
     }
 
     void launch(Entry e, Object arg) {
         hideKeyboard();
-        if (e.make == null) {
+        if (e.command != null) {
             launch("terminal", e.command);
             return;
         }
-        Window w = null;
-        for (Window x : windows) if (x.entry.id.equals(e.id)) w = x;
+        if (find(e.id) != null) present(e, null, arg);
+        else if (e.make != null) present(e, e.make.apply(this), arg);
+        else AppLoader.load(this, e.id, app -> present(e, app, arg));
+    }
+
+    private void present(Entry e, ShellApp app, Object arg) {
+        if (lock != null) return;  // bloqueou enquanto o aplicativo carregava
+        Window w = find(e.id);
         if (w == null) {
             w = new Window();
             w.entry = e;
-            w.app = e.make.apply(this);
+            w.app = app;
+            app.start();
             windows.add(w);
-            w.app.start();
         }
         focus(w);
         if (arg != null) w.app.open(arg);
@@ -404,7 +448,16 @@ public final class Shell extends FrameLayout {
         invalidate();
     }
 
-    void close(Window w) {
+    /** Fecha o aplicativo (respeitando o que nao foi salvo) antes de remove-lo. */
+    public void closeThen(String id, Runnable then) {
+        Window w = find(id);
+        if (w == null) then.run();
+        else close(w, then);
+    }
+
+    void close(Window w) { close(w, null); }
+
+    private void close(Window w, Runnable then) {
         w.app.confirmClose(() -> {
             w.app.closed();
             windows.remove(w);
@@ -415,7 +468,8 @@ public final class Shell extends FrameLayout {
                 overview.setVisibility(VISIBLE);
                 invalidate();
             }
-            overview.show();
+            if (current == null) overview.show();
+            if (then != null) then.run();
         });
     }
 

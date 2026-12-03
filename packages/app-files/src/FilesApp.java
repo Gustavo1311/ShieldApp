@@ -98,6 +98,7 @@ public final class FilesApp extends ShellApp {
     private void openItem(String[] x) {
         String p = child(x[0]);
         if (x[1].equals("d")) go(p);
+        else if (dir.equals("/usr/share/applications") && x[0].endsWith(".app")) shell.launch(x[0].substring(0, x[0].length() - 4), null);
         else if (x[0].endsWith(".spi")) shell.launch("software", p);
         else shell.launch("editor", p);
     }

@@ -102,8 +102,9 @@ final class Overview extends LinearLayout {
         if (content.getHeight() == 0 || content.getWidth() == 0) return;
         Context c = getContext();
         dock.removeAllViews();
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < shell.entries.size(); i++) {
             Shell.Entry e = shell.entries.get(i);
+            if (e.order > 4) continue;
             ImageView v = new ImageView(c);
             v.setImageDrawable(new AppIcon(c, e.icon, e.color));
             v.setContentDescription("Dock: " + e.name);
