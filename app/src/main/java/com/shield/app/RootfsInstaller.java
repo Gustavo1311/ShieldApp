@@ -29,6 +29,7 @@ import java.util.zip.ZipInputStream;
 final class RootfsInstaller {
     interface Log {
         void line(String s);
+        void progress(int pct);
     }
 
     private static final String INFO_ASSET = "rootfs.info";
@@ -54,7 +55,7 @@ final class RootfsInstaller {
             }
         }
         if (!info.url.startsWith("https://") || info.sha256.length() != 64 || info.size <= 0)
-            throw new IOException("rootfs.info invalido no APK");
+            throw new IOException("rootfs.info inválido no APK");
         return info;
     }
 
@@ -65,7 +66,7 @@ final class RootfsInstaller {
         HttpURLConnection c = null;
         for (int hop = 0; ; hop++) {
             // so HTTPS; o GitHub redireciona para o servidor de arquivos dele
-            if (!url.startsWith("https://") || hop > 5) throw new IOException("redirecionamento invalido");
+            if (!url.startsWith("https://") || hop > 5) throw new IOException("redirecionamento inválido");
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(20000);
             c.setReadTimeout(30000);
@@ -85,7 +86,7 @@ final class RootfsInstaller {
         }
         MessageDigest md = sha256();
         long total = 0;
-        int lastPct = -10;
+        int lastPct = -1;
         try (InputStream in = new BufferedInputStream(c.getInputStream()); OutputStream os = new FileOutputStream(part)) {
             byte[] buf = new byte[65536];
             int r;
@@ -95,8 +96,8 @@ final class RootfsInstaller {
                 os.write(buf, 0, r);
                 md.update(buf, 0, r);
                 int pct = (int) (total * 100 / info.size);
-                if (pct >= lastPct + 10) {
-                    log.line("  baixando... " + pct + "% (" + total / 1024 + " KB)");
+                if (pct > lastPct) {
+                    log.progress(pct);
                     lastPct = pct;
                 }
             }
@@ -107,10 +108,9 @@ final class RootfsInstaller {
         if (total != info.size || !got.equals(info.sha256)) {
             //noinspection ResultOfMethodCallIgnored
             part.delete();
-            throw new IOException("o arquivo baixado nao confere com o SHA-256 esperado (recusado)");
+            throw new IOException("o arquivo baixado foi recusado porque não é o esperado");
         }
-        if (!part.renameTo(dest)) throw new IOException("nao foi possivel salvar " + dest);
-        log.line("Download conferido: SHA-256 " + got.substring(0, 16) + "...");
+        if (!part.renameTo(dest)) throw new IOException("não foi possível salvar " + dest);
     }
 
     private RootfsInstaller() {}
@@ -131,17 +131,16 @@ final class RootfsInstaller {
         //noinspection ResultOfMethodCallIgnored
         base.mkdirs();
         File zip = new File(base, "shieldos.zip");
-        if (!zip.exists()) {
-            log.line("Primeira execucao: baixando o Shield OS do GitHub");
-            log.line("  " + info.url);
+        // um zip deixado por uma instalacao interrompida so vale se for exatamente o esperado
+        if (!zip.exists() || !fileHash(zip).equals(info.sha256)) {
+            log.line("Baixando o sistema do GitHub…");
             download(info, zip, log);
         }
-        log.line("Instalando o Shield OS...");
+        log.line("Instalando o sistema…");
         deleteTree(root);
-        if (!root.mkdirs() && !root.isDirectory()) throw new IOException("nao foi possivel criar " + root);
+        if (!root.mkdirs() && !root.isDirectory()) throw new IOException("não foi possível criar " + root);
         String rootCanon = root.getCanonicalPath();
         Map<String, String> hashes = new HashMap<>();
-        int files = 0;
         byte[] buf = new byte[65536];
         try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zip)))) {
             ZipEntry e;
@@ -150,7 +149,7 @@ final class RootfsInstaller {
                 String canon = out.getCanonicalPath();
                 // protecao contra "zip slip": nada pode sair da raiz
                 if (!canon.equals(rootCanon) && !canon.startsWith(rootCanon + File.separator)) {
-                    throw new IOException("entrada invalida no zip: " + e.getName());
+                    throw new IOException("entrada inválida no zip: " + e.getName());
                 }
                 if (e.isDirectory()) {
                     out.mkdirs();
@@ -167,12 +166,9 @@ final class RootfsInstaller {
                     }
                 }
                 hashes.put("/" + e.getName(), hex(md.digest()));
-                files++;
             }
         }
-        log.line("Extraidos " + files + " arquivos. Verificando integridade (SHA-256)...");
         File sums = new File(root, "boot/SHA256SUMS");
-        int checked = 0;
         try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(sums), StandardCharsets.UTF_8))) {
             String line;
             while ((line = br.readLine()) != null) {
@@ -181,10 +177,8 @@ final class RootfsInstaller {
                 String want = line.substring(0, 64), path = line.substring(66);
                 String got = hashes.get(path);
                 if (!want.equals(got)) throw new IOException("arquivo corrompido: " + path);
-                checked++;
             }
         }
-        log.line("Integridade OK: " + checked + " arquivos conferidos.");
         try (OutputStream os = new FileOutputStream(marker)) {
             os.write(info.sha256.getBytes(StandardCharsets.UTF_8));
         }
@@ -193,19 +187,14 @@ final class RootfsInstaller {
         zip.delete();
     }
 
-    /** Copia um arquivo externo (ex.: um .spi) para /mnt/import dentro do sistema. */
-    static String importFile(File base, String name, InputStream in) throws IOException {
-        String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
-        if (safe.isEmpty() || safe.startsWith(".")) safe = "arquivo" + safe;
-        File dir = new File(rootfs(base), "mnt/import");
-        dir.mkdirs();
-        File out = new File(dir, safe);
-        try (OutputStream os = new FileOutputStream(out)) {
+    private static String fileHash(File f) throws IOException {
+        MessageDigest md = sha256();
+        try (InputStream in = new FileInputStream(f)) {
             byte[] buf = new byte[65536];
             int r;
-            while ((r = in.read(buf)) > 0) os.write(buf, 0, r);
+            while ((r = in.read(buf)) > 0) md.update(buf, 0, r);
         }
-        return "/mnt/import/" + safe;
+        return hex(md.digest());
     }
 
     static void factoryReset(File base) {

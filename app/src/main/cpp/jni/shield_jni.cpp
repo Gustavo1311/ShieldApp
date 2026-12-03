@@ -6,11 +6,16 @@
 #include <cstring>
 #include <cstdlib>
 #include <cerrno>
+#include <string>
+#include <vector>
+#include "session.h"
 
 extern "C" {
 #include "shield/kernel.h"
 #include "shield/hal.h"
 #include "shield/syscall.h"
+#include "shield/session.h"
+#include "shield/crypto.h"
 }
 
 #define TAG "ShieldOS"
@@ -74,6 +79,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_shield_app_ShieldNative_nativeBoot(JN
     const char *r = e->GetStringUTFChars(root, nullptr);
     const char *d = e->GetStringUTFChars(data, nullptr);
     userland_init();
+    kernel_set_gui(1);
     int rc = kernel_boot(r, d);
     e->ReleaseStringUTFChars(root, r);
     e->ReleaseStringUTFChars(data, d);
@@ -95,6 +101,29 @@ extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_nativeResize(
 
 extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_nativeShutdown(JNIEnv *, jclass, jint mode) {
     kernel_shutdown(mode);
+}
+
+// pedido da interface grafica: resposta = status (int32 little-endian) + dados
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_shield_app_ShieldNative_nativeSession(JNIEnv *e, jclass, jobjectArray args) {
+    std::vector<std::string> a;
+    jsize n = e->GetArrayLength(args);
+    for (jsize i = 0; i < n; i++) {
+        jbyteArray b = (jbyteArray)e->GetObjectArrayElement(args, i);
+        std::string s((size_t)e->GetArrayLength(b), '\0');
+        if (!s.empty()) e->GetByteArrayRegion(b, 0, (jsize)s.size(), (jbyte *)&s[0]);
+        e->DeleteLocalRef(b);
+        a.push_back(s);
+    }
+    std::string out;
+    int st = session_call(a, out);
+    for (auto &s : a)
+        if (!s.empty()) secure_zero(&s[0], s.size());  // pode conter senhas
+    std::string res;
+    for (int i = 0; i < 4; i++) res += (char)(((uint32_t)st >> (8 * i)) & 0xff);
+    res += out;
+    jbyteArray r = e->NewByteArray((jsize)res.size());
+    if (r) e->SetByteArrayRegion(r, 0, (jsize)res.size(), (const jbyte *)res.data());
+    return r;
 }
 
 // ---------------- HAL ----------------

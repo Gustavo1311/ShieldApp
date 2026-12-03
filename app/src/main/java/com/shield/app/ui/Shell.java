@@ -1,0 +1,740 @@
+package com.shield.app.ui;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.os.Build;
+import android.view.DisplayCutout;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.shield.app.R;
+import com.shield.app.hal.Hal;
+import com.shield.app.ui.apps.CalculatorApp;
+import com.shield.app.ui.apps.EditorApp;
+import com.shield.app.ui.apps.FilesApp;
+import com.shield.app.ui.apps.MonitorApp;
+import com.shield.app.ui.apps.SettingsApp;
+import com.shield.app.ui.apps.SoftwareApp;
+import com.shield.app.ui.apps.TerminalApp;
+import com.shield.app.ui.apps.VaultApp;
+
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+/** Ambiente grafico do Shield OS: janelas, barra superior, visao geral e bloqueio. */
+public final class Shell extends FrameLayout {
+    /** O que so a Activity pode fazer. */
+    public interface Platform {
+        void pickFile(Picked cb);
+        void power(int mode);
+        void factoryReset();
+    }
+
+    public interface Picked { void file(String name, byte[] data); }
+
+    public static final class Entry {
+        final String id, name, command;
+        final int icon, color;
+        final Function<Shell, ShellApp> make;
+
+        Entry(String id, String name, int icon, int color, Function<Shell, ShellApp> make, String command) {
+            this.id = id;
+            this.name = name;
+            this.icon = icon;
+            this.color = color;
+            this.make = make;
+            this.command = command;
+        }
+    }
+
+    static final class Window {
+        Entry entry;
+        ShellApp app;
+        Bitmap thumb;
+    }
+
+    public final Platform platform;
+    final List<Entry> entries = new ArrayList<>();
+    final List<Window> windows = new ArrayList<>();
+    final FrameLayout windowHost;
+    Window current, last;
+    boolean loggedIn;
+    private String user = "";
+    private final Overview overview;
+    private final FrameLayout bar;
+    private final TextView clock, battery;
+    private final LinearLayout indicators;
+    private final View handle;
+    private final List<View> overlays = new ArrayList<>();
+    private LockScreen lock;
+    private BootScreen boot;
+    private Bitmap wall;
+    private int barHeight;
+    private boolean resetAsked;
+
+    public Shell(Context c, Platform p) {
+        super(c);
+        platform = p;
+        setWillNotDraw(false);
+        setFocusableInTouchMode(true);
+        barHeight = Ui.dp(36);
+        baseEntries();
+
+        overview = new Overview(this);
+        addView(overview);
+        windowHost = new FrameLayout(c);
+        windowHost.setVisibility(GONE);
+        addView(windowHost);
+
+        bar = new FrameLayout(c);
+        bar.setContentDescription("Barra superior");
+        clock = Ui.bold(Ui.text(c, "", 14, Color.WHITE));
+        clock.setGravity(Gravity.CENTER);
+        bar.addView(clock, new LayoutParams(-2, -1, Gravity.CENTER));
+        indicators = new LinearLayout(c);
+        indicators.setGravity(Gravity.CENTER_VERTICAL);
+        battery = Ui.bold(Ui.text(c, "", 13, Color.WHITE));
+        bar.addView(indicators, new LayoutParams(-2, -1, Gravity.END));
+        bar.setPadding(Ui.dp(16), 0, Ui.dp(16), 0);
+        bar.setOnTouchListener(new OnTouchListener() {
+            float y;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent e) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) y = e.getRawY();
+                if (e.getActionMasked() == MotionEvent.ACTION_UP && e.getRawY() - y > -Ui.dp(8)) v.performClick();
+                return true;
+            }
+        });
+        bar.setOnClickListener(v -> {
+            if (lock == null && boot == null) quickSettings();
+        });
+        addView(bar);
+
+        handle = new FrameLayout(c);
+        View pill = new View(c);
+        pill.setBackground(Ui.round(0xCCFFFFFF, 3));
+        ((FrameLayout) handle).addView(pill, new LayoutParams(Ui.dp(110), Ui.dp(5), Gravity.CENTER));
+        handle.setContentDescription("Visão geral");
+        handle.setOnClickListener(v -> showOverview());
+        handle.setOnTouchListener(this::dragHandle);
+        addView(handle);
+        place();
+        tick();
+    }
+
+    private void baseEntries() {
+        entries.clear();
+        entries.add(new Entry("files", "Arquivos", R.drawable.ic_folder, 0xFF3584E4, FilesApp::new, null));
+        entries.add(new Entry("terminal", "Terminal", R.drawable.ic_terminal, 0xFF3D3846, TerminalApp::new, null));
+        entries.add(new Entry("software", "Programas", R.drawable.ic_package, 0xFF9141AC, SoftwareApp::new, null));
+        entries.add(new Entry("settings", "Configurações", R.drawable.ic_settings, 0xFF6F8396, SettingsApp::new, null));
+        entries.add(new Entry("editor", "Editor de Texto", R.drawable.ic_text, 0xFFC88800, EditorApp::new, null));
+        entries.add(new Entry("vault", "Cofre", R.drawable.ic_lock, 0xFF26A269, VaultApp::new, null));
+        entries.add(new Entry("monitor", "Monitor", R.drawable.ic_activity, 0xFFE62D42, MonitorApp::new, null));
+        entries.add(new Entry("calculator", "Calculadora", R.drawable.ic_calculator, 0xFFED5B00, CalculatorApp::new, null));
+    }
+
+    /** Comandos instalados por pacotes viram icones que abrem no Terminal. */
+    public void refreshCommands() {
+        Session.call(r -> {
+            baseEntries();
+            for (String[] x : r.rows(2)) entries.add(new Entry("cmd:" + x[0], x[0], R.drawable.ic_terminal, 0xFF2190A4, null, x[0]));
+            overview.rebuild();
+        }, "commands");
+    }
+
+    // ---------------- disposicao ----------------
+
+    private void place() {
+        LayoutParams main = new LayoutParams(-1, -1);
+        main.topMargin = barHeight;
+        main.bottomMargin = handle.getVisibility() == VISIBLE ? Ui.dp(26) : 0;
+        overview.setLayoutParams(main);
+        windowHost.setLayoutParams(new LayoutParams(main));
+        bar.setLayoutParams(new LayoutParams(-1, barHeight, Gravity.TOP));
+        handle.setLayoutParams(new LayoutParams(-1, Ui.dp(26), Gravity.BOTTOM));
+    }
+
+    @Override
+    public WindowInsets onApplyWindowInsets(WindowInsets in) {
+        int l, r, b, top = 0;
+        boolean ime;
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Insets s = in.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            l = s.left;
+            r = s.right;
+            b = s.bottom;
+            ime = in.isVisible(WindowInsets.Type.ime());
+        } else {
+            l = in.getSystemWindowInsetLeft();
+            r = in.getSystemWindowInsetRight();
+            b = in.getSystemWindowInsetBottom();
+            ime = b > Ui.dp(120);
+        }
+        boolean centered = false;
+        if (Build.VERSION.SDK_INT >= 28) {
+            DisplayCutout cut = in.getDisplayCutout();
+            if (cut != null) {
+                top = cut.getSafeInsetTop();
+                int mid = getResources().getDisplayMetrics().widthPixels / 2;
+                for (Rect q : cut.getBoundingRects()) if (q.top == 0 && q.left < mid + Ui.dp(40) && q.right > mid - Ui.dp(40)) centered = true;
+            }
+        }
+        setPadding(l, 0, r, b);
+        barHeight = Math.max(Ui.dp(36), top);
+        // furo da camera no meio: o relogio vai para a esquerda
+        clock.setLayoutParams(new LayoutParams(-2, -1, centered ? Gravity.START : Gravity.CENTER));
+        handle.setVisibility(ime ? GONE : VISIBLE);
+        place();
+        return in;
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        if (w > 0 && h > 0 && w != ow) wall = Wallpaper.render(Theme.wallpaper, w, Math.max(h, getResources().getDisplayMetrics().heightPixels));
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+        if (wall != null) c.drawBitmap(wall, null, new Rect(0, 0, getWidth(), Math.max(getHeight(), wall.getHeight() * 2)), null);
+        c.drawColor(current != null && lock == null ? 0xFF000000 : 0x38000000);
+    }
+
+    /** Aplica tema, cor e papel de parede em tudo que esta aberto. */
+    public void restyle() {
+        Theme.save();
+        wall = Wallpaper.render(Theme.wallpaper, getWidth(), Math.max(getHeight(), getResources().getDisplayMetrics().heightPixels));
+        for (Window w : windows) w.app.restyle();
+        overview.rebuild();
+        invalidate();
+    }
+
+    private final Runnable ticker = this::tick;
+
+    private void tick() {
+        clock.setText(android.text.format.DateFormat.getTimeFormat(getContext()).format(new Date()));
+        if (lock != null) lock.tick();
+        int[] b = Hal.battery();
+        battery.setText(b == null ? "" : b[0] + "%" + (b[1] == 1 ? " ⚡" : ""));
+        removeCallbacks(ticker);
+        postDelayed(ticker, 60000 - System.currentTimeMillis() % 60000 + 50);
+    }
+
+    /** Mostra na barra o que esta exposto: localizacao ligada e cofre aberto. */
+    public void refreshStatus() {
+        Session.call(p -> Session.call(v -> {
+            indicators.removeAllViews();
+            List<String[]> vs = v.rows(2);
+            if (p.text().contains("location=on")) addIndicator(R.drawable.ic_location, "Localização ligada");
+            if (!vs.isEmpty() && vs.get(0)[1].equals("1")) addIndicator(R.drawable.ic_lock, "Cofre aberto");
+            indicators.addView(battery);
+        }, "vault"), "read", "/sys/kernel/privacy");
+    }
+
+    private void addIndicator(int icon, String desc) {
+        View i = Ui.icon(getContext(), icon, 0xFFFFA348, 16);
+        i.setContentDescription(desc);
+        ((LinearLayout.LayoutParams) i.getLayoutParams()).rightMargin = Ui.dp(8);
+        indicators.addView(i);
+    }
+
+    // ---------------- inicio, bloqueio e sessao ----------------
+
+    private BootScreen bootScreen() {
+        if (boot == null) {
+            boot = new BootScreen(this);
+            addView(boot, new LayoutParams(-1, -1));
+        }
+        return boot;
+    }
+
+    public void bootProgress(String text, int pct) { bootScreen().progress(text, pct); }
+
+    public void bootError(String text, Runnable retry) { bootScreen().error(text, retry); }
+
+    /** Nucleo no ar: espera os servicos e decide entre criar conta e bloquear. */
+    public void booted() {
+        Session.call(r -> {
+            String[] f = r.text().split("\0");
+            if (!f[0].equals("1")) postDelayed(this::booted, 300);
+            else if (f.length < 2) bootScreen().setup();
+            else showLock(f[1]);
+        }, "state");
+    }
+
+    void showLock(String who) {
+        user = who;
+        if (boot != null) removeView(boot);
+        boot = null;
+        if (lock != null) return;
+        dismissAll();
+        hideKeyboard();
+        lock = new LockScreen(this, who);
+        addView(lock, new LayoutParams(-1, -1));
+        // o conteudo fica invisivel (e inacessivel) enquanto bloqueado
+        windowHost.setVisibility(GONE);
+        overview.setVisibility(GONE);
+        handle.setVisibility(GONE);
+        invalidate();
+    }
+
+    public void lock() {
+        if (loggedIn && lock == null) showLock(user);
+    }
+
+    void unlocked(String who) {
+        user = who;
+        boolean first = !loggedIn;
+        loggedIn = true;
+        if (boot != null) removeView(boot);
+        if (lock != null) removeView(lock);
+        boot = null;
+        lock = null;
+        handle.setVisibility(VISIBLE);
+        place();
+        windowHost.setVisibility(current != null ? VISIBLE : GONE);
+        overview.setVisibility(current != null ? GONE : VISIBLE);
+        invalidate();
+        if (first) {
+            overview.show();
+            refreshCommands();
+        }
+        refreshStatus();
+    }
+
+    public String user() { return user; }
+
+    public String home() { return "/home/" + user; }
+
+    /** O Android pode encerrar o app em segundo plano: grava o cofre aberto antes. */
+    public void background() {
+        if (loggedIn) Session.call(v -> {
+            List<String[]> s = v.rows(2);
+            if (!s.isEmpty() && s.get(0)[1].equals("1")) Session.call(null, "run", "", "vault", "save");
+        }, "vault");
+    }
+
+    // ---------------- janelas ----------------
+
+    public void launch(String id, Object arg) {
+        for (Entry e : entries) if (e.id.equals(id)) {
+            launch(e, arg);
+            return;
+        }
+    }
+
+    void launch(Entry e, Object arg) {
+        hideKeyboard();
+        if (e.make == null) {
+            launch("terminal", e.command);
+            return;
+        }
+        Window w = null;
+        for (Window x : windows) if (x.entry.id.equals(e.id)) w = x;
+        if (w == null) {
+            w = new Window();
+            w.entry = e;
+            w.app = e.make.apply(this);
+            windows.add(w);
+            w.app.start();
+        }
+        focus(w);
+        if (arg != null) w.app.open(arg);
+    }
+
+    void focus(Window w) {
+        if (current != null && current != w) {
+            snapshot(current);
+            current.app.paused();
+        }
+        current = last = w;
+        windowHost.removeAllViews();
+        windowHost.addView(w.app.host, new LayoutParams(-1, -1));
+        overview.setVisibility(GONE);
+        windowHost.setVisibility(VISIBLE);
+        windowHost.setTranslationY(0);
+        windowHost.setAlpha(0);
+        windowHost.setScaleX(0.92f);
+        windowHost.setScaleY(0.92f);
+        windowHost.animate().alpha(1).scaleX(1).scaleY(1).setDuration(180).setListener(null).start();
+        invalidate();
+        w.app.resumed();
+    }
+
+    private void snapshot(Window w) {
+        View v = w.app.host;
+        if (v.getWidth() == 0 || v.getHeight() == 0) return;
+        w.thumb = Bitmap.createBitmap(Math.max(1, v.getWidth() / 2), Math.max(1, v.getHeight() / 2), Bitmap.Config.RGB_565);
+        Canvas c = new Canvas(w.thumb);
+        c.scale(0.5f, 0.5f);
+        v.draw(c);
+    }
+
+    public void showOverview() {
+        if (current == null || lock != null) return;
+        hideKeyboard();
+        snapshot(current);
+        current.app.paused();
+        current = null;
+        windowHost.animate().alpha(0).scaleX(0.7f).scaleY(0.7f).setDuration(160).withEndAction(() -> {
+            if (current == null) windowHost.setVisibility(GONE);
+        }).start();
+        overview.setVisibility(VISIBLE);
+        overview.show();
+        invalidate();
+    }
+
+    void close(Window w) {
+        w.app.confirmClose(() -> {
+            w.app.closed();
+            windows.remove(w);
+            if (current == w) {
+                current = null;
+                windowHost.removeAllViews();
+                windowHost.setVisibility(GONE);
+                overview.setVisibility(VISIBLE);
+                invalidate();
+            }
+            overview.show();
+        });
+    }
+
+    public void close(ShellApp a) {
+        for (Window w : new ArrayList<>(windows)) if (w.app == a) close(w);
+    }
+
+    private float handleY;
+
+    private boolean dragHandle(View v, MotionEvent e) {
+        float dy = Math.max(0, handleY - e.getRawY());
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                handleY = e.getRawY();
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (current != null) {
+                    float s = 1 - Math.min(0.3f, dy / Math.max(1, getHeight()));
+                    windowHost.setScaleX(s);
+                    windowHost.setScaleY(s);
+                    windowHost.setTranslationY(-dy * 0.35f);
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (dy < Ui.dp(8) || dy > Ui.dp(40)) {
+                    v.performClick();
+                    return true;
+                }
+                // fallthrough
+            case MotionEvent.ACTION_CANCEL:
+                windowHost.animate().scaleX(1).scaleY(1).translationY(0).setDuration(150).start();
+                return true;
+        }
+        return false;
+    }
+
+    /** Botao Voltar do Android. */
+    public void back() {
+        if (!overlays.isEmpty()) dismiss(overlays.get(overlays.size() - 1));
+        else if (lock != null) lock.back();
+        else if (boot != null) return;
+        else if (current != null) {
+            if (!current.app.back()) showOverview();
+        } else if (last != null && windows.contains(last)) focus(last);
+    }
+
+    // ---------------- sobreposicoes ----------------
+
+    private FrameLayout overlay(int dim) {
+        FrameLayout f = new FrameLayout(getContext());
+        f.setBackgroundColor(dim);
+        f.setClickable(true);
+        f.setOnClickListener(v -> dismiss(f));
+        f.setAlpha(0);
+        f.animate().alpha(1).setDuration(140).start();
+        overlays.add(f);
+        addView(f, new LayoutParams(-1, -1));
+        return f;
+    }
+
+    private void dismiss(View v) {
+        if (!overlays.remove(v)) return;
+        hideKeyboard();
+        removeView(v);
+        if (v.getTag() instanceof Runnable) ((Runnable) v.getTag()).run();
+    }
+
+    private void dismissAll() {
+        for (View v : new ArrayList<>(overlays)) dismiss(v);
+    }
+
+    public final class Dialog {
+        private final FrameLayout layer;
+        private final LinearLayout buttons;
+
+        Dialog(String title, String body, View extra) {
+            Context c = getContext();
+            layer = overlay(0x80000000);
+            Ui.Clamp card = new Ui.Clamp(c, 380);
+            card.setBackground(Ui.round(Theme.popover(), 18));
+            card.setElevation(Ui.dp(12));
+            card.setClickable(true);
+            card.setPadding(Ui.dp(22), Ui.dp(22), Ui.dp(22), Ui.dp(18));
+            TextView t = Ui.bold(Ui.text(c, title, 19, Theme.fg()));
+            t.setGravity(Gravity.CENTER);
+            card.addView(t, Ui.wide(0));
+            if (body != null) {
+                TextView b = Ui.text(c, body, 15, Theme.dim());
+                b.setGravity(Gravity.CENTER);
+                card.addView(b, Ui.wide(8));
+            }
+            if (extra != null) card.addView(extra, Ui.wide(16));
+            buttons = Ui.column(c);
+            card.addView(buttons, Ui.wide(8));
+            ScrollView sc = new ScrollView(c);
+            sc.addView(card);
+            LayoutParams p = new LayoutParams(-2, -2, Gravity.CENTER);
+            p.setMargins(Ui.dp(22), Ui.dp(22), Ui.dp(22), Ui.dp(22));
+            layer.addView(sc, p);
+        }
+
+        public Dialog button(String label, int kind, Runnable r) {
+            buttons.addView(Ui.button(getContext(), label, kind, v -> {
+                dismiss(layer);
+                if (r != null) r.run();
+            }), Ui.wide(8));
+            return this;
+        }
+
+        public void close() { dismiss(layer); }
+    }
+
+    public Dialog dialog(String title, String body, View extra) { return new Dialog(title, body, extra); }
+
+    /** Pergunta um texto ou senha. */
+    public void ask(String title, String body, String hint, String initial, boolean password, String action, Consumer<String> cb) {
+        ask(title, body, hint, initial, password, action, cb, null);
+    }
+
+    private void ask(String title, String body, String hint, String initial, boolean password, String action, Consumer<String> cb, Runnable cancelled) {
+        EditText e = Ui.entry(getContext(), hint, password);
+        if (initial != null) e.setText(initial);
+        Dialog d = dialog(title, body, e);
+        boolean[] sent = {false};
+        Runnable ok = () -> {
+            String s = e.getText().toString();
+            if (s.trim().isEmpty()) return;
+            sent[0] = true;
+            cb.accept(password ? s : s.trim());
+        };
+        d.layer.setTag((Runnable) () -> post(() -> {
+            if (!sent[0] && cancelled != null) cancelled.run();
+        }));
+        d.button(action, Ui.SUGGESTED, ok).button("Cancelar", Ui.FLAT, null);
+        e.setOnEditorActionListener((v, i, ev) -> {
+            d.close();
+            ok.run();
+            return true;
+        });
+        e.setSelection(e.length());
+        showKeyboard(e);
+    }
+
+    /** Menu de opcoes que sobe da parte de baixo. */
+    public void menu(String title, String[] labels, int[] icons, Runnable[] actions) {
+        Context c = getContext();
+        FrameLayout layer = overlay(0x80000000);
+        Ui.Clamp sheet = new Ui.Clamp(c, 480);
+        sheet.setBackground(Ui.round(Theme.popover(), 18));
+        sheet.setClickable(true);
+        sheet.setPadding(0, Ui.dp(14), 0, Ui.dp(10));
+        TextView t = Ui.bold(Ui.text(c, title, 16, Theme.fg()));
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(Ui.dp(16), 0, Ui.dp(16), Ui.dp(8));
+        sheet.addView(t, Ui.wide(0));
+        for (int i = 0; i < labels.length; i++) {
+            Runnable a = actions[i];
+            sheet.addView(Ui.row(c, icons[i], labels[i], null, null, v -> {
+                dismiss(layer);
+                a.run();
+            }), Ui.wide(0));
+        }
+        ScrollView sc = new ScrollView(c);
+        sc.addView(sheet);
+        LayoutParams p = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        p.setMargins(Ui.dp(10), Ui.dp(40), Ui.dp(10), Ui.dp(10));
+        layer.addView(sc, p);
+    }
+
+    public void toast(String s) {
+        TextView t = Ui.text(getContext(), s, 15, Color.WHITE);
+        t.setBackground(Ui.round(0xF02E2E32, 22));
+        t.setPadding(Ui.dp(20), Ui.dp(12), Ui.dp(20), Ui.dp(12));
+        t.setElevation(Ui.dp(10));
+        LayoutParams p = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        p.setMargins(Ui.dp(24), 0, Ui.dp(24), Ui.dp(48));
+        addView(t, p);
+        t.setAlpha(0);
+        t.animate().alpha(1).setDuration(150).start();
+        t.postDelayed(() -> removeView(t), 3200);
+    }
+
+    public void showKeyboard(View v) {
+        v.postDelayed(() -> {
+            v.requestFocus();
+            InputMethodManager m = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+            m.showSoftInput(v, 0);
+        }, 120);
+    }
+
+    public void hideKeyboard() {
+        InputMethodManager m = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+        m.hideSoftInputFromWindow(getWindowToken(), 0);
+    }
+
+    // ---------------- administracao ----------------
+
+    /** Executa como administrador; pede a senha se a ultima confirmacao expirou. */
+    public void admin(String why, Session.Callback cb, String... argv) {
+        Session.call(ok -> {
+            if (ok.ok()) {
+                runAdmin("", cb, argv);
+                return;
+            }
+            ask("Confirme sua senha", why, "Senha", null, true, "Confirmar", p -> runAdmin(p, r -> {
+                if (r.status == Session.EACCES) toast("Senha incorreta");
+                cb.done(r);
+            }, argv), () -> cb.done(Session.DENIED));
+        }, "adminok");
+    }
+
+    private void runAdmin(String pass, Session.Callback cb, String[] argv) {
+        Object[] a = new Object[argv.length + 3];
+        a[0] = "admin";
+        a[1] = pass;
+        a[2] = "";
+        System.arraycopy(argv, 0, a, 3, argv.length);
+        Session.call(cb, a);
+    }
+
+    public void setPrivacy(String key, boolean on, Runnable after) {
+        admin("Para mudar os interruptores de privacidade.", r -> {
+            if (!r.ok() && r.status != Session.EACCES) toast(r.error());
+            refreshStatus();
+            after.run();
+        }, "privacy", key, on ? "on" : "off");
+    }
+
+    public void confirmPower() {
+        dialog("Desligar o Shield OS?", "O cofre será trancado.", null)
+                .button("Desligar", Ui.DESTRUCTIVE, () -> platform.power(1))
+                .button("Reiniciar", Ui.FLAT, () -> platform.power(2))
+                .button("Cancelar", Ui.FLAT, null);
+    }
+
+    public void confirmReset() {
+        if (resetAsked) return;
+        dialog("Apagar tudo?", "Contas, arquivos, cofre e programas do Shield OS serão perdidos para sempre.", null)
+                .button("Apagar tudo", Ui.DESTRUCTIVE, () -> {
+                    resetAsked = true;
+                    platform.factoryReset();
+                })
+                .button("Cancelar", Ui.FLAT, null);
+    }
+
+    // ---------------- configuracoes rapidas ----------------
+
+    private static final String[][] PRIVACY = {{"location", "Localização"}, {"sensors", "Sensores"}, {"net", "Rede"}, {"vibrator", "Vibração"}};
+    private static final int[] PRIVACY_ICONS = {R.drawable.ic_location, R.drawable.ic_sensors, R.drawable.ic_net, R.drawable.ic_vibrator};
+
+    private void quickSettings() {
+        Session.call(r -> {
+            if (lock != null || !overlays.isEmpty()) return;
+            Context c = getContext();
+            FrameLayout layer = overlay(0x40000000);
+            Ui.Clamp card = new Ui.Clamp(c, 380);
+            card.setBackground(Ui.round(0xFF36363A, 26));
+            card.setElevation(Ui.dp(12));
+            card.setClickable(true);
+            card.setPadding(Ui.dp(16), Ui.dp(14), Ui.dp(16), Ui.dp(16));
+            LinearLayout top = new LinearLayout(c);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            TextView who = Ui.bold(Ui.text(c, user + (battery.length() > 0 ? "  ·  " + battery.getText() : ""), 15, Color.WHITE));
+            top.addView(who, new LinearLayout.LayoutParams(0, -2, 1));
+            top.addView(Ui.iconButton(c, R.drawable.ic_settings, "Abrir configurações", Color.WHITE, v -> {
+                dismiss(layer);
+                launch("settings", null);
+            }));
+            top.addView(Ui.iconButton(c, R.drawable.ic_lock, "Bloquear", Color.WHITE, v -> lock()));
+            top.addView(Ui.iconButton(c, R.drawable.ic_power, "Desligar", Color.WHITE, v -> {
+                dismiss(layer);
+                confirmPower();
+            }));
+            card.addView(top, Ui.wide(0));
+            LinearLayout line = null;
+            for (int i = 0; i <= PRIVACY.length; i++) {
+                if (i % 2 == 0) {
+                    line = new LinearLayout(c);
+                    card.addView(line, Ui.wide(10));
+                }
+                View tile;
+                if (i < PRIVACY.length) {
+                    String key = PRIVACY[i][0];
+                    boolean on = r.text().contains(key + "=on");
+                    tile = quickTile(c, PRIVACY_ICONS[i], PRIVACY[i][1], on, () -> {
+                        dismiss(layer);
+                        setPrivacy(key, !on, () -> {});
+                    });
+                } else {
+                    tile = quickTile(c, R.drawable.ic_moon, "Tema escuro", Theme.dark, () -> {
+                        dismiss(layer);
+                        Theme.dark = !Theme.dark;
+                        restyle();
+                    });
+                }
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(56), 1);
+                p.setMarginStart(i % 2 == 0 ? 0 : Ui.dp(5));
+                p.setMarginEnd(i % 2 == 0 ? Ui.dp(5) : 0);
+                line.addView(tile, p);
+            }
+            line.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
+            ScrollView sc = new ScrollView(c);
+            sc.addView(card);
+            LayoutParams p = new LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            p.setMargins(Ui.dp(10), barHeight + Ui.dp(4), Ui.dp(10), Ui.dp(10));
+            layer.addView(sc, p);
+            sc.setTranslationY(-Ui.dp(24));
+            sc.animate().translationY(0).setDuration(160).start();
+        }, "read", "/sys/kernel/privacy");
+    }
+
+    private View quickTile(Context c, int icon, String name, boolean on, Runnable tap) {
+        LinearLayout l = new LinearLayout(c);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.setPadding(Ui.dp(16), 0, Ui.dp(10), 0);
+        l.setBackground(Ui.press(Ui.round(on ? Theme.accent : 0x1FFFFFFF, 28), 28, Color.WHITE));
+        l.addView(Ui.icon(c, icon, Color.WHITE, 20));
+        TextView t = Ui.bold(Ui.text(c, name, 14, Color.WHITE));
+        t.setPadding(Ui.dp(10), 0, 0, 0);
+        t.setSingleLine(true);
+        l.addView(t);
+        l.setContentDescription(name + (on ? ": ligado" : ": desligado"));
+        l.setOnClickListener(v -> tap.run());
+        return l;
+    }
+}

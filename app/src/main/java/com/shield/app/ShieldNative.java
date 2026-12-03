@@ -59,13 +59,6 @@ public final class ShieldNative {
         if (booted) nativeShutdown(mode);
     }
 
-    /** Escreve uma mensagem do proprio app no terminal (antes do boot). */
-    public static void print(String s) {
-        emulator.append(s.replace("\n", "\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        Listener l = listener;
-        if (l != null) l.onScreenChanged();
-    }
-
     // ---- chamado pelo nucleo (JNI) ----
     @SuppressWarnings("unused")
     static void onOutput(byte[] data) {
@@ -73,6 +66,9 @@ public final class ShieldNative {
         Listener l = listener;
         if (l != null) l.onScreenChanged();
     }
+
+    /** Pedido da interface. Use com.shield.app.ui.Session, que garante a thread certa. */
+    public static native byte[] nativeSession(byte[][] args);
 
     private static native int nativeBoot(String rootfs, String data);
     private static native int nativeWait();

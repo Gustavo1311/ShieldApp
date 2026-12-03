@@ -1,328 +1,234 @@
 package com.shield.app;
 
 import android.app.Activity;
-import android.app.AlarmManager;
-import android.app.AlertDialog;
-import android.app.PendingIntent;
-import android.content.ClipData;
-import android.content.ClipboardManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ApplicationInfo;
 import android.database.Cursor;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
-import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
-import android.widget.Button;
-import android.widget.HorizontalScrollView;
-import android.widget.LinearLayout;
 
 import com.shield.app.hal.Hal;
+import com.shield.app.ui.Shell;
+import com.shield.app.ui.Theme;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 
-/**
- * Shield App: tela unica que instala, inicia e mostra o Shield OS.
- */
-public final class MainActivity extends Activity implements ShieldNative.Listener, TerminalView.Callbacks, Hal.PermissionRequester {
-    private static final int REQ_IMPORT = 41;
-    private static final int REQ_PERMS = 42;
-    private static Thread bootThread;
+/** Instala e inicia o Shield OS e hospeda a interface grafica. */
+public final class MainActivity extends Activity implements Shell.Platform, Hal.PermissionRequester {
+    private static final int REQ_FILE = 41, REQ_PERMS = 42;
+    private static final int MAX_IMPORT = 32 * 1024 * 1024;
 
-    private TerminalView term;
-    private Button ctrlButton;
+    private static Thread bootThread;
+    private static MainActivity self;  // tela atual: o boot pode terminar depois de ela ser recriada
+    private static boolean resetOnHalt;
+
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private Shell shell;
+    private Shell.Picked picked;
+
+    private final BroadcastReceiver screenOff = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) { shell.lock(); }
+    };
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        // privacidade: bloqueia capturas de tela e a miniatura em "apps recentes"
-        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
-        getWindow().setStatusBarColor(0xFF101418);
-        getWindow().setNavigationBarColor(0xFF101418);
-        // de borda a borda em todas as versoes: o espacamento das barras e do teclado e aplicado abaixo
-        if (Build.VERSION.SDK_INT >= 30) {
-            getWindow().setDecorFitsSystemWindows(false);
-        } else {
-            getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        self = this;
+        // privacidade: sem capturas de tela nem miniatura em "apps recentes".
+        // So a variante de debug aceita desligar isso, para os testes automaticos.
+        boolean debug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        if (!(debug && getIntent().getBooleanExtra("ui_test", false)))
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        getWindow().setNavigationBarColor(0);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams p = getWindow().getAttributes();
+            p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(p);
         }
-
         Hal.init(this);
         Hal.setPermissionRequester(this);
-
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xFF101418);
-        term = new TerminalView(this);
-        term.setCallbacks(this);
-        root.addView(term, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        root.addView(buildExtraKeys());
-        // Android 15+ desenha de borda a borda: respeita barras do sistema, recorte da tela e teclado
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
-            if (Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets s = insets.getInsets(WindowInsets.Type.systemBars()
-                        | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
-                v.setPadding(s.left, s.top, s.right, s.bottom);
-            } else {
-                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-            }
-            return insets;
-        });
-        setContentView(root);
-
-        ShieldNative.setListener(this);
-        startSystem();
-        term.requestFocus();
+        Theme.init(this);
+        shell = new Shell(this, this);
+        setContentView(shell);
+        hideStatusBar();
+        registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
+        if (ShieldNative.isBooted()) shell.booted();
+        else startSystem();
     }
 
-    private View buildExtraKeys() {
-        HorizontalScrollView sv = new HorizontalScrollView(this);
-        sv.setHorizontalScrollBarEnabled(false);
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setBackgroundColor(0xFF1B2128);
-        String[][] keys = {
-                {"ESC", "\u001b"}, {"CTRL", null}, {"TAB", "\t"}, {"←", "\u001b[D"}, {"↑", "\u001b[A"},
-                {"↓", "\u001b[B"}, {"→", "\u001b[C"}, {"|", "|"}, {"/", "/"}, {"-", "-"}, {"~", "~"},
-                {"$", "$"}, {"&", "&"}, {">", ">"}, {"^C", "\u0003"}, {"^D", "\u0004"},
-        };
-        for (String[] k : keys) {
-            Button b = new Button(this, null, android.R.attr.borderlessButtonStyle);
-            b.setText(k[0]);
-            b.setTextColor(Color.WHITE);
-            b.setAllCaps(false);
-            b.setMinWidth(0);
-            b.setMinimumWidth(0);
-            b.setPadding(28, 0, 28, 0);
-            b.setGravity(Gravity.CENTER);
-            final String seq = k[1];
-            if (seq == null) {
-                ctrlButton = b;
-                b.setOnClickListener(v -> {
-                    term.setCtrlArmed(!term.isCtrlArmed());
-                    b.setTextColor(term.isCtrlArmed() ? 0xFFF0A45D : Color.WHITE);
-                    term.invalidate();
-                });
-            } else {
-                b.setOnClickListener(v -> {
-                    ShieldNative.input(seq.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                    term.showKeyboard();
-                });
-            }
-            row.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)));
+    private void hideStatusBar() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c == null) return;
+            c.hide(WindowInsets.Type.statusBars());
+            c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         }
-        sv.addView(row);
-        return sv;
     }
 
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density);
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has) hideStatusBar();
     }
 
-    private File baseDir() {
-        return new File(getFilesDir(), "shieldos");
-    }
+    private File baseDir() { return new File(getFilesDir(), "shieldos"); }
 
-    private synchronized void startSystem() {
-        if (ShieldNative.isBooted() || (bootThread != null && bootThread.isAlive())) return;
+    private void startSystem() {
+        shell.bootProgress("Iniciando…", -1);
+        if (bootThread != null && bootThread.isAlive()) return;
+        File base = baseDir();
+        Context app = getApplicationContext();
         bootThread = new Thread(() -> {
-            File base = baseDir();
             try {
-                ShieldNative.print("Shield App " + appVersion() + " - iniciando o Shield OS\n");
-                RootfsInstaller.install(this, base, ShieldNative::print);
+                RootfsInstaller.install(app, base, new RootfsInstaller.Log() {
+                    private String last = "";
+
+                    @Override
+                    public void line(String s) {
+                        last = s;
+                        onUi(a -> a.shell.bootProgress(s, -1));
+                    }
+
+                    @Override
+                    public void progress(int pct) {
+                        String s = last;
+                        onUi(a -> a.shell.bootProgress(s, pct));
+                    }
+                });
             } catch (Exception e) {
-                ShieldNative.print("\nERRO ao instalar o sistema: " + e.getMessage()
-                        + "\nConfira a conexao e use 'Tentar instalar de novo' no menu (toque longo na tela).\n");
+                String m = e instanceof java.net.UnknownHostException ? "Sem conexão com a internet. O sistema precisa ser baixado na primeira vez."
+                        : "Falha ao instalar: " + e.getMessage();
+                onUi(a -> a.shell.bootError(m, a::startSystem));
                 return;
             }
+            onUi(a -> a.shell.bootProgress("Iniciando serviços…", -1));
             File data = new File(base, "private");
             //noinspection ResultOfMethodCallIgnored
             data.mkdirs();
             int r = ShieldNative.boot(RootfsInstaller.rootfs(base).getAbsolutePath(), data.getAbsolutePath());
             if (r != 0) {
-                ShieldNative.print("\nERRO: o nucleo nao iniciou (codigo " + r + ").\n");
+                onUi(a -> a.shell.bootError("O núcleo não iniciou (código " + r + ").", a::startSystem));
                 return;
             }
-            ui.post(() -> ShieldNative.resize(ShieldNative.emulator().cols(), ShieldNative.emulator().rows()));
+            onUi(a -> a.shell.booted());
             int mode = ShieldNative.waitForHalt();
-            ui.post(() -> onHalted(mode));
+            if (resetOnHalt) RootfsInstaller.factoryReset(base);
+            onUi(a -> a.halted(mode == ShieldNative.POWER_REBOOT || resetOnHalt));
         }, "shield-boot");
         bootThread.start();
     }
 
-    private String appVersion() {
-        try {
-            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-        } catch (Exception e) {
-            return "?";
+    private interface OnUi { void run(MainActivity a); }
+
+    private static void onUi(OnUi r) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (self != null) r.run(self);
+        });
+    }
+
+    private void halted(boolean restart) {
+        if (restart) startActivity(Intent.makeRestartActivityTask(getComponentName()));
+        else finishAndRemoveTask();
+        // o nucleo nao reinicia dentro do mesmo processo
+        ui.postDelayed(() -> Runtime.getRuntime().exit(0), restart ? 0 : 300);
+    }
+
+    // ---------------- Shell.Platform ----------------
+
+    @Override
+    public void power(int mode) {
+        shell.bootProgress(mode == ShieldNative.POWER_REBOOT ? "Reiniciando…" : "Desligando…", -1);
+        ShieldNative.shutdown(mode);
+    }
+
+    @Override
+    public void factoryReset() {
+        shell.bootProgress("Apagando tudo…", -1);
+        if (ShieldNative.isBooted()) {
+            resetOnHalt = true;
+            ShieldNative.shutdown(ShieldNative.POWER_HALT);
+            return;
         }
-    }
-
-    private void onHalted(int mode) {
-        if (mode == ShieldNative.POWER_REBOOT) {
-            restartApp();
-        } else {
-            finishAndRemoveTask();
-            ui.postDelayed(() -> System.exit(0), 300);
-        }
-    }
-
-    private void restartApp() {
-        Intent i = new Intent(this, MainActivity.class);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        PendingIntent pi = PendingIntent.getActivity(this, 1, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_CANCEL_CURRENT);
-        AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-        if (am != null) am.set(AlarmManager.RTC, System.currentTimeMillis() + 400, pi);
-        finishAffinity();
-        System.exit(0);
-    }
-
-    // ---------------- callbacks ----------------
-
-    @Override
-    public void onScreenChanged() {
-        if (term != null) term.onScreenChanged();
+        RootfsInstaller.factoryReset(baseDir());
+        halted(true);
     }
 
     @Override
-    public void onTerminalResized(int cols, int rows) {
-        ShieldNative.resize(cols, rows);
-    }
-
-    @Override
-    public void onCtrlConsumed() {
-        if (ctrlButton != null) ui.post(() -> ctrlButton.setTextColor(Color.WHITE));
-    }
-
-    @Override
-    public void onLongPressMenu() {
-        String[] items = {"Colar", "Copiar todo o texto", "Fonte maior", "Fonte menor",
-                "Importar arquivo (.spi etc.) para /mnt/import", "Desligar o Shield OS", "Reset de fabrica (apaga tudo)",
-                "Tentar instalar de novo"};
-        new AlertDialog.Builder(this)
-                .setTitle("Shield App")
-                .setItems(items, (d, which) -> {
-                    switch (which) {
-                        case 0: paste(); break;
-                        case 1: copyAll(); break;
-                        case 2: term.setTextSize(term.getTextSizePx() * 1.15f); break;
-                        case 3: term.setTextSize(term.getTextSizePx() / 1.15f); break;
-                        case 4: pickImport(); break;
-                        case 5: confirmShutdown(); break;
-                        case 6: confirmReset(); break;
-                        case 7: startSystem(); break;
-                    }
-                })
-                .show();
-    }
-
-    private void paste() {
-        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip() == null) return;
-        CharSequence t = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
-        if (t != null) term.send(t.toString());
-    }
-
-    private void copyAll() {
-        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        if (cm != null) {
-            ClipData clip = ClipData.newPlainText("Shield OS", ShieldNative.emulator().text());
-            // marca como sensivel: o Android 13+ nao mostra a previa
-            android.os.PersistableBundle extras = new android.os.PersistableBundle();
-            extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
-            clip.getDescription().setExtras(extras);
-            cm.setPrimaryClip(clip);
-        }
-    }
-
-    private void pickImport() {
+    public void pickFile(Shell.Picked cb) {
+        picked = cb;
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
-        startActivityForResult(i, REQ_IMPORT);
+        startActivityForResult(i, REQ_FILE);
     }
 
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQ_IMPORT || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+    protected void onActivityResult(int req, int result, Intent data) {
+        super.onActivityResult(req, result, data);
+        if (req != REQ_FILE || result != RESULT_OK || data == null || data.getData() == null || picked == null) return;
         Uri uri = data.getData();
-        String name = "arquivo";
-        try (Cursor c = getContentResolver().query(uri, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-            if (c != null && c.moveToFirst()) name = c.getString(0);
-        } catch (Exception ignored) {
-        }
-        final String fname = name;
+        Shell.Picked cb = picked;
         new Thread(() -> {
+            String name = "arquivo";
+            try (Cursor c = getContentResolver().query(uri, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0).replace('/', '_');
+            } catch (RuntimeException ignored) {
+            }
             try (InputStream in = getContentResolver().openInputStream(uri)) {
-                String path = RootfsInstaller.importFile(baseDir(), fname, in);
-                ShieldNative.print("\r\n[Shield App] arquivo importado para " + path
-                        + (fname.endsWith(".spi") ? "  (instale com: sudo spi install " + path + ")" : "") + "\n");
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[65536];
+                int r;
+                while ((r = in.read(buf)) > 0) {
+                    out.write(buf, 0, r);
+                    if (out.size() > MAX_IMPORT) throw new java.io.IOException("o limite é 32 MB");
+                }
+                String n = name;
+                ui.post(() -> cb.file(n, out.toByteArray()));
             } catch (Exception e) {
-                ShieldNative.print("\r\n[Shield App] falha ao importar: " + e.getMessage() + "\n");
+                ui.post(() -> shell.toast("Não foi possível importar: " + e.getMessage()));
             }
         }).start();
     }
 
-    private void confirmShutdown() {
-        new AlertDialog.Builder(this)
-                .setMessage("Desligar o Shield OS? Cofres abertos serao trancados.")
-                .setPositiveButton("Desligar", (d, w) -> ShieldNative.shutdown(ShieldNative.POWER_HALT))
-                .setNegativeButton("Cancelar", null)
-                .show();
-    }
+    // ---------------- ciclo de vida ----------------
 
-    private void confirmReset() {
-        new AlertDialog.Builder(this)
-                .setTitle("Reset de fabrica")
-                .setMessage("Isto apaga TODO o Shield OS (usuarios, arquivos, cofres e pacotes) e reinstala o sistema do zero. Continuar?")
-                .setPositiveButton("Apagar tudo", (d, w) -> {
-                    ShieldNative.shutdown(ShieldNative.POWER_HALT);
-                    new Thread(() -> {
-                        try {
-                            Thread.sleep(1500);
-                        } catch (InterruptedException ignored) {
-                        }
-                        RootfsInstaller.factoryReset(baseDir());
-                        ui.post(this::restartApp);
-                    }).start();
-                })
-                .setNegativeButton("Cancelar", null)
-                .show();
+    @Override
+    public void onBackPressed() { shell.back(); }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        shell.background();
     }
 
     @Override
-    public void onBackPressed() {
-        confirmShutdown();
-    }
-
-    @Override
-    public void requestPermissions(String[] perms) {
-        ui.post(() -> requestPermissions(perms, REQ_PERMS));
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_PERMS)
-            ShieldNative.print("\r\n[Shield App] permissao do Android atualizada; repita o comando.\n");
-    }
+    public void requestPermissions(String[] perms) { ui.post(() -> requestPermissions(perms, REQ_PERMS)); }
 
     @Override
     protected void onDestroy() {
-        ShieldNative.setListener(null);
-        Hal.setPermissionRequester(null);
+        unregisterReceiver(screenOff);
+        if (self == this) {
+            self = null;
+            Hal.setPermissionRequester(null);
+        }
         super.onDestroy();
     }
 }

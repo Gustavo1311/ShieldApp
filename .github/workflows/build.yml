@@ -45,15 +45,47 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: Compilar APK
-        run: gradle --no-daemon assembleDebug assembleRelease -ProotfsTag="$ROOTFS_TAG" -ProotfsRepo="${{ github.repository }}"
+        env:
+          KEYSTORE_B64: ${{ secrets.SHIELD_KEYSTORE_B64 }}
+          SHIELD_KEYSTORE_PASS: ${{ secrets.SHIELD_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/shield.p12"
+            export SHIELD_KEYSTORE="$RUNNER_TEMP/shield.p12"
+          fi
+          gradle --no-daemon assembleDebug assembleRelease -PbuildNumber="${{ github.run_number }}" -ProotfsTag="$ROOTFS_TAG" -ProotfsRepo="${{ github.repository }}"
 
       - name: Preparar arquivos
         run: |
           mkdir -p dist
           cp app/build/rootfs/shieldos.zip dist/shieldos.zip
           cp app/build/outputs/apk/release/app-release.apk "dist/ShieldApp-$ROOTFS_TAG.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/ShieldApp-$ROOTFS_TAG-debug.apk"
           cat app/build/generated/rootfsInfo/rootfs.info
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "dist/ShieldApp-$ROOTFS_TAG.apk" | grep SHA-256
+
+      - name: Permitir KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Testar a interface no emulador Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 tests/ui_test.py app/build/outputs/apk/debug/app-debug.apk app/build/rootfs/shieldos.zip shots
+
+      - name: Guardar capturas de tela
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: shots
+          if-no-files-found: ignore
 
       - name: Publicar artefatos
         uses: actions/upload-artifact@v4

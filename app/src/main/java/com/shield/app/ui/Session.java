@@ -1,0 +1,104 @@
+package com.shield.app.ui;
+
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Looper;
+
+import com.shield.app.ShieldNative;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Fala com o sistema em nome do usuario que fez login.
+ * O nucleo liga a identidade a UMA thread, por isso todos os pedidos passam por ela.
+ */
+public final class Session {
+    public static final int EPERM = -1, ENOENT = -2, EACCES = -13, EEXIST = -17, EINVAL = -22, EFBIG = -27;
+
+    public interface Callback {
+        void done(Result r);
+    }
+
+    public static final class Result {
+        public final int status;
+        public final byte[] data;
+
+        Result(byte[] raw) {
+            if (raw == null || raw.length < 4) {
+                status = -5;
+                data = new byte[0];
+                return;
+            }
+            status = (raw[0] & 0xff) | (raw[1] & 0xff) << 8 | (raw[2] & 0xff) << 16 | (raw[3] & 0xff) << 24;
+            data = java.util.Arrays.copyOfRange(raw, 4, raw.length);
+        }
+
+        public boolean ok() {
+            return status == 0;
+        }
+
+        public String text() {
+            return new String(data, StandardCharsets.UTF_8);
+        }
+
+        /** Registros com n campos terminados em zero. */
+        public List<String[]> rows(int n) {
+            List<String[]> out = new ArrayList<>();
+            List<String> cur = new ArrayList<>();
+            int start = 0;
+            for (int i = 0; i < data.length; i++) {
+                if (data[i] != 0) continue;
+                cur.add(new String(data, start, i - start, StandardCharsets.UTF_8));
+                start = i + 1;
+                if (cur.size() == n) {
+                    out.add(cur.toArray(new String[0]));
+                    cur.clear();
+                }
+            }
+            return out;
+        }
+
+        public String error() {
+            switch (status) {
+                case EPERM:
+                case EACCES: return "Permissão negada";
+                case ENOENT: return "Não encontrado";
+                case EEXIST: return "Já existe";
+                case EFBIG: return "Arquivo grande demais";
+            }
+            String[] lines = text().trim().split("\n");
+            String last = lines[lines.length - 1].trim();
+            int colon = last.indexOf(": ");
+            if (colon > 0 && colon < 12) last = last.substring(colon + 2);
+            if (last.isEmpty()) return "Erro " + status;
+            return Character.toUpperCase(last.charAt(0)) + last.substring(1);
+        }
+    }
+
+    /** Resposta usada quando a pessoa cancela a confirmacao de senha. */
+    static final Result DENIED = new Result(new byte[] {EACCES, -1, -1, -1});
+
+    private static final Handler worker;
+    private static final Handler main = new Handler(Looper.getMainLooper());
+
+    static {
+        HandlerThread t = new HandlerThread("shield-session");
+        t.start();
+        worker = new Handler(t.getLooper());
+    }
+
+    private Session() {}
+
+    /** args: String ou byte[]. O retorno chega na thread principal. */
+    public static void call(Callback cb, Object... args) {
+        byte[][] a = new byte[args.length][];
+        for (int i = 0; i < args.length; i++)
+            a[i] = args[i] instanceof byte[] ? (byte[]) args[i] : String.valueOf(args[i]).getBytes(StandardCharsets.UTF_8);
+        worker.post(() -> {
+            Result r = new Result(ShieldNative.isBooted() ? ShieldNative.nativeSession(a) : null);
+            if (cb != null) main.post(() -> cb.done(r));
+        });
+    }
+}
