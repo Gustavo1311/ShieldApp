@@ -20,6 +20,7 @@ import android.widget.TextView;
 
 import com.shield.app.R;
 import com.shield.app.hal.Hal;
+import com.shield.app.ui.apps.InstallerApp;
 import com.shield.app.ui.apps.SettingsApp;
 import com.shield.app.ui.apps.SoftwareApp;
 
@@ -44,6 +45,8 @@ public final class Shell extends FrameLayout {
     public static final class Entry {
         final String id, name, command;
         final int icon, color, order;
+        boolean hidden;
+        String pkg;  // pacote dono, quando pode ser desinstalado
         final Function<Shell, ShellApp> make;
 
         Entry(String id, String name, int icon, int color, Function<Shell, ShellApp> make, String command, int order) {
@@ -98,7 +101,6 @@ public final class Shell extends FrameLayout {
         addView(windowHost);
 
         bar = new FrameLayout(c);
-        bar.setContentDescription("Barra superior");
         clock = Ui.bold(Ui.text(c, "", 14, Color.WHITE));
         clock.setGravity(Gravity.CENTER);
         bar.addView(clock, new LayoutParams(-2, -1, Gravity.CENTER));
@@ -126,7 +128,6 @@ public final class Shell extends FrameLayout {
         View pill = new View(c);
         pill.setBackground(Ui.round(0xCCFFFFFF, 3));
         ((FrameLayout) handle).addView(pill, new LayoutParams(Ui.dp(110), Ui.dp(5), Gravity.CENTER));
-        handle.setContentDescription("Visão geral");
         handle.setOnClickListener(v -> showOverview());
         handle.setOnTouchListener(this::dragHandle);
         addView(handle);
@@ -137,48 +138,100 @@ public final class Shell extends FrameLayout {
     private void baseEntries() {
         entries.clear();
         // sem estes dois nao haveria como reinstalar os demais, por isso ficam no APK
-        entries.add(new Entry("software", "Programas", R.drawable.ic_package, 0xFF9141AC, SoftwareApp::new, null, 3));
-        entries.add(new Entry("settings", "Configurações", R.drawable.ic_settings, 0xFF6F8396, SettingsApp::new, null, 4));
+        entries.add(new Entry("software", T.t("Programas"), R.drawable.ic_package, 0xFF9141AC, SoftwareApp::new, null, 3));
+        entries.add(new Entry("settings", T.t("Configurações"), R.drawable.ic_settings, 0xFF6F8396, SettingsApp::new, null, 4));
+        Entry installer = new Entry("installer", T.t("Instalador"), R.drawable.ic_package, 0xFF26A269, InstallerApp::new, null, 4);
+        installer.hidden = true;
+        entries.add(installer);
     }
 
     /** Monta a grade com o que esta instalado: aplicativos com janela e comandos de pacotes. */
     public void refreshApps() { refreshApps(null); }
 
-    private void refreshApps(Runnable then) {
+    public void refreshApps(Runnable then) {
+        // refeito aqui porque o idioma pode ter mudado
+        bar.setContentDescription(T.t("Barra superior"));
+        handle.setContentDescription(T.t("Visão geral"));
         Session.call(apps -> Session.call(cmds -> {
             baseEntries();
             for (String[] x : apps.rows(2)) {
                 if (x[0].equals("software") || x[0].equals("settings")) continue;
                 Map<String, String> d = AppLoader.parse(x[1]);
                 int icon = getResources().getIdentifier("ic_" + d.get("icon"), "drawable", getContext().getPackageName());
-                String name = d.get("name");
-                entries.add(new Entry(x[0], name == null ? x[0] : name, icon != 0 ? icon : R.drawable.ic_package,
-                        0xFF000000 | AppLoader.number(d.get("color"), 16, 0x6F8396), null, null, AppLoader.number(d.get("order"), 10, 50)));
+                String name = d.get(T.lang().equals("en") && d.containsKey("name.en") ? "name.en" : "name");
+                Entry a = new Entry(x[0], name == null ? x[0] : name, icon != 0 ? icon : R.drawable.ic_package,
+                        0xFF000000 | AppLoader.number(d.get("color"), 16, 0x6F8396), null, null, AppLoader.number(d.get("order"), 10, 50));
+                a.pkg = "app-" + x[0];
+                entries.add(a);
             }
-            for (String[] x : cmds.rows(2)) entries.add(new Entry("cmd:" + x[0], x[0], R.drawable.ic_terminal, 0xFF2190A4, null, x[0], 100));
+            for (String[] x : cmds.rows(3)) {
+                Entry a = new Entry("cmd:" + x[0], x[0], R.drawable.ic_terminal, 0xFF2190A4, null, x[1], 100);
+                a.pkg = x[2];
+                entries.add(a);
+            }
             entries.sort((p, q) -> p.order != q.order ? p.order - q.order : p.name.compareToIgnoreCase(q.name));
             overview.rebuild();
             if (then != null) then.run();
         }, "commands"), "apps");
     }
 
+    Entry entry(String id) {
+        for (Entry e : entries) if (e.id.equals(id)) return e;
+        return null;
+    }
+
+    /** Abre o que um pacote instalou; false se ele nao tem nada para abrir. */
+    public boolean openPackage(String pkg) {
+        for (Entry e : entries) if (pkg.equals(e.pkg)) {
+            launch(e, null);
+            return true;
+        }
+        return false;
+    }
+
+    /** Opcoes ao segurar um icone na barra ou no menu. */
+    void entryMenu(Entry e) {
+        boolean pinned = overview.dock.has(e.id);
+        Runnable pin = () -> {
+            if (pinned) overview.dock.unpin(e.id);
+            else overview.dock.pin(e.id);
+        };
+        String pl = pinned ? T.t("Remover da barra") : T.t("Adicionar à barra");
+        int pi = pinned ? R.drawable.ic_close : R.drawable.ic_plus;
+        if (e.pkg == null) menu(e.name, new String[] {pl}, new int[] {pi}, new Runnable[] {pin});
+        else menu(e.name, new String[] {pl, T.t("Desinstalar")}, new int[] {pi, R.drawable.ic_trash}, new Runnable[] {pin, () -> uninstall(e.pkg, e.command == null ? e.name : e.pkg, null)});
+    }
+
+    /** Pergunta, fecha a janela aberta e remove o pacote. */
+    public void uninstall(String pkg, String name, Runnable done) {
+        dialog(T.t("Remover %s?", name), T.t("Seus arquivos não são apagados."), null)
+                .button(T.t("Remover"), Ui.DESTRUCTIVE, () -> closeThen(pkg.startsWith("app-") ? pkg.substring(4) : pkg, () ->
+                        admin(T.t("Para remover o programa."), r -> {
+                            if (r.ok()) toast(T.t("Programa removido"));
+                            else if (r.status != Session.EACCES) toast(r.error());
+                            refreshApps();
+                            if (done != null) done.run();
+                        }, "spi", "remove", pkg)))
+                .button(T.t("Cancelar"), Ui.FLAT, null);
+    }
+
     /** Aplicativo ausente: oferece instalar o que ja veio com o sistema. */
     private void offerInstall(String id, Object arg) {
         Session.call(r -> {
-            for (String[] x : r.rows(8)) {
+            for (String[] x : r.rows(9)) {
                 if (!x[0].equals("app-" + id) || x[7].equals("installed")) continue;
-                dialog("Instalar " + x[5] + "?", "Este aplicativo é necessário e não está instalado.", null)
-                        .button("Instalar", Ui.SUGGESTED, () -> admin("Para instalar o aplicativo.", q -> {
+                dialog(T.t("Instalar %s?", x[5]), T.t("Este aplicativo é necessário e não está instalado."), null)
+                        .button(T.t("Instalar"), Ui.SUGGESTED, () -> admin(T.t("Para instalar o aplicativo."), q -> {
                             if (!q.ok()) {
                                 if (q.status != Session.EACCES) toast(q.error());
                                 return;
                             }
                             refreshApps(() -> launch(id, arg));
                         }, "spi", "install", x[0]))
-                        .button("Cancelar", Ui.FLAT, null);
+                        .button(T.t("Cancelar"), Ui.FLAT, null);
                 return;
             }
-            toast("Este aplicativo não está instalado");
+            toast(T.t("Este aplicativo não está instalado"));
         }, "packages");
     }
 
@@ -246,7 +299,7 @@ public final class Shell extends FrameLayout {
         Theme.save();
         wall = Wallpaper.render(Theme.wallpaper, getWidth(), Math.max(getHeight(), getResources().getDisplayMetrics().heightPixels));
         for (Window w : windows) w.app.restyle();
-        overview.rebuild();
+        refreshApps();
         invalidate();
     }
 
@@ -255,6 +308,7 @@ public final class Shell extends FrameLayout {
     private void tick() {
         clock.setText(android.text.format.DateFormat.getTimeFormat(getContext()).format(new Date()));
         if (lock != null) lock.tick();
+        if (overview != null) overview.tick();
         int[] b = Hal.battery();
         battery.setText(b == null ? "" : b[0] + "%" + (b[1] == 1 ? " ⚡" : ""));
         removeCallbacks(ticker);
@@ -266,8 +320,8 @@ public final class Shell extends FrameLayout {
         Session.call(p -> Session.call(v -> {
             indicators.removeAllViews();
             List<String[]> vs = v.rows(2);
-            if (p.text().contains("location=on")) addIndicator(R.drawable.ic_location, "Localização ligada");
-            if (!vs.isEmpty() && vs.get(0)[1].equals("1")) addIndicator(R.drawable.ic_unlock, "Cofre aberto");
+            if (p.text().contains("location=on")) addIndicator(R.drawable.ic_location, T.t("Localização ligada"));
+            if (!vs.isEmpty() && vs.get(0)[1].equals("1")) addIndicator(R.drawable.ic_unlock, T.t("Cofre aberto"));
             indicators.addView(battery);
         }, "vault"), "read", "/sys/kernel/privacy");
     }
@@ -291,6 +345,8 @@ public final class Shell extends FrameLayout {
     }
 
     public void bootProgress(String text, int pct) { bootScreen().progress(text, pct); }
+
+    public void bootLanguage(Runnable next) { bootScreen().language(next); }
 
     public void bootError(String text, Runnable retry) { bootScreen().error(text, retry); }
 
@@ -346,7 +402,8 @@ public final class Shell extends FrameLayout {
         overview.setVisibility(current != null ? GONE : VISIBLE);
         invalidate();
         if (first) {
-            overview.show();
+            overview.show(Overview.HOME);
+            overview.dock.load();
             refreshApps();
             if (notice != null) toast(notice);
             notice = null;
@@ -369,11 +426,9 @@ public final class Shell extends FrameLayout {
     // ---------------- janelas ----------------
 
     public void launch(String id, Object arg) {
-        for (Entry e : entries) if (e.id.equals(id)) {
-            launch(e, arg);
-            return;
-        }
-        offerInstall(id, arg);
+        Entry e = entry(id);
+        if (e != null) launch(e, arg);
+        else offerInstall(id, arg);
     }
 
     private Window find(String id) {
@@ -434,9 +489,21 @@ public final class Shell extends FrameLayout {
         v.draw(c);
     }
 
-    public void showOverview() {
-        if (current == null || lock != null) return;
+    /** Janelas abertas (gesto da barra fina). */
+    public void showOverview() { leave(Overview.WINDOWS); }
+
+    public void showHome() { leave(Overview.HOME); }
+
+    void toggleMenu() { overview.show(overview.mode() == Overview.APPS ? Overview.HOME : Overview.APPS); }
+
+    private void leave(int mode) {
+        if (lock != null || boot != null) return;
         hideKeyboard();
+        if (current == null) {
+            // o gesto alterna entre as janelas e a tela inicial
+            overview.show(mode == overview.mode() ? Overview.HOME : mode);
+            return;
+        }
         snapshot(current);
         current.app.paused();
         current = null;
@@ -444,7 +511,7 @@ public final class Shell extends FrameLayout {
             if (current == null) windowHost.setVisibility(GONE);
         }).start();
         overview.setVisibility(VISIBLE);
-        overview.show();
+        overview.show(mode);
         invalidate();
     }
 
@@ -466,9 +533,10 @@ public final class Shell extends FrameLayout {
                 windowHost.removeAllViews();
                 windowHost.setVisibility(GONE);
                 overview.setVisibility(VISIBLE);
+                overview.show(Overview.HOME);
                 invalidate();
             }
-            if (current == null) overview.show();
+            if (current == null) overview.rebuild();
             if (then != null) then.run();
         });
     }
@@ -512,8 +580,8 @@ public final class Shell extends FrameLayout {
         else if (lock != null) lock.back();
         else if (boot != null) return;
         else if (current != null) {
-            if (!current.app.back()) showOverview();
-        } else if (last != null && windows.contains(last)) focus(last);
+            if (!current.app.back()) showHome();
+        } else if (overview.mode() != Overview.HOME) overview.show(Overview.HOME);
     }
 
     // ---------------- sobreposicoes ----------------
@@ -603,7 +671,7 @@ public final class Shell extends FrameLayout {
         d.layer.setTag((Runnable) () -> post(() -> {
             if (!sent[0] && cancelled != null) cancelled.run();
         }));
-        d.button(action, Ui.SUGGESTED, ok).button("Cancelar", Ui.FLAT, null);
+        d.button(action, Ui.SUGGESTED, ok).button(T.t("Cancelar"), Ui.FLAT, null);
         e.setOnEditorActionListener((v, i, ev) -> {
             d.close();
             ok.run();
@@ -674,8 +742,8 @@ public final class Shell extends FrameLayout {
                 runAdmin("", cb, argv);
                 return;
             }
-            ask("Confirme sua senha", why, "Senha", null, true, "Confirmar", p -> runAdmin(p, r -> {
-                if (r.status == Session.EACCES) toast("Senha incorreta");
+            ask(T.t("Confirme sua senha"), why, T.t("Senha"), null, true, T.t("Confirmar"), p -> runAdmin(p, r -> {
+                if (r.status == Session.EACCES) toast(T.t("Senha incorreta"));
                 cb.done(r);
             }, argv), () -> cb.done(Session.DENIED));
         }, "adminok");
@@ -691,7 +759,7 @@ public final class Shell extends FrameLayout {
     }
 
     public void setPrivacy(String key, boolean on, Runnable after) {
-        admin("Para mudar os interruptores de privacidade.", r -> {
+        admin(T.t("Para mudar os interruptores de privacidade."), r -> {
             if (!r.ok() && r.status != Session.EACCES) toast(r.error());
             refreshStatus();
             after.run();
@@ -699,25 +767,25 @@ public final class Shell extends FrameLayout {
     }
 
     public void confirmPower() {
-        dialog("Desligar o Shield OS?", "O cofre será trancado.", null)
-                .button("Desligar", Ui.DESTRUCTIVE, () -> platform.power(1))
-                .button("Reiniciar", Ui.FLAT, () -> platform.power(2))
-                .button("Cancelar", Ui.FLAT, null);
+        dialog(T.t("Desligar o Shield OS?"), T.t("O cofre será trancado."), null)
+                .button(T.t("Desligar"), Ui.DESTRUCTIVE, () -> platform.power(1))
+                .button(T.t("Reiniciar"), Ui.FLAT, () -> platform.power(2))
+                .button(T.t("Cancelar"), Ui.FLAT, null);
     }
 
     public void confirmReset() {
         if (resetAsked) return;
-        dialog("Apagar tudo?", "Contas, arquivos, cofre e programas do Shield OS serão perdidos para sempre.", null)
-                .button("Apagar tudo", Ui.DESTRUCTIVE, () -> {
+        dialog(T.t("Apagar tudo?"), T.t("Contas, arquivos, cofre e programas do Shield OS serão perdidos para sempre."), null)
+                .button(T.t("Apagar tudo"), Ui.DESTRUCTIVE, () -> {
                     resetAsked = true;
                     platform.factoryReset();
                 })
-                .button("Cancelar", Ui.FLAT, null);
+                .button(T.t("Cancelar"), Ui.FLAT, null);
     }
 
     // ---------------- configuracoes rapidas ----------------
 
-    private static final String[][] PRIVACY = {{"location", "Localização"}, {"sensors", "Sensores"}, {"net", "Rede"}, {"vibrator", "Vibração"}};
+    private static final String[][] PRIVACY = /* traduzir */ {{"location", "Localização"}, {"sensors", "Sensores"}, {"net", "Rede"}, {"vibrator", "Vibração"}};
     private static final int[] PRIVACY_ICONS = {R.drawable.ic_location, R.drawable.ic_sensors, R.drawable.ic_net, R.drawable.ic_vibrator};
 
     private void quickSettings() {
@@ -734,12 +802,12 @@ public final class Shell extends FrameLayout {
             top.setGravity(Gravity.CENTER_VERTICAL);
             TextView who = Ui.bold(Ui.text(c, user + (battery.length() > 0 ? "  ·  " + battery.getText() : ""), 15, Color.WHITE));
             top.addView(who, new LinearLayout.LayoutParams(0, -2, 1));
-            top.addView(Ui.iconButton(c, R.drawable.ic_settings, "Abrir configurações", Color.WHITE, v -> {
+            top.addView(Ui.iconButton(c, R.drawable.ic_settings, T.t("Abrir configurações"), Color.WHITE, v -> {
                 dismiss(layer);
                 launch("settings", null);
             }));
-            top.addView(Ui.iconButton(c, R.drawable.ic_lock, "Bloquear", Color.WHITE, v -> lock()));
-            top.addView(Ui.iconButton(c, R.drawable.ic_power, "Desligar", Color.WHITE, v -> {
+            top.addView(Ui.iconButton(c, R.drawable.ic_lock, T.t("Bloquear"), Color.WHITE, v -> lock()));
+            top.addView(Ui.iconButton(c, R.drawable.ic_power, T.t("Desligar"), Color.WHITE, v -> {
                 dismiss(layer);
                 confirmPower();
             }));
@@ -754,12 +822,12 @@ public final class Shell extends FrameLayout {
                 if (i < PRIVACY.length) {
                     String key = PRIVACY[i][0];
                     boolean on = r.text().contains(key + "=on");
-                    tile = quickTile(c, PRIVACY_ICONS[i], PRIVACY[i][1], on, () -> {
+                    tile = quickTile(c, PRIVACY_ICONS[i], T.t(PRIVACY[i][1]), on, () -> {
                         dismiss(layer);
                         setPrivacy(key, !on, () -> {});
                     });
                 } else {
-                    tile = quickTile(c, R.drawable.ic_moon, "Tema escuro", Theme.dark, () -> {
+                    tile = quickTile(c, R.drawable.ic_moon, T.t("Tema escuro"), Theme.dark, () -> {
                         dismiss(layer);
                         Theme.dark = !Theme.dark;
                         restyle();
@@ -793,7 +861,7 @@ public final class Shell extends FrameLayout {
         t.setPadding(Ui.dp(10), 0, 0, 0);
         t.setSingleLine(true);
         l.addView(t);
-        l.setContentDescription(name + (on ? ": ligado" : ": desligado"));
+        l.setContentDescription(name + (on ? T.t(": ligado") : T.t(": desligado")));
         l.setOnClickListener(v -> tap.run());
         return l;
     }

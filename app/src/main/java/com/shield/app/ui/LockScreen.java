@@ -10,9 +10,8 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
-import java.text.SimpleDateFormat;
+import java.text.DateFormat;
 import java.util.Date;
-import java.util.Locale;
 
 /** Tela de bloqueio: relogio; deslizar ou tocar revela a senha. */
 final class LockScreen extends FrameLayout {
@@ -33,7 +32,7 @@ final class LockScreen extends FrameLayout {
         setClickable(true);
         setFocusableInTouchMode(true);
         setBackgroundColor(0x66000000);
-        setContentDescription("Tela de bloqueio");
+        setContentDescription(T.t("Tela de bloqueio"));
 
         android.widget.LinearLayout col = Ui.column(c);
         col.setGravity(Gravity.CENTER);
@@ -42,7 +41,7 @@ final class LockScreen extends FrameLayout {
         time.setGravity(Gravity.CENTER);
         date = Ui.text(c, "", 18, Color.WHITE);
         date.setGravity(Gravity.CENTER);
-        TextView hint = Ui.text(c, "Deslize para cima para desbloquear", 14, 0xCCFFFFFF);
+        TextView hint = Ui.text(c, T.t("Deslize para cima para desbloquear"), 14, 0xCCFFFFFF);
         hint.setGravity(Gravity.CENTER);
         col.addView(time, Ui.wide(0));
         col.addView(date, Ui.wide(0));
@@ -60,7 +59,7 @@ final class LockScreen extends FrameLayout {
         TextView name = Ui.bold(Ui.text(c, user, 22, Color.WHITE));
         name.setGravity(Gravity.CENTER);
         auth.addView(name, Ui.wide(12));
-        pass = Ui.entry(c, "Senha", true);
+        pass = Ui.entry(c, T.t("Senha"), true);
         pass.setTextColor(Color.WHITE);
         pass.setHintTextColor(0xCCFFFFFF);
         pass.setBackground(Ui.round(0x40FFFFFF, 12));
@@ -72,7 +71,7 @@ final class LockScreen extends FrameLayout {
         message = Ui.text(c, "", 14, Color.WHITE);
         message.setGravity(Gravity.CENTER);
         auth.addView(message, Ui.wide(8));
-        enter = Ui.button(c, "Entrar", Ui.SUGGESTED, v -> submit());
+        enter = Ui.button(c, T.t("Entrar"), Ui.SUGGESTED, v -> submit());
         auth.addView(enter, Ui.wide(8));
         auth.setVisibility(GONE);
         addView(auth, new LayoutParams(-1, -2, Gravity.CENTER));
@@ -82,7 +81,7 @@ final class LockScreen extends FrameLayout {
     void tick() {
         Date now = new Date();
         time.setText(android.text.format.DateFormat.getTimeFormat(getContext()).format(now));
-        date.setText(new SimpleDateFormat("EEEE, d 'de' MMMM", new Locale("pt", "BR")).format(now));
+        date.setText(DateFormat.getDateInstance(DateFormat.FULL, T.locale()).format(now));
     }
 
     private void reveal() {
@@ -110,7 +109,7 @@ final class LockScreen extends FrameLayout {
         String p = pass.getText().toString();
         if (p.isEmpty() || !enter.isEnabled()) return;
         enter.setEnabled(false);
-        message.setText("Verificando…");
+        message.setText(T.t("Verificando…"));
         Session.Callback done = r -> {
             enter.setEnabled(true);
             pass.setText("");
@@ -119,7 +118,7 @@ final class LockScreen extends FrameLayout {
                 shell.unlocked(user);
                 return;
             }
-            message.setText(r.status == Session.EACCES ? "Senha incorreta" : r.error());
+            message.setText(r.status == Session.EACCES ? T.t("Senha incorreta") : r.error());
             auth.setTranslationX(Ui.dp(14));
             auth.animate().translationX(0).setInterpolator(new android.view.animation.BounceInterpolator()).setDuration(400).start();
         };

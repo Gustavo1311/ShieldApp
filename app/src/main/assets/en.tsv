@@ -1,0 +1,310 @@
+Iniciando…	Starting…
+Sem conexão com a internet. O sistema precisa ser baixado na primeira vez.	No internet connection. The system has to be downloaded the first time.
+Falha ao instalar: %s	Installation failed: %s
+Iniciando serviços…	Starting services…
+O núcleo não iniciou (código %s).	The kernel did not start (code %s).
+Reiniciando…	Restarting…
+Desligando…	Shutting down…
+Apagando tudo…	Erasing everything…
+o limite é 32 MB	the limit is 32 MB
+Não foi possível importar: %s	Could not import: %s
+rootfs.info inválido no APK	invalid rootfs.info in the APK
+redirecionamento inválido	invalid redirect
+arquivo maior que o esperado	file larger than expected
+o arquivo baixado foi recusado porque não é o esperado	the downloaded file was rejected because it is not the expected one
+não foi possível salvar 	could not save 
+Baixando a atualização do sistema…	Downloading the system update…
+Há uma atualização do sistema. Conecte à internet e abra o app de novo.	A system update is available. Connect to the internet and open the app again.
+Atualizando o sistema…	Updating the system…
+Baixando o sistema do GitHub…	Downloading the system from GitHub…
+Instalando o sistema…	Installing the system…
+não foi possível criar 	could not create 
+entrada inválida no zip:	invalid entry in the zip:
+arquivo corrompido:	corrupted file:
+não foi possível atualizar 	could not update 
+não foi possível atualizar as permissões	could not update the permissions
+O código não tem a assinatura esperada. Remova o aplicativo em Programas e instale de novo.	The code does not have the expected signature. Remove the app in Programs and install it again.
+Esta versão não combina com o sistema. Conecte à internet e abra o Shield App de novo para atualizar.	This version does not match the system. Connect to the internet and open Shield App again to update.
+O aplicativo não pôde ser iniciado: %s	The app could not be started: %s
+Aplicativo recusado	App rejected
+Fechar	Close
+Não foi possível iniciar	Could not start
+Tentar de novo	Try again
+Apagar tudo e reinstalar	Erase everything and reinstall
+Passo %s de %s	Step %s of %s
+Continuar	Continue
+Crie sua conta	Create your account
+Ela administra o sistema. A senha protege a tela de bloqueio e as ações importantes.	It manages the system. The password protects the lock screen and important actions.
+Nome de usuário	Username
+Senha (mínimo 6 caracteres)	Password (at least 6 characters)
+Repita a senha	Repeat the password
+Criar conta	Create account
+Use letras minúsculas sem acento, números, _ ou -, começando por letra.	Use lowercase letters without accents, numbers, _ or -, starting with a letter.
+A senha precisa de pelo menos 6 caracteres.	The password needs at least 6 characters.
+As senhas não conferem.	The passwords do not match.
+Aparência	Appearance
+Você pode mudar isso depois em Configurações.	You can change this later in Settings.
+Tema escuro	Dark theme
+Privacidade	Privacy
+Escolha o que os programas podem usar. Desligado aqui, nenhum consegue.	Choose what programs may use. If it is off here, none of them can.
+Localização	Location
+Sensores	Sensors
+Rede	Network
+Vibração	Vibration
+Começar a usar	Start using
+A barra já tem %s aplicativos. Remova um antes.	The bar already has %s apps. Remove one first.
+Barra: %s	Bar: %s
+Tela inicial	Home screen
+Menu de aplicativos	App menu
+Tela de bloqueio	Lock screen
+Deslize para cima para desbloquear	Swipe up to unlock
+Senha	Password
+Entrar	Sign in
+Verificando…	Checking…
+Senha incorreta	Wrong password
+Buscar aplicativos	Search apps
+Nenhum aplicativo encontrado	No apps found
+Fechar %s	Close %s
+Janela: %s	Window: %s
+Permissão negada	Permission denied
+Não encontrado	Not found
+Já existe	Already exists
+Arquivo grande demais	File too large
+Erro %s	Error %s
+Barra superior	Top bar
+Visão geral	Overview
+Programas	Programs
+Configurações	Settings
+Instalador	Installer
+Remover da barra	Remove from bar
+Adicionar à barra	Add to bar
+Desinstalar	Uninstall
+Remover %s?	Remove %s?
+Seus arquivos não são apagados.	Your files are not deleted.
+Remover	Remove
+Para remover o programa.	To remove the program.
+Programa removido	Program removed
+Cancelar	Cancel
+Instalar %s?	Install %s?
+Este aplicativo é necessário e não está instalado.	This app is required and is not installed.
+Instalar	Install
+Para instalar o aplicativo.	To install the app.
+Este aplicativo não está instalado	This app is not installed
+Localização ligada	Location on
+Cofre aberto	Vault open
+Confirme sua senha	Confirm your password
+Confirmar	Confirm
+Para mudar os interruptores de privacidade.	To change the privacy switches.
+Desligar o Shield OS?	Shut down Shield OS?
+O cofre será trancado.	The vault will be locked.
+Desligar	Shut down
+Reiniciar	Restart
+Apagar tudo?	Erase everything?
+Contas, arquivos, cofre e programas do Shield OS serão perdidos para sempre.	Accounts, files, vault and programs in Shield OS will be lost forever.
+Apagar tudo	Erase everything
+Abrir configurações	Open settings
+Bloquear	Lock
+: ligado	: on
+: desligado	: off
+Voltar	Back
+Nada selecionado	Nothing selected
+Escolha um item na lista ao lado.	Choose an item from the list.
+Azul	Blue
+Turquesa	Teal
+Verde	Green
+Amarelo	Yellow
+Laranja	Orange
+Vermelho	Red
+Rosa	Pink
+Roxo	Purple
+Ardósia	Slate
+Aurora	Aurora
+Oceano	Ocean
+Duna	Dune
+Floresta	Forest
+Cor %s	%s color
+Lendo o pacote…	Reading the package…
+Não é possível instalar	Cannot install
+Assinatura confiável	Trusted signature
+Assinado por uma chave desconhecida	Signed with an unknown key
+Sem assinatura	Not signed
+Versão %s	Version %s
+Versão instalada: %s	Installed version: %s
+O conteúdo não foi alterado	The content was not changed
+O sistema recusa pacotes assim por padrão	The system rejects packages like this by default
+Pede acesso a: %s	Asks for access to: %s
+Nada é liberado sem você ligar em Programas	Nothing is allowed until you turn it on in Programs
+Onde instalar	Where to install
+Escolha a pasta	Choose the folder
+Este programa só funciona na pasta padrão.	This program only works in the default folder.
+Padrão do sistema	System default
+Pasta própria	Its own folder
+Outra pasta…	Another folder…
+Escolher onde	Choose where
+Nova pasta	New folder
+Nome da pasta	Folder name
+Criar	Create
+Pasta acima	Parent folder
+Instalar nesta pasta	Install in this folder
+Para instalar o programa.	To install the program.
+%s foi instalado	%s was installed
+Abrir	Open
+Este programa não tem nada para abrir	This program has nothing to open
+Tema, cor e papel de parede	Theme, color and wallpaper
+Localização, sensores e rede	Location, sensors and network
+Sites que o sistema pode acessar	Sites the system can reach
+Conta	Account
+Senha e bloqueio	Password and lock
+Idioma	Language
+Sobre	About
+Versão, aparelho e restauração	Version, device and reset
+Estilo	Style
+Cor de destaque	Accent color
+Papel de parede	Wallpaper
+GPS e redes próximas	GPS and nearby networks
+Movimento, luz e bússola	Motion, light and compass
+Acesso à internet	Internet access
+Acesso ao aparelho	Device access
+Desligado aqui, nenhum programa consegue usar.	If it is off here, no program can use it.
+Para mudar o firewall.	To change the firewall.
+Liberar site	Allow site
+Exemplo: exemplo.com ou *.exemplo.com	Example: example.com or *.example.com
+Endereço	Address
+Liberar	Allow
+Regras gerais	General rules
+Bloquear por padrão	Block by default
+Só os sites liberados funcionam	Only allowed sites work
+Somente HTTPS	HTTPS only
+Recusa conexões sem criptografia	Rejects unencrypted connections
+Sites	Sites
+Liberado	Allowed
+Bloqueado	Blocked
+Remover %s	Remove %s
+Nenhum site na lista	No sites in the list
+Use + para liberar um.	Use + to allow one.
+Senha atual	Current password
+Nova senha	New password
+Repita a nova senha	Repeat the new password
+Trocar senha	Change password
+Use pelo menos 6 caracteres	Use at least 6 characters
+As senhas não conferem	The passwords do not match
+Senha trocada	Password changed
+Administra este sistema	Manages this system
+Bloquear agora	Lock now
+Vale para a interface, o Terminal e os manuais.	Applies to the interface, the Terminal and the manuals.
+Para mudar o idioma do sistema.	To change the system language.
+Aparelho	Device
+Modelo	Model
+Fabricante	Manufacturer
+Android	Android
+Processador	Processor
+Desligar ou reiniciar	Shut down or restart
+Instalar de um arquivo	Install from a file
+Instalados	Installed
+Disponíveis	Available
+Já vieram com o sistema	Came with the system
+Nenhum programa	No programs
+Use + para instalar um arquivo .spi.	Use + to install a .spi file.
+Não foi possível concluir	Could not finish
+Permissões	Permissions
+O programa só acessa o que você ligar aqui.	The program only reaches what you turn on here.
+Para mudar as permissões.	To change the permissions.
+Permissão concedida	Permission granted
+Permissão retirada	Permission removed
+Calculadora	Calculator
+Expressão inválida	Invalid expression
+Editor de Texto	Text Editor
+Novo documento	New document
+Salvar	Save
+Comece a escrever	Start writing
+Documento	Document
+Este arquivo não é texto	This file is not text
+Salvar como	Save as
+O arquivo fica na sua pasta pessoal.	The file goes to your home folder.
+Nome do arquivo	File name
+Substituir o arquivo?	Replace the file?
+%s já existe.	%s already exists.
+Substituir	Replace
+Não foi possível salvar: %s	Could not save: %s
+Salvo	Saved
+Salvar as alterações?	Save the changes?
+O que não for salvo será perdido.	Anything not saved will be lost.
+Descartar	Discard
+Download	Downloads
+Mídia	Media
+Documentos	Documents
+Arquivos	Files
+Importar do Android	Import from Android
+Suas pastas	Your folders
+Pasta pessoal	Home folder
+Locais	Places
+Cofre	Vault
+Visível quando está aberto	Visible while it is open
+Temporários	Temporary
+Apagados ao desligar	Deleted on shutdown
+Sistema	System
+Adicionar	Add
+Pasta indisponível	Folder unavailable
+Sem acesso	No access
+Pasta vazia	Empty folder
+Use os botões acima para criar pastas ou importar arquivos.	Use the buttons above to create folders or import files.
+Opções de %s	Options for %s
+%s selecionados	%s selected
+Copiar	Copy
+Recortar	Cut
+Compactar	Compress
+Apagar	Delete
+Cancelar seleção	Cancel selection
+%s para colar	%s to paste
+Colar aqui	Paste here
+Não dá para colar uma pasta dentro dela mesma	You cannot paste a folder into itself
+Extrair “%s”?	Extract “%s”?
+O conteúdo vai para uma pasta nova aqui mesmo.	The content goes to a new folder right here.
+Extrair	Extract
+Nenhum aplicativo abre este arquivo	No app opens this file
+Extraindo…	Extracting…
+Extraído em “%s”	Extracted to “%s”
+Apagar “%s”?	Delete “%s”?
+Apagar %s itens?	Delete %s items?
+Não é possível desfazer.	This cannot be undone.
+Nome inválido	Invalid name
+Novo arquivo de texto	New text file
+documento.txt	document.txt
+%s importado	%s imported
+Selecionar	Select
+Renomear	Rename
+Detalhes	Details
+Novo nome	New name
+Já existe um item com esse nome	An item with this name already exists
+Monitor	Monitor
+Recursos	Resources
+Processos	Processes
+Toque para encerrar um processo seu.	Tap to end one of your processes.
+Memória do aparelho	Device memory
+%s de %s	%s of %s
+Armazenamento	Storage
+Bateria	Battery
+, carregando	, charging
+Encerrar %s?	End %s?
+O que não foi salvo nele será perdido.	Anything not saved in it will be lost.
+Encerrar	End
+Opções do terminal	Terminal options
+O terminal não abriu: %s	The terminal did not open: %s
+Colar	Paste
+Copiar todo o texto	Copy all text
+Fonte maior	Larger font
+Fonte menor	Smaller font
+Os arquivos estão só na memória. Tranque quando terminar.	The files are only in memory. Lock it when you finish.
+Ver arquivos	View files
+Trancar	Lock up
+Trancando…	Locking…
+Senha do cofre	Vault password
+Criar cofre	Create vault
+Abrindo…	Opening…
+Use pelo menos 8 caracteres	Use at least 8 characters
+Criando…	Creating…
+Cofre trancado	Vault locked
+Guarde arquivos com segurança	Keep files safe
+Só abre neste aparelho e com a sua senha.	It only opens on this device with your password.
+O cofre é cifrado e não abre em outro aparelho. Se esquecer a senha, não há como recuperar.	The vault is encrypted and does not open on another device. If you forget the password, it cannot be recovered.
+Isso leva alguns segundos.	This takes a few seconds.

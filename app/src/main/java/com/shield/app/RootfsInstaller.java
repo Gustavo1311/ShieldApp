@@ -2,6 +2,8 @@ package com.shield.app;
 
 import android.content.Context;
 
+import com.shield.app.ui.T;
+
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.File;
@@ -56,7 +58,7 @@ final class RootfsInstaller {
             }
         }
         if (!info.url.startsWith("https://") || info.sha256.length() != 64 || info.size <= 0)
-            throw new IOException("rootfs.info inválido no APK");
+            throw new IOException(T.t("rootfs.info inválido no APK"));
         return info;
     }
 
@@ -67,7 +69,7 @@ final class RootfsInstaller {
         HttpURLConnection c = null;
         for (int hop = 0; ; hop++) {
             // so HTTPS; o GitHub redireciona para o servidor de arquivos dele
-            if (!url.startsWith("https://") || hop > 5) throw new IOException("redirecionamento inválido");
+            if (!url.startsWith("https://") || hop > 5) throw new IOException(T.t("redirecionamento inválido"));
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(20000);
             c.setReadTimeout(30000);
@@ -93,7 +95,7 @@ final class RootfsInstaller {
             int r;
             while ((r = in.read(buf)) > 0) {
                 total += r;
-                if (total > info.size || total > MAX_SIZE) throw new IOException("arquivo maior que o esperado");
+                if (total > info.size || total > MAX_SIZE) throw new IOException(T.t("arquivo maior que o esperado"));
                 os.write(buf, 0, r);
                 md.update(buf, 0, r);
                 int pct = (int) (total * 100 / info.size);
@@ -109,9 +111,9 @@ final class RootfsInstaller {
         if (total != info.size || !got.equals(info.sha256)) {
             //noinspection ResultOfMethodCallIgnored
             part.delete();
-            throw new IOException("o arquivo baixado foi recusado porque não é o esperado");
+            throw new IOException(T.t("o arquivo baixado foi recusado porque não é o esperado"));
         }
-        if (!part.renameTo(dest)) throw new IOException("não foi possível salvar " + dest);
+        if (!part.renameTo(dest)) throw new IOException(T.t("não foi possível salvar ") + dest);
     }
 
     private RootfsInstaller() {}
@@ -134,13 +136,13 @@ final class RootfsInstaller {
             File zip = new File(base, "shieldos.zip");
             try {
                 if (!zip.exists() || !fileHash(zip).equals(info.sha256)) {
-                    log.line("Baixando a atualização do sistema…");
+                    log.line(T.t("Baixando a atualização do sistema…"));
                     download(info, zip, log);
                 }
             } catch (IOException e) {
-                return "Há uma atualização do sistema. Conecte à internet e abra o app de novo.";
+                return T.t("Há uma atualização do sistema. Conecte à internet e abra o app de novo.");
             }
-            log.line("Atualizando o sistema…");
+            log.line(T.t("Atualizando o sistema…"));
             update(root, zip);
             writeMarker(marker, info.sha256);
             //noinspection ResultOfMethodCallIgnored
@@ -152,12 +154,12 @@ final class RootfsInstaller {
         File zip = new File(base, "shieldos.zip");
         // um zip deixado por uma instalacao interrompida so vale se for exatamente o esperado
         if (!zip.exists() || !fileHash(zip).equals(info.sha256)) {
-            log.line("Baixando o sistema do GitHub…");
+            log.line(T.t("Baixando o sistema do GitHub…"));
             download(info, zip, log);
         }
-        log.line("Instalando o sistema…");
+        log.line(T.t("Instalando o sistema…"));
         deleteTree(root);
-        if (!root.mkdirs() && !root.isDirectory()) throw new IOException("não foi possível criar " + root);
+        if (!root.mkdirs() && !root.isDirectory()) throw new IOException(T.t("não foi possível criar ") + root);
         String rootCanon = root.getCanonicalPath();
         Map<String, String> hashes = new HashMap<>();
         byte[] buf = new byte[65536];
@@ -168,7 +170,7 @@ final class RootfsInstaller {
                 String canon = out.getCanonicalPath();
                 // protecao contra "zip slip": nada pode sair da raiz
                 if (!canon.equals(rootCanon) && !canon.startsWith(rootCanon + File.separator)) {
-                    throw new IOException("entrada inválida no zip: " + e.getName());
+                    throw new IOException(T.t("entrada inválida no zip:") + " " + e.getName());
                 }
                 if (e.isDirectory()) {
                     out.mkdirs();
@@ -195,7 +197,7 @@ final class RootfsInstaller {
                 if (sp != 64) continue;
                 String want = line.substring(0, 64), path = line.substring(66);
                 String got = hashes.get(path);
-                if (!want.equals(got)) throw new IOException("arquivo corrompido: " + path);
+                if (!want.equals(got)) throw new IOException(T.t("arquivo corrompido:") + " " + path);
             }
         }
         writeMarker(marker, info.sha256);
@@ -238,7 +240,7 @@ final class RootfsInstaller {
             while ((e = zis.getNextEntry()) != null) {
                 String name = e.getName();
                 File out = new File(root, name);
-                if (!(out.getCanonicalPath() + File.separator).startsWith(canonRoot)) throw new IOException("entrada inválida no zip: " + name);
+                if (!(out.getCanonicalPath() + File.separator).startsWith(canonRoot)) throw new IOException(T.t("entrada inválida no zip:") + " " + name);
                 if (e.isDirectory()) {
                     out.mkdirs();
                 } else if (name.equals("var/lib/meta.db")) {
@@ -253,7 +255,7 @@ final class RootfsInstaller {
                         int r;
                         while ((r = zis.read(buf)) > 0) os.write(buf, 0, r);
                     }
-                    if (!tmp.renameTo(out)) throw new IOException("não foi possível atualizar " + name);
+                    if (!tmp.renameTo(out)) throw new IOException(T.t("não foi possível atualizar ") + name);
                 }
             }
         }
@@ -261,7 +263,7 @@ final class RootfsInstaller {
         try (OutputStream os = new FileOutputStream(tmp)) {
             for (Map.Entry<String, String> p : perms.entrySet()) os.write((p.getValue() + p.getKey() + "\n").getBytes(StandardCharsets.UTF_8));
         }
-        if (!tmp.renameTo(meta)) throw new IOException("não foi possível atualizar as permissões");
+        if (!tmp.renameTo(meta)) throw new IOException(T.t("não foi possível atualizar as permissões"));
     }
 
     /** Linhas "modo uid gid /caminho". As novas so valem para o sistema ou para caminhos ineditos. */

@@ -20,6 +20,7 @@ import android.view.WindowManager;
 
 import com.shield.app.hal.Hal;
 import com.shield.app.ui.Shell;
+import com.shield.app.ui.T;
 import com.shield.app.ui.Theme;
 
 import java.io.ByteArrayOutputStream;
@@ -63,11 +64,14 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         Hal.init(this);
         Hal.setPermissionRequester(this);
         Theme.init(this);
+        boolean installed = RootfsInstaller.isInstalled(baseDir());
+        T.init(this, installed);
         shell = new Shell(this, this);
         setContentView(shell);
         hideStatusBar();
         registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
         if (ShieldNative.isBooted()) shell.booted();
+        else if (!installed && !T.chosen()) shell.bootLanguage(this::startSystem);
         else startSystem();
     }
 
@@ -93,7 +97,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     private File baseDir() { return new File(getFilesDir(), "shieldos"); }
 
     private void startSystem() {
-        shell.bootProgress("Iniciando…", -1);
+        shell.bootProgress(T.t("Iniciando…"), -1);
         if (bootThread != null && bootThread.isAlive()) return;
         File base = baseDir();
         Context app = getApplicationContext();
@@ -117,21 +121,21 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
                     }
                 });
             } catch (Exception e) {
-                String m = e instanceof java.net.UnknownHostException ? "Sem conexão com a internet. O sistema precisa ser baixado na primeira vez."
-                        : "Falha ao instalar: " + e.getMessage();
+                String m = e instanceof java.net.UnknownHostException ? T.t("Sem conexão com a internet. O sistema precisa ser baixado na primeira vez.")
+                        : T.t("Falha ao instalar: %s", e.getMessage());
                 onUi(a -> a.shell.bootError(m, a::startSystem));
                 return;
             }
             onUi(a -> {
                 a.shell.appKey(key);
-                a.shell.bootProgress("Iniciando serviços…", -1);
+                a.shell.bootProgress(T.t("Iniciando serviços…"), -1);
             });
             File data = new File(base, "private");
             //noinspection ResultOfMethodCallIgnored
             data.mkdirs();
             int r = ShieldNative.boot(RootfsInstaller.rootfs(base).getAbsolutePath(), data.getAbsolutePath());
             if (r != 0) {
-                onUi(a -> a.shell.bootError("O núcleo não iniciou (código " + r + ").", a::startSystem));
+                onUi(a -> a.shell.bootError(T.t("O núcleo não iniciou (código %s).", r), a::startSystem));
                 return;
             }
             onUi(a -> {
@@ -164,13 +168,13 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
 
     @Override
     public void power(int mode) {
-        shell.bootProgress(mode == ShieldNative.POWER_REBOOT ? "Reiniciando…" : "Desligando…", -1);
+        shell.bootProgress(mode == ShieldNative.POWER_REBOOT ? T.t("Reiniciando…") : T.t("Desligando…"), -1);
         ShieldNative.shutdown(mode);
     }
 
     @Override
     public void factoryReset() {
-        shell.bootProgress("Apagando tudo…", -1);
+        shell.bootProgress(T.t("Apagando tudo…"), -1);
         if (ShieldNative.isBooted()) {
             resetOnHalt = true;
             ShieldNative.shutdown(ShieldNative.POWER_HALT);
@@ -207,12 +211,12 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
                 int r;
                 while ((r = in.read(buf)) > 0) {
                     out.write(buf, 0, r);
-                    if (out.size() > MAX_IMPORT) throw new java.io.IOException("o limite é 32 MB");
+                    if (out.size() > MAX_IMPORT) throw new java.io.IOException(T.t("o limite é 32 MB"));
                 }
                 String n = name;
                 ui.post(() -> cb.file(n, out.toByteArray()));
             } catch (Exception e) {
-                ui.post(() -> shell.toast("Não foi possível importar: " + e.getMessage()));
+                ui.post(() -> shell.toast(T.t("Não foi possível importar: %s", e.getMessage())));
             }
         }).start();
     }

@@ -21,4 +21,4 @@ target_compile_options(shieldos PRIVATE -Wall -Wno-unused-parameter -Wno-format-
 target_link_options(shieldos PRIVATE -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,-z,max-page-size=16384)
 
 find_library(log-lib log)
-target_link_libraries(shieldos ${log-lib})
+target_link_libraries(shieldos ${log-lib} z)

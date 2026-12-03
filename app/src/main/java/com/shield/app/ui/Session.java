@@ -63,16 +63,16 @@ public final class Session {
         public String error() {
             switch (status) {
                 case EPERM:
-                case EACCES: return "Permissão negada";
-                case ENOENT: return "Não encontrado";
-                case EEXIST: return "Já existe";
-                case EFBIG: return "Arquivo grande demais";
+                case EACCES: return T.t("Permissão negada");
+                case ENOENT: return T.t("Não encontrado");
+                case EEXIST: return T.t("Já existe");
+                case EFBIG: return T.t("Arquivo grande demais");
             }
             String[] lines = text().trim().split("\n");
             String last = lines[lines.length - 1].trim();
             int colon = last.indexOf(": ");
             if (colon > 0 && colon < 12) last = last.substring(colon + 2);
-            if (last.isEmpty()) return "Erro " + status;
+            if (last.isEmpty()) return T.t("Erro %s", status);
             return Character.toUpperCase(last.charAt(0)) + last.substring(1);
         }
     }

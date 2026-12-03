@@ -80,7 +80,7 @@ public abstract class ShellApp {
             names.addView(title);
             names.addView(subtitle);
             bar.addView(names, new FrameLayout.LayoutParams(-1, -1));
-            back = Ui.iconButton(c, R.drawable.ic_back, "Voltar", Theme.fg(), v -> ShellApp.this.back());
+            back = Ui.iconButton(c, R.drawable.ic_back, T.t("Voltar"), Theme.fg(), v -> ShellApp.this.back());
             bar.addView(back, new FrameLayout.LayoutParams(Ui.dp(48), Ui.dp(48), Gravity.START | Gravity.CENTER_VERTICAL));
             actions = new LinearLayout(c);
             bar.addView(actions, new FrameLayout.LayoutParams(-2, Ui.dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
@@ -94,6 +94,8 @@ public abstract class ShellApp {
             body.addView(v, new FrameLayout.LayoutParams(-1, -1));
             return this;
         }
+
+        public String subtitle() { return subtitle.getText().toString(); }
 
         public Page title(String t, String sub) {
             title.setText(t);
@@ -168,7 +170,7 @@ public abstract class ShellApp {
         LinearLayout.LayoutParams rest = new LinearLayout.LayoutParams(0, -1, 1);
         if (n > 1) attach(split, stack.get(n - 1), rest);
         else {
-            View empty = Ui.status(c, R.drawable.ic_next, "Nada selecionado", "Escolha um item na lista ao lado.");
+            View empty = Ui.status(c, R.drawable.ic_next, T.t("Nada selecionado"), T.t("Escolha um item na lista ao lado."));
             empty.setBackgroundColor(Theme.window());
             split.addView(empty, rest);
         }

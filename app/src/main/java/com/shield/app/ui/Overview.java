@@ -18,15 +18,19 @@ import android.widget.TextView;
 import com.shield.app.R;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
-/** Visao geral: busca, janelas abertas em cartoes, grade de aplicativos e dock. */
+/** Fora dos aplicativos: tela inicial, menu de aplicativos e janelas abertas, sempre com a barra. */
 final class Overview extends LinearLayout {
     private final Shell shell;
     private final EditText search;
     private final FrameLayout content;
-    private final LinearLayout dots, dock;
-    private boolean grid = true;
+    private final LinearLayout dots;
+    final Dock dock;
+    static final int HOME = 0, APPS = 1, WINDOWS = 2;
+    private int mode = HOME;
+    private TextView time, date;
 
     Overview(Shell s) {
         super(s.getContext());
@@ -38,8 +42,8 @@ final class Overview extends LinearLayout {
         setFocusableInTouchMode(true);
 
         search = new EditText(c);
-        search.setHint("Buscar aplicativos");
-        search.setContentDescription("Buscar aplicativos");
+        search.setHint(T.t("Buscar aplicativos"));
+        search.setContentDescription(T.t("Buscar aplicativos"));
         search.setSingleLine(true);
         search.setTextSize(16);
         search.setTextColor(Color.WHITE);
@@ -69,20 +73,28 @@ final class Overview extends LinearLayout {
         dots = new LinearLayout(c);
         dots.setGravity(Gravity.CENTER);
         addView(dots, new LayoutParams(-1, Ui.dp(22)));
-        dock = new LinearLayout(c);
-        dock.setGravity(Gravity.CENTER);
-        dock.setBackground(Ui.round(0x52000000, 24));
-        dock.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(8), Ui.dp(8));
+        dock = new Dock(s);
         LayoutParams dp = new LayoutParams(-2, -2);
         dp.bottomMargin = Ui.dp(6);
         addView(dock, dp);
     }
 
-    void show() {
-        grid = shell.windows.isEmpty();
+    int mode() { return mode; }
+
+    void show(int m) {
+        mode = m == WINDOWS && shell.windows.isEmpty() ? HOME : m;
         search.setText("");
+        search.setHint(T.t("Buscar aplicativos"));
+        search.setContentDescription(T.t("Buscar aplicativos"));
         requestFocus();
         rebuild();
+    }
+
+    void tick() {
+        if (time == null) return;
+        Date now = new Date();
+        time.setText(android.text.format.DateFormat.getTimeFormat(getContext()).format(now));
+        date.setText(java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL, T.locale()).format(now));
     }
 
     @Override
@@ -94,37 +106,39 @@ final class Overview extends LinearLayout {
     private List<Shell.Entry> filtered() {
         String q = search.getText().toString().trim().toLowerCase();
         List<Shell.Entry> out = new ArrayList<>();
-        for (Shell.Entry e : shell.entries) if (q.isEmpty() || e.name.toLowerCase().contains(q)) out.add(e);
+        for (Shell.Entry e : shell.entries) if (!e.hidden && (q.isEmpty() || e.name.toLowerCase().contains(q))) out.add(e);
         return out;
     }
 
     void rebuild() {
         if (content.getHeight() == 0 || content.getWidth() == 0) return;
         Context c = getContext();
-        dock.removeAllViews();
-        for (int i = 0; i < shell.entries.size(); i++) {
-            Shell.Entry e = shell.entries.get(i);
-            if (e.order > 4) continue;
-            ImageView v = new ImageView(c);
-            v.setImageDrawable(new AppIcon(c, e.icon, e.color));
-            v.setContentDescription("Dock: " + e.name);
-            v.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
-            v.setOnClickListener(x -> shell.launch(e, null));
-            dock.addView(v, new LayoutParams(Ui.dp(58), Ui.dp(58)));
-        }
-        boolean showGrid = grid || search.length() > 0 || shell.windows.isEmpty();
-        if (!shell.windows.isEmpty()) {
-            dock.addView(Ui.iconButton(c, showGrid ? R.drawable.ic_copy : R.drawable.ic_grid,
-                    showGrid ? "Mostrar janelas" : "Mostrar aplicativos", Color.WHITE, v -> {
-                        grid = !showGrid;
-                        if (search.length() > 0) search.setText("");
-                        else rebuild();
-                    }), new LayoutParams(Ui.dp(56), Ui.dp(56)));
-        }
+        if (mode == WINDOWS && shell.windows.isEmpty()) mode = HOME;
+        // INVISIBLE e nao GONE: o espaco do conteudo nao muda ao trocar de modo
+        search.setVisibility(mode == APPS ? VISIBLE : INVISIBLE);
+        dock.rebuild(mode == APPS);
         content.removeAllViews();
         dots.removeAllViews();
-        if (showGrid) buildGrid(c);
-        else buildWindows(c);
+        if (mode == APPS) buildGrid(c);
+        else if (mode == WINDOWS) buildWindows(c);
+        else buildHome(c);
+    }
+
+    private void buildHome(Context c) {
+        LinearLayout l = Ui.column(c);
+        l.setGravity(Gravity.CENTER_HORIZONTAL);
+        l.setPadding(0, content.getHeight() / 7, 0, 0);
+        time = Ui.text(c, "", 72, Color.WHITE);
+        time.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
+        date = Ui.text(c, "", 17, Color.WHITE);
+        for (TextView t : new TextView[] {time, date}) {
+            t.setGravity(Gravity.CENTER);
+            t.setShadowLayer(8, 0, 2, 0x66000000);
+            l.addView(t, Ui.wide(0));
+        }
+        l.setContentDescription(T.t("Tela inicial"));
+        content.addView(l, new FrameLayout.LayoutParams(-1, -1));
+        tick();
     }
 
     private void buildDots(int n, int cur) {
@@ -141,7 +155,7 @@ final class Overview extends LinearLayout {
     private void buildGrid(Context c) {
         List<Shell.Entry> list = filtered();
         if (list.isEmpty()) {
-            TextView t = Ui.text(c, "Nenhum aplicativo encontrado", 16, Color.WHITE);
+            TextView t = Ui.text(c, T.t("Nenhum aplicativo encontrado"), 16, Color.WHITE);
             t.setGravity(Gravity.CENTER);
             content.addView(t, new FrameLayout.LayoutParams(-1, -1));
             return;
@@ -189,6 +203,10 @@ final class Overview extends LinearLayout {
         l.setBackground(Ui.press(null, 16, Color.WHITE));
         l.setContentDescription(e.name);
         l.setOnClickListener(v -> shell.launch(e, null));
+        l.setOnLongClickListener(v -> {
+            shell.entryMenu(e);
+            return true;
+        });
         return l;
     }
 
@@ -216,13 +234,13 @@ final class Overview extends LinearLayout {
             TextView t = Ui.bold(Ui.text(c, win.entry.name, 15, Color.WHITE));
             t.setPadding(Ui.dp(8), 0, 0, 0);
             head.addView(t);
-            head.addView(Ui.iconButton(c, R.drawable.ic_close, "Fechar " + win.entry.name, Color.WHITE, v -> shell.close(win)), new LayoutParams(Ui.dp(44), Ui.dp(44)));
+            head.addView(Ui.iconButton(c, R.drawable.ic_close, T.t("Fechar %s", win.entry.name), Color.WHITE, v -> shell.close(win)), new LayoutParams(Ui.dp(44), Ui.dp(44)));
             col.addView(head, new LayoutParams(-1, label));
             ImageView shot = new ImageView(c);
             shot.setImageBitmap(win.thumb);
             shot.setScaleType(ImageView.ScaleType.CENTER_CROP);
             shot.setBackgroundColor(Theme.window());
-            shot.setContentDescription("Janela: " + win.entry.name);
+            shot.setContentDescription(T.t("Janela: %s", win.entry.name));
             shot.setElevation(Ui.dp(8));
             Ui.clip(shot, 16);
             swipeAway(shot, win);

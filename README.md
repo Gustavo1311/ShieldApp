@@ -65,18 +65,23 @@ tools/build_rootfs.sh build/shieldos.zip
 
 ## Usando o Shield OS
 
-O app abre numa interface gráfica para celular inspirada no GNOME. Na primeira vez, ele baixa o sistema e pede para você criar uma conta.
+O app abre numa interface gráfica para celular inspirada no GNOME. Na primeira vez, ele pergunta o idioma (português ou inglês), baixa o sistema e pede conta, aparência e opções de privacidade.
 
-- **Visão geral:** toque ou deslize a barra inferior para ver janelas, busca e aplicativos. Arraste um cartão para cima para fechar o app.
+- **Tela inicial:** relógio e barra de aplicativos. O botão Voltar sempre termina nela.
+- **Menu de aplicativos:** o último botão da barra abre todos os aplicativos e a busca.
+- **Barra:** segure um ícone e arraste para reorganizar. Segure e solte para remover. No menu, segure um aplicativo para adicioná-lo à barra.
+- **Janelas abertas:** toque ou deslize a linha fina no fim da tela. Arraste um cartão para cima para fechar o app.
 - **Configurações rápidas:** toque na barra superior.
 - **Bloqueio:** acontece quando a tela apaga.
-- **Aplicativos:** Arquivos, Terminal, Editor de Texto, Cofre, Monitor e Calculadora são pacotes `.spi` (`packages/app-*`), que dá para remover e reinstalar em Programas. Os atalhos ficam em `/usr/share/applications` e o código em `/usr/lib/apps`. Programas e Configurações ficam no APK.
+- **Arquivos:** separa Download, Mídia e Documentos, extrai `.zip`, `.tar` e `.tar.gz` e compacta em `.zip`.
+- **Instalador:** abrir um `.spi` mostra o que ele pede e pergunta a pasta de instalação.
+- **Aplicativos:** Arquivos, Terminal, Editor de Texto, Cofre, Monitor e Calculadora são pacotes `.spi` (`packages/app-*`), que dá para remover e reinstalar em Programas. Os atalhos ficam em `/usr/share/applications` e o código em `/usr/lib/apps`. Programas, Configurações e o Instalador ficam no APK.
 
 Aplicativos com janela só abrem se forem assinados com a chave do projeto, cuja parte pública fica gravada no APK.
 
 A interface roda com a identidade de quem fez login. Ações administrativas pedem a senha, como o `sudo`.
 
-No Terminal, `help` lista os comandos e `man security` resume o modelo de segurança.
+No Terminal, `help` lista os comandos e `man security` resume o modelo de segurança. `extract` e `zip` cuidam de arquivos compactados, e `locale pt` ou `locale en` troca o idioma.
 
 ## Chaves de assinatura
 
@@ -97,6 +102,7 @@ version=1.0.0
 description=Meu aplicativo
 depends=shield-utils
 permissions=net,sensors
+relocatable=yes
 postinstall=usr/lib/meu-app/postinstall
 ```
 
@@ -109,14 +115,18 @@ spi build meu-app
 sudo spi install meu-app-1.0.0.spi
 ```
 
+Com `relocatable=yes`, o pacote pode ir para outra pasta: `sudo spi install --prefix /opt/meu-app meu-app-1.0.0.spi`. Os scripts dele não podem depender de caminhos fixos em `/usr`.
+
 No PC, use `build/tools/spi-build`.
 
 O instalador verifica:
 - **Integridade:** o hash SHA-256 do pacote.
 - **Assinatura:** a assinatura Ed25519, feita por uma chave confiável em `/etc/spi/trusted.d`.
 - **Dependências:** todas precisam estar instaladas.
-- **Caminhos:** só `/usr`, `/opt`, `/etc` e `/var/lib`, sem tocar em arquivos protegidos.
+- **Caminhos:** o pacote só traz arquivos para `/usr`, `/opt`, `/etc` e `/var/lib`, sem tocar em arquivos protegidos. A parte `/usr` pode ir para a pasta que você escolher.
 - **Conflitos:** nenhum arquivo do sistema ou de outro pacote é sobrescrito.
+
+Depois de instalado, um programa de pacote que tenha sido modificado não é executado.
 
 ## Segurança e privacidade
 

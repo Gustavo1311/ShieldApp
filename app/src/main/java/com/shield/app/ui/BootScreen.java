@@ -52,29 +52,57 @@ final class BootScreen extends ScrollView {
     }
 
     void error(String text, Runnable retry) {
-        head("Não foi possível iniciar", text);
-        col.addView(Ui.button(getContext(), "Tentar de novo", Ui.SUGGESTED, v -> retry.run()), Ui.wide(28));
-        col.addView(Ui.button(getContext(), "Apagar tudo e reinstalar", Ui.DESTRUCTIVE, v -> shell.confirmReset()), Ui.wide(10));
+        head(T.t("Não foi possível iniciar"), text);
+        col.addView(Ui.button(getContext(), T.t("Tentar de novo"), Ui.SUGGESTED, v -> retry.run()), Ui.wide(28));
+        col.addView(Ui.button(getContext(), T.t("Apagar tudo e reinstalar"), Ui.DESTRUCTIVE, v -> shell.confirmReset()), Ui.wide(10));
+    }
+
+    private static final int STEPS = 4;
+
+    private void step(int n, String title, String body) {
+        head(title, body);
+        TextView t = Ui.text(getContext(), T.t("Passo %s de %s", n, STEPS), 13, Theme.dim());
+        t.setGravity(Gravity.CENTER);
+        col.addView(t, 0, Ui.wide(0));
+        ((LinearLayout.LayoutParams) t.getLayoutParams()).bottomMargin = Ui.dp(20);
+        scrollTo(0, 0);
+    }
+
+    /** Primeira tela, antes mesmo do download. */
+    void language(Runnable next) {
+        Context c = getContext();
+        step(1, "Idioma / Language", "Escolha o idioma do sistema.\nChoose the system language.");
+        Ui.Group g = new Ui.Group(c, null, null);
+        for (String[] l : new String[][] {{"pt", "Português"}, {"en", "English"}})
+            g.add(Ui.row(c, 0, l[1], null, T.lang().equals(l[0]) ? Ui.icon(c, R.drawable.ic_check, Theme.accentText(), 22) : null, v -> {
+                T.set(l[0]);
+                language(next);
+            }));
+        col.addView(g, Ui.wide(24));
+        col.addView(Ui.button(c, T.t("Continuar"), Ui.SUGGESTED, v -> {
+            T.set(T.lang());
+            next.run();
+        }), Ui.wide(16));
     }
 
     void setup() {
         Context c = getContext();
-        head("Crie sua conta", "Ela administra o sistema. A senha protege a tela de bloqueio e as ações importantes.");
-        EditText name = Ui.entry(c, "Nome de usuário", false), p1 = Ui.entry(c, "Senha (mínimo 6 caracteres)", true), p2 = Ui.entry(c, "Repita a senha", true);
+        step(2, T.t("Crie sua conta"), T.t("Ela administra o sistema. A senha protege a tela de bloqueio e as ações importantes."));
+        EditText name = Ui.entry(c, T.t("Nome de usuário"), false), p1 = Ui.entry(c, T.t("Senha (mínimo 6 caracteres)"), true), p2 = Ui.entry(c, T.t("Repita a senha"), true);
         TextView msg = Ui.text(c, "", 14, Theme.danger());
         col.addView(name, Ui.wide(24));
         col.addView(p1, Ui.wide(10));
         col.addView(p2, Ui.wide(10));
         col.addView(msg, Ui.wide(8));
         TextView[] b = new TextView[1];
-        b[0] = Ui.button(c, "Criar conta", Ui.SUGGESTED, v -> {
+        b[0] = Ui.button(c, T.t("Criar conta"), Ui.SUGGESTED, v -> {
             String n = name.getText().toString().trim(), p = p1.getText().toString();
             if (!n.matches("[a-z_][a-z0-9_-]{0,30}")) {
-                msg.setText("Use letras minúsculas sem acento, números, _ ou -, começando por letra.");
+                msg.setText(T.t("Use letras minúsculas sem acento, números, _ ou -, começando por letra."));
                 return;
             }
             if (p.length() < 6 || !p.equals(p2.getText().toString())) {
-                msg.setText(p.length() < 6 ? "A senha precisa de pelo menos 6 caracteres." : "As senhas não conferem.");
+                msg.setText(p.length() < 6 ? T.t("A senha precisa de pelo menos 6 caracteres.") : T.t("As senhas não conferem."));
                 return;
             }
             b[0].setEnabled(false);
@@ -87,11 +115,44 @@ final class BootScreen extends ScrollView {
                 }
                 Session.call(q -> {
                     shell.hideKeyboard();
-                    if (q.ok()) shell.unlocked(n);
+                    if (q.ok()) look(n, p);
                     else shell.showLock(n);
                 }, "login", n, p);
-            }, "setup", n, p);
+            }, "setup", n, p, T.lang());
         });
         col.addView(b[0], Ui.wide(8));
+    }
+
+    private void look(String user, String pass) {
+        Context c = getContext();
+        setBackgroundColor(Theme.window());
+        step(3, T.t("Aparência"), T.t("Você pode mudar isso depois em Configurações."));
+        Runnable again = () -> {
+            shell.restyle();
+            look(user, pass);
+        };
+        col.addView(new Ui.Group(c, null, null).add(Ui.switchRow(c, R.drawable.ic_moon, T.t("Tema escuro"), null, Theme.dark, on -> {
+            Theme.dark = on;
+            again.run();
+        })).add(Ui.accents(c, again)), Ui.wide(24));
+        col.addView(Ui.button(c, T.t("Continuar"), Ui.SUGGESTED, v -> privacy(user, pass)), Ui.wide(16));
+    }
+
+    private void privacy(String user, String pass) {
+        Context c = getContext();
+        step(4, T.t("Privacidade"), T.t("Escolha o que os programas podem usar. Desligado aqui, nenhum consegue."));
+        String[] keys = {"location", "sensors", "net", "vibrator"}, names = {T.t("Localização"), T.t("Sensores"), T.t("Rede"), T.t("Vibração")};
+        int[] icons = {R.drawable.ic_location, R.drawable.ic_sensors, R.drawable.ic_net, R.drawable.ic_vibrator};
+        boolean[] on = {false, true, true, true}, start = on.clone();
+        Ui.Group g = new Ui.Group(c, null, null);
+        for (int i = 0; i < keys.length; i++) {
+            int n = i;
+            g.add(Ui.switchRow(c, icons[i], names[i], null, on[i], v -> on[n] = v));
+        }
+        col.addView(g, Ui.wide(24));
+        col.addView(Ui.button(c, T.t("Começar a usar"), Ui.SUGGESTED, v -> {
+            for (int i = 0; i < keys.length; i++) if (on[i] != start[i]) Session.call(null, "admin", pass, "", "privacy", keys[i], on[i] ? "on" : "off");
+            shell.unlocked(user);
+        }), Ui.wide(16));
     }
 }

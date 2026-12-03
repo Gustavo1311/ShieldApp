@@ -6,6 +6,5 @@ local.properties
 .cxx/
 app/.cxx/
 app/build/
-app/src/main/assets/
 shield-data/
 *.key

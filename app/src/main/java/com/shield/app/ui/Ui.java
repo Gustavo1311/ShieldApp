@@ -293,6 +293,35 @@ public final class Ui {
         }
     }
 
+    /** Escolha da cor de destaque. */
+    public static View accents(Context c, Runnable changed) {
+        LinearLayout grid = column(c);
+        grid.setPadding(dp(8), dp(8), dp(8), dp(8));
+        LinearLayout line = null;
+        int n = Theme.ACCENTS.length;
+        for (int i = 0; i < n; i++) {
+            if (i % 5 == 0) {
+                line = new LinearLayout(c);
+                grid.addView(line, wide(0));
+            }
+            int col = Theme.ACCENTS[i];
+            LinearLayout cell = new LinearLayout(c), dot = new LinearLayout(c);
+            cell.setGravity(Gravity.CENTER);
+            dot.setGravity(Gravity.CENTER);
+            dot.setBackground(round(col, 20));
+            if (col == Theme.accent) dot.addView(icon(c, com.shield.app.R.drawable.ic_check, Color.WHITE, 20));
+            cell.addView(dot, new LinearLayout.LayoutParams(dp(36), dp(36)));
+            cell.setContentDescription(T.t("Cor %s", T.t(Theme.ACCENT_NAMES[i])));
+            cell.setOnClickListener(v -> {
+                Theme.accent = col;
+                changed.run();
+            });
+            line.addView(cell, new LinearLayout.LayoutParams(0, dp(52), 1));
+        }
+        if (n % 5 != 0) line.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 5 - n % 5));
+        return grid;
+    }
+
     /** Barra de nivel (memoria, disco, progresso). */
     public static final class Level extends View {
         private float value;

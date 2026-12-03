@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Percorre a interface do Shield OS num emulador Android e salva capturas.
 Uso: ui_test.py <app-debug.apk> <shieldos.zip> <pasta_capturas> <app-release.apk>"""
-import os, re, subprocess, sys, time, urllib.request
+import os, re, subprocess, sys, time, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 
 apk, rootfs, shots, release = sys.argv[1:5]
-OLD = "https://github.com/Gustavo1311/ShieldApp/releases/download/build-8/ShieldApp-build-8.apk"
+OLD = "https://github.com/Gustavo1311/ShieldApp/releases/download/build-13/ShieldApp-build-13.apk"
 PKG = "com.shield.app"
 os.makedirs(shots, exist_ok=True)
 count = 0
@@ -95,19 +95,41 @@ def unlock(password):
     tap("Entrar")
 
 
-def overview():
-    if not any(match(n, "Visão geral") for n in nodes()):
-        key("KEYCODE_BACK")  # com o teclado aberto a barra de gestos some
-    tap("Visão geral")
+def on_screen(t):
+    return any(match(n, t) for n in nodes())
+
+
+def home():
+    """Volta ate a tela inicial so com o botao Voltar."""
+    for _ in range(10):
+        ns = nodes()
+        if any(match(n, MENU) for n in ns):
+            return
+        if any(match(n, SAVE_DISCARD) for n in ns):
+            tap(SAVE_DISCARD)
+        else:
+            key("KEYCODE_BACK")
+    find(MENU, 1)
+
+
+MENU, SAVE_DISCARD = "Menu de aplicativos", "Descartar"
 
 
 def app(name):
-    tap("Mostrar aplicativos") if any(match(n, "Mostrar aplicativos") for n in nodes()) else None
+    home()
+    tap(MENU)
     tap(name)
 
 
-def on_screen(t):
-    return any(match(n, t) for n in nodes())
+def center(t):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", find(t).get("bounds")))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def hold(t):
+    x, y = center(t)
+    adb("shell", "input", "swipe", *map(str, (x, y, x, y, 900)))
+    time.sleep(0.8)
 
 
 def confirm_password():
@@ -117,23 +139,27 @@ def confirm_password():
         tap("Confirmar")
 
 
-def create_account():
-    write("Nome de usuário", "ana")
-    write("Senha (mínimo 6 caracteres)", "segredo1")
-    write("Repita a senha", "segredo1")
+def account(*labels):
+    name, p1, p2, create = labels
+    write(name, "ana")
+    write(p1, "segredo1")
+    write(p2, "segredo1")
     key("KEYCODE_ESCAPE")
-    tap("Criar conta")
-    find("Buscar aplicativos")
+    tap(create)
 
 
+PT = ("Nome de usuário", "Senha (mínimo 6 caracteres)", "Repita a senha", "Criar conta")
+EN = ("Username", "Password (at least 6 characters)", "Repeat the password", "Create account")
 DATA = f"/data/data/{PKG}/files/shieldos"
 
 
-def put_zip():
-    """Entrega o zip desta versao (ainda nao publicado) como um download ja concluido."""
-    adb("push", rootfs, "/data/local/tmp/shieldos.zip", check=True)
-    adb("shell", f"cp /data/local/tmp/shieldos.zip {DATA}/shieldos.zip && "
-        f"chown $(stat -c %u:%g {DATA}) {DATA}/shieldos.zip && restorecon {DATA}/shieldos.zip", check=True)
+def put(src, dst):
+    adb("push", src, "/data/local/tmp/x", check=True)
+    adb("shell", f"mkdir -p $(dirname {dst}) && cp /data/local/tmp/x {dst} && chown -R $(stat -c %u:%g /data/data/{PKG}) {DATA} && restorecon -R {DATA}", check=True)
+
+
+def launch(*extra):
+    adb("shell", "am", "start", "-n", PKG + "/.MainActivity", *extra, check=True)
 
 
 adb("root")
@@ -143,9 +169,10 @@ time.sleep(2)
 # ---------- atualizacao a partir da versao publicada ----------
 urllib.request.urlretrieve(OLD, "/tmp/old.apk")
 adb("install", "/tmp/old.apk", check=True)
-adb("shell", "am", "start", "-n", PKG + "/.MainActivity", check=True)
+launch()
 find("Crie sua conta", 120)
-create_account()
+account(*PT)
+find("Buscar aplicativos")
 tap("Arquivos")
 find("README.txt")
 tap("Adicionar")
@@ -153,8 +180,9 @@ tap("Nova pasta")
 write("Nome da pasta", "antiga")
 tap("Criar")
 find("antiga")
-overview()
-app("Cofre")
+tap("Visão geral")
+tap("Mostrar aplicativos")
+tap("Cofre")
 write("Senha do cofre", "cofre-123")
 write("Repita a senha", "cofre-123")
 key("KEYCODE_ESCAPE")
@@ -162,16 +190,16 @@ tap("Criar cofre")
 find("Cofre trancado", 60)
 adb("shell", "am", "force-stop", PKG)
 adb("install", "-r", release, check=True)
-put_zip()
-adb("shell", "am", "start", "-n", PKG + "/.MainActivity", check=True)
-find("Deslize para cima para desbloquear", 120)
+put(rootfs, f"{DATA}/shieldos.zip")
+launch()
 unlock("segredo1")
-find("Buscar aplicativos")
+find(MENU)
+tap(MENU)
 for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Programas", "Configurações"]:
     find(a)
 tap("Arquivos")
+find("Download")
 find("antiga")
-overview()
 app("Cofre")
 find("Cofre trancado")
 write("Senha do cofre", "cofre-123")
@@ -180,86 +208,166 @@ tap("Abrir")
 find("Cofre aberto", 60)
 if logs():
     raise SystemExit("FALHOU: travou na atualizacao")
-step("atualiza do build-8 por cima, com conta, arquivos e cofre preservados")
+step("atualiza do build-13 por cima, em portugues, com conta, arquivos e cofre preservados")
 adb("shell", "am", "force-stop", PKG)
 adb("uninstall", PKG, check=True)
 time.sleep(20)  # o Android ainda encerra a tarefa antiga e mataria o processo novo
 
-# ---------- instalacao nova ----------
+# ---------- instalacao nova em portugues ----------
 adb("install", "-r", apk, check=True)
-adb("shell", "run-as", PKG, "mkdir", "-p", "files/shieldos", check=True)
-put_zip()
+put(rootfs, f"{DATA}/shieldos.zip")
 adb("logcat", "-c")
-adb("shell", "am", "start", "-n", PKG + "/.MainActivity", "--ez", "ui_test", "true", check=True)
-
+launch("--ez", "ui_test", "true")
+find("Idioma / Language", 60)
+tap("Português")
+shot("idioma")
+tap("Continuar")
 find("Crie sua conta", 90)
 shot("conta")
-create_account()
+account(*PT)
+find("Você pode mudar isso depois em Configurações.", 60)
+shot("aparencia-inicial")
+tap("Continuar")
+find("Começar a usar")
+shot("privacidade-inicial")
+tap("Começar a usar")
+find(MENU)
+shot("tela-inicial")
+tap(MENU)
 find("Calculadora")
-shot("aplicativos")
-step("primeira conta e entrada")
+shot("menu")
+key("KEYCODE_BACK")
+step("configuracao inicial em portugues")
 
 tap("Barra superior")
 find("Tema escuro: ligado")
 shot("configuracoes-rapidas")
 tap("Bloquear")
-shot("bloqueio")
 swipe(500, 1500, 500, 600)
 write("Senha", "errada99")
 tap("Entrar")
 find("Senha incorreta")
-shot("senha-incorreta")
 write("Senha", "segredo1")
 tap("Entrar")
-find("Buscar aplicativos")
+find(MENU)
 step("bloqueio recusa senha errada e aceita a certa")
 
-app("Arquivos")
-find("README.txt")
-shot("arquivos")
-tap("Adicionar")
-shot("arquivos-menu")
-tap("Nova pasta")
-write("Nome da pasta", "fotos")
-tap("Criar")
-find("fotos")
-tap("README.txt")
-find("Documento")
-shot("editor")
-overview()
-shot("janelas")
-step("arquivos, editor e janelas")
+# ---------- barra ----------
+tap(MENU)
+hold("Calculadora")
+tap("Adicionar à barra")
+key("KEYCODE_BACK")
+find("Barra: Calculadora")
+(ax, ay), (bx, _) = center("Barra: Arquivos"), center("Barra: Programas")
+adb("shell", "input", "draganddrop", *map(str, (ax, ay, bx, ay, 1500)))
+time.sleep(1)
+if center("Barra: Arquivos")[0] <= center("Barra: Programas")[0]:
+    shot("FALHA")
+    raise SystemExit("FALHOU: arrastar nao mudou a ordem da barra")
+hold("Barra: Terminal")
+shot("barra-opcoes")
+tap("Remover da barra")
+time.sleep(1)
+if on_screen("Barra: Terminal"):
+    raise SystemExit("FALHOU: aplicativo continua na barra")
+shot("barra-editada")
+step("barra: adicionar, reorganizar e remover")
 
+# ---------- arquivos ----------
+with zipfile.ZipFile("/tmp/viagem.zip", "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("fotos/roteiro.txt", "praia")
+app("Arquivos")  # cria as pastas do usuario
+find("Documentos")
+time.sleep(1)
+put("/tmp/viagem.zip", f"{DATA}/rootfs/home/ana/Download/viagem.zip")
+app("Arquivos")
+for a in ["Download", "Mídia", "Documentos"]:
+    find(a)
+shot("arquivos")
+tap("Download")
+tap("viagem.zip")
+tap("Extrair")
+find("viagem")
+tap("Nova pasta")
+write("Nome da pasta", "trabalho")
+tap("Criar")
+find("trabalho")
+hold("trabalho")
+find("1 selecionados")
+tap("viagem")
+find("2 selecionados")
+shot("arquivos-selecao")
+tap("Compactar")
+find("Cancelar")
+key("KEYCODE_ENTER")  # titulo e botao tem o mesmo texto
+time.sleep(2)
+find("Download.zip")
+tap("viagem")
+tap("fotos")
+tap("roteiro.txt")
+find("praia")
+home()
+if not on_screen("Tela inicial"):
+    raise SystemExit("FALHOU: Voltar nao levou para a tela inicial")
+step("pastas, extrair, compactar, selecionar, e Voltar leva a tela inicial")
+
+tap("Visão geral")
+find("Janela: Editor de Texto")
+shot("janelas")
 app("Terminal")
-find("Terminal")
 time.sleep(3)
 adb("shell", "input", "text", "shieldfetch")
 key("KEYCODE_ENTER")
 time.sleep(2)
-adb("shell", "input", "text", "touch%sfeito")
+adb("shell", "input", "text", "mkdir%sfeito")
 key("KEYCODE_ENTER")
 time.sleep(1)
 shot("terminal")
-overview()
-tap("Dock: Arquivos")
+app("Arquivos")
+while not on_screen("Suas pastas"):
+    tap("Voltar")
 find("feito")
-overview()
 step("terminal na mesma sessao")
 
+# ---------- instalador ----------
 app("Programas")
-find("shield-utils")
-shot("programas")
+tap("hello-shield")
+tap("Remover")
+find("Remover hello-shield?")
+tap("Remover")
+confirm_password()
+find("Disponíveis")
+tap("hello-shield")
+tap("Instalar")
+find("Assinatura confiável")
+shot("instalador-1")
+tap("Continuar")
+find("Padrão do sistema")
+shot("instalador-2")
+tap("Outra pasta…")
+tap("Documentos")
+find("/home/ana/Documentos")
+shot("instalador-pasta")
+tap("Instalar nesta pasta")
+find("/home/ana/Documentos/hello-shield")
+tap("Instalar")
+confirm_password()
+find("hello-shield foi instalado", 40)
+shot("instalador-3")
+tap("Abrir")
+time.sleep(4)
+shot("programa-em-outra-pasta")
+step("instalador pergunta a pasta e o programa abre dela")
+
+app("Programas")
 tap("shield-utils")
 find("Permissões")
 tap("Sensores")
-write("Senha", "segredo1")
-tap("Confirmar")
+confirm_password()
 time.sleep(4)
 if not any(match(n, "Sensores") and n.get("checked") == "true" for n in nodes()):
     shot("FALHA")
     raise SystemExit("FALHOU: permissao nao foi concedida")
-shot("programa-permissoes")
-overview()
 step("permissao com senha de administrador")
 
 app("Configurações")
@@ -267,22 +375,13 @@ find("Aparência")
 shot("configuracoes")
 tap("Privacidade")
 tap("Localização")
+confirm_password()
 find("Localização ligada")
-shot("privacidade")
-key("KEYCODE_BACK")
-tap("Firewall")
-find("Bloquear por padrão")
-shot("firewall")
-key("KEYCODE_BACK")
-tap("Sobre")
-find("Shield OS")
-shot("sobre")
 key("KEYCODE_BACK")
 tap("Aparência")
 tap("Tema escuro")
 find("Cor Verde")
 shot("tema-claro")
-overview()
 step("configuracoes e tema claro")
 
 app("Cofre")
@@ -295,27 +394,25 @@ write("Senha do cofre", "cofre-123")
 key("KEYCODE_ESCAPE")
 tap("Abrir")
 find("Cofre aberto", 60)
-shot("cofre")
-overview()
 app("Monitor")
 find("Processos")
 shot("monitor")
-overview()
 app("Calculadora")
 for k in ["7", "×", "6", "="]:
     tap(k)
 find("42")
-shot("calculadora")
 step("cofre, monitor e calculadora")
 
 adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
 adb("shell", "settings", "put", "system", "user_rotation", "1")
 time.sleep(2)
-overview()
-shot("paisagem-janelas")
-app("Configurações")
-find("Aparência")
-shot("paisagem-configuracoes")
+home()
+shot("paisagem-inicial")
+tap(MENU)
+shot("paisagem-menu")
+tap("Arquivos")
+find("Download")
+shot("paisagem-arquivos")
 adb("shell", "settings", "put", "system", "user_rotation", "0")
 time.sleep(2)
 step("paisagem")
@@ -324,51 +421,93 @@ key("KEYCODE_POWER")
 time.sleep(1)
 key("KEYCODE_WAKEUP")
 adb("shell", "wm", "dismiss-keyguard")
-find("Deslize para cima para desbloquear")
-step("bloqueia quando a tela apaga")
 unlock("segredo1")
-overview() if not on_screen("Buscar aplicativos") else None
+step("bloqueia quando a tela apaga")
 app("Programas")
-if not on_screen("Remover"):
-    tap("Calculadora")
+tap("Calculadora")
 tap("Remover")
 find("Remover Calculadora?")
 tap("Remover")
 confirm_password()
-find("Disponíveis")
-shot("calculadora-removida")
+time.sleep(3)
 tap("Barra superior")
 tap("Desligar")
 tap("Reiniciar")
 find("Deslize para cima para desbloquear", 90)
-step("reinicio")
 adb("shell", "am", "force-stop", PKG)
-adb("shell", "am", "start", "-n", PKG + "/.MainActivity", "--ez", "ui_test", "true")
+launch("--ez", "ui_test", "true")
 unlock("segredo1")
-find("Buscar aplicativos")
+find("Barra: Programas")
+if on_screen("Barra: Terminal"):
+    raise SystemExit("FALHOU: a barra nao foi lembrada")
 app("Cofre")
 find("Cofre trancado")
-step("dados preservados e cofre trancado apos reiniciar")
+step("dados e barra preservados, cofre trancado apos reiniciar")
 
-overview()
 app("Programas")
 find("Disponíveis")
 tap("Calculadora")
 tap("Instalar")
+tap("Continuar")
+tap("Instalar")
 confirm_password()
-time.sleep(4)
-overview()
-app("Calculadora")
+find("Calculadora foi instalado", 40)
+tap("Abrir")
 find("=")
 step("aplicativo removido nao volta sozinho e pode ser reinstalado")
-overview()
+tap("Visão geral")
 tap("Fechar Calculadora")
 adb("shell", f"echo x >> {DATA}/rootfs/usr/lib/apps/calculator.dex", check=True)
 app("Calculadora")
 find("Aplicativo recusado")
-shot("aplicativo-recusado")
 tap("Fechar")
 step("codigo adulterado e recusado")
+
+# ---------- troca de idioma e instalacao nova em ingles ----------
+app("Configurações")
+tap("Idioma")
+tap("English")
+confirm_password()
+find("Settings", 30)
+shot("idioma-trocado")
+MENU, SAVE_DISCARD = "App menu", "Discard"
+app("Files")
+find("Downloads")
+shot("en-arquivos")
+step("troca de idioma nas configuracoes")
+if logs():
+    raise SystemExit("FALHOU: o app travou (veja logcat.txt)")
+
+adb("shell", "am", "force-stop", PKG)
+adb("shell", "pm", "clear", PKG)
+time.sleep(5)
+put(rootfs, f"{DATA}/shieldos.zip")
+launch("--ez", "ui_test", "true")
+find("Idioma / Language", 60)
+tap("English")
+tap("Continue")
+find("Create your account", 90)
+shot("en-conta")
+account(*EN)
+find("You can change this later in Settings.", 60)
+shot("en-aparencia")
+tap("Continue")
+tap("Start using")
+find(MENU)
+shot("en-inicial")
+tap(MENU)
+find("Calculator")
+shot("en-menu")
+tap("Terminal")
+time.sleep(3)
+adb("shell", "input", "text", "cat%s/nada")
+key("KEYCODE_ENTER")
+time.sleep(1)
+shot("en-terminal")
+app("Programs")
+find("Installed")
+shot("en-programas")
+step("configuracao inicial em ingles")
 
 if logs():
     raise SystemExit("FALHOU: o app travou (veja logcat.txt)")
