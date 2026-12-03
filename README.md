@@ -2,7 +2,7 @@
 
 **Shield App** é um aplicativo Android que roda o **Shield OS**, um sistema operacional escrito do zero em **C, C++ e Java**, com foco em **privacidade e segurança**.
 
-O Shield OS vem **pré-instalado num arquivo zip** (`shieldos.zip`, dentro do APK). Ele tem uma árvore de arquivos no estilo Linux e usa o hardware do Android através de uma camada de abstração (HAL). Os pacotes usam o formato próprio **`.spi`** (Shield Package Installer).
+O Shield OS vem **pré-instalado num arquivo zip** (`shieldos.zip`). O zip não vai dentro do APK: na primeira abertura o app o baixa da página de **Releases** deste repositório e confere o SHA-256 gravado no APK, recusando qualquer arquivo diferente. Ele tem uma árvore de arquivos no estilo Linux e usa o hardware do Android através de uma camada de abstração (HAL). Os pacotes usam o formato próprio **`.spi`** (Shield Package Installer).
 
 ## Como funciona
 
@@ -48,11 +48,11 @@ O Android não permite que um app dê boot num kernel próprio direto no hardwar
    git push -u origin main
    ```
 2. O workflow `.github/workflows/build.yml` roda os testes do núcleo e compila o APK.
-3. Baixe o artefato **shield-app** na aba *Actions*. Ele contém o APK de debug, o APK de release e o `shieldos.zip`.
+3. Cada build no `main` cria uma **Release** (`build-N`) com o `ShieldApp-build-N.apk` e o `shieldos.zip`. Instale o APK: ele baixa o zip daquela mesma Release.
 
 ### No Android Studio
 
-Abra a pasta do projeto. O Gradle gera o `shieldos.zip` sozinho antes do build pela tarefa `packRootfs`. O computador precisa ter `cmake` e um compilador C/C++.
+Abra a pasta do projeto. A tarefa `packRootfs` gera o `shieldos.zip` em `app/build/rootfs/` e grava a URL e o SHA-256 no APK. O computador precisa ter `cmake` e um compilador C/C++. Para um build local funcionar, publique esse zip numa Release e passe `-ProotfsTag=<tag>` (e `-ProotfsRepo=usuario/repo`, se for outro repositório).
 
 ### Testes e versão de terminal (Linux)
 
@@ -126,6 +126,7 @@ O instalador verifica:
   - Conta root bloqueada e uso de `sudo` restrito ao grupo `wheel`.
 - **Auditoria:** `/var/log/audit.log` é escrito só pelo núcleo. Nem o root consegue alterar ou apagar o log.
 - **Cofre:** usa ChaCha20-Poly1305. A chave combina a sua senha com um segredo guardado no **Android Keystore**, então o cofre não abre em outro aparelho. Aberto, o conteúdo fica só na RAM. Ele é trancado ao sair da sessão e ao desligar.
+- **Download inicial:** é a única conexão feita pelo próprio app, só por HTTPS e só para o GitHub.
 - **Rede:** o firewall de saída bloqueia tudo por padrão e só aceita HTTPS. O app não confia em certificados instalados pelo usuário.
 - **Hardware:**
   - Os interruptores de privacidade valem para todos os programas.
@@ -135,7 +136,7 @@ O instalador verifica:
   - Não há backup na nuvem.
   - O teclado roda sem sugestões e sem aprendizado.
   - O histórico do shell nunca vai para o disco.
-- **Integridade:** o instalador confere o SHA-256 de cada arquivo do zip contra `/boot/SHA256SUMS`, e `spi verify` confere os pacotes instalados.
+- **Integridade:** o zip baixado precisa ter o tamanho e o SHA-256 gravados no APK. Depois o instalador confere cada arquivo contra `/boot/SHA256SUMS`, e `spi verify` confere os pacotes instalados.
 
 ## Limitações conhecidas
 

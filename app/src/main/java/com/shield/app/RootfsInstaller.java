@@ -11,6 +11,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HashMap;
@@ -19,16 +21,97 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Instala o Shield OS pre-instalado (assets/shieldos.zip) na area privada do app
- * e confere o SHA-256 de cada arquivo contra /boot/SHA256SUMS.
+ * Instala o Shield OS na area privada do app.
+ * No primeiro uso baixa o shieldos.zip da pagina de Releases do GitHub, confere o
+ * tamanho e o SHA-256 contra os valores gravados no APK (assets/rootfs.info),
+ * extrai e confere o SHA-256 de cada arquivo contra /boot/SHA256SUMS.
  */
 final class RootfsInstaller {
     interface Log {
         void line(String s);
     }
 
-    private static final String ASSET = "shieldos.zip";
-    private static final String VERSION = "1.0.0";
+    private static final String INFO_ASSET = "rootfs.info";
+    private static final long MAX_SIZE = 64L * 1024 * 1024;
+
+    /** URL, SHA-256 e tamanho esperados do shieldos.zip (gerados no build). */
+    static final class Info {
+        String url = "", sha256 = "";
+        long size = -1;
+    }
+
+    static Info readInfo(Context ctx) throws IOException {
+        Info info = new Info();
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(ctx.getAssets().open(INFO_ASSET), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                int eq = line.indexOf('=');
+                if (eq < 0) continue;
+                String k = line.substring(0, eq).trim(), v = line.substring(eq + 1).trim();
+                if (k.equals("url")) info.url = v;
+                else if (k.equals("sha256")) info.sha256 = v.toLowerCase();
+                else if (k.equals("size")) info.size = Long.parseLong(v);
+            }
+        }
+        if (!info.url.startsWith("https://") || info.sha256.length() != 64 || info.size <= 0)
+            throw new IOException("rootfs.info invalido no APK");
+        return info;
+    }
+
+    /** Baixa o zip para destino, conferindo tamanho e SHA-256. */
+    static void download(Info info, File dest, Log log) throws IOException {
+        File part = new File(dest.getPath() + ".part");
+        String url = info.url;
+        HttpURLConnection c = null;
+        for (int hop = 0; ; hop++) {
+            // so HTTPS; o GitHub redireciona para o servidor de arquivos dele
+            if (!url.startsWith("https://") || hop > 5) throw new IOException("redirecionamento invalido");
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(30000);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent", "ShieldApp/1.0");
+            int code = c.getResponseCode();
+            if (code >= 300 && code < 400 && c.getHeaderField("Location") != null) {
+                url = new URL(new URL(url), c.getHeaderField("Location")).toString();
+                c.disconnect();
+                continue;
+            }
+            if (code != 200) {
+                c.disconnect();
+                throw new IOException("HTTP " + code + " ao baixar " + info.url);
+            }
+            break;
+        }
+        MessageDigest md = sha256();
+        long total = 0;
+        int lastPct = -10;
+        try (InputStream in = new BufferedInputStream(c.getInputStream()); OutputStream os = new FileOutputStream(part)) {
+            byte[] buf = new byte[65536];
+            int r;
+            while ((r = in.read(buf)) > 0) {
+                total += r;
+                if (total > info.size || total > MAX_SIZE) throw new IOException("arquivo maior que o esperado");
+                os.write(buf, 0, r);
+                md.update(buf, 0, r);
+                int pct = (int) (total * 100 / info.size);
+                if (pct >= lastPct + 10) {
+                    log.line("  baixando... " + pct + "% (" + total / 1024 + " KB)");
+                    lastPct = pct;
+                }
+            }
+        } finally {
+            c.disconnect();
+        }
+        String got = hex(md.digest());
+        if (total != info.size || !got.equals(info.sha256)) {
+            //noinspection ResultOfMethodCallIgnored
+            part.delete();
+            throw new IOException("o arquivo baixado nao confere com o SHA-256 esperado (recusado)");
+        }
+        if (!part.renameTo(dest)) throw new IOException("nao foi possivel salvar " + dest);
+        log.line("Download conferido: SHA-256 " + got.substring(0, 16) + "...");
+    }
 
     private RootfsInstaller() {}
 
@@ -44,14 +127,23 @@ final class RootfsInstaller {
         File root = rootfs(base);
         File marker = new File(base, ".installed");
         if (isInstalled(base)) return;
-        log.line("Primeira execucao: instalando o Shield OS a partir de " + ASSET + " ...");
+        Info info = readInfo(ctx);
+        //noinspection ResultOfMethodCallIgnored
+        base.mkdirs();
+        File zip = new File(base, "shieldos.zip");
+        if (!zip.exists()) {
+            log.line("Primeira execucao: baixando o Shield OS do GitHub");
+            log.line("  " + info.url);
+            download(info, zip, log);
+        }
+        log.line("Instalando o Shield OS...");
         deleteTree(root);
         if (!root.mkdirs() && !root.isDirectory()) throw new IOException("nao foi possivel criar " + root);
         String rootCanon = root.getCanonicalPath();
         Map<String, String> hashes = new HashMap<>();
         int files = 0;
         byte[] buf = new byte[65536];
-        try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(ctx.getAssets().open(ASSET)))) {
+        try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zip)))) {
             ZipEntry e;
             while ((e = zis.getNextEntry()) != null) {
                 File out = new File(root, e.getName());
@@ -94,8 +186,11 @@ final class RootfsInstaller {
         }
         log.line("Integridade OK: " + checked + " arquivos conferidos.");
         try (OutputStream os = new FileOutputStream(marker)) {
-            os.write(VERSION.getBytes(StandardCharsets.UTF_8));
+            os.write(info.sha256.getBytes(StandardCharsets.UTF_8));
         }
+        // o zip ja foi extraido e conferido: libera o espaco
+        //noinspection ResultOfMethodCallIgnored
+        zip.delete();
     }
 
     /** Copia um arquivo externo (ex.: um .spi) para /mnt/import dentro do sistema. */

@@ -45,27 +45,35 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    androidResources {
-        noCompress 'zip'
-    }
-
     lint {
         abortOnError false
         checkReleaseBuilds false
     }
 }
 
-// Gera assets/shieldos.zip (o Shield OS pre-instalado) antes de cada build
-def rootfsZip = file('src/main/assets/shieldos.zip')
+// O shieldos.zip NAO vai dentro do APK: o app baixa da pagina de Releases do GitHub
+// no primeiro uso. O APK leva so a URL e o SHA-256 esperado (assets/rootfs.info),
+// entao um zip diferente ou adulterado e recusado.
+def rootfsRepo = project.findProperty('rootfsRepo') ?: 'Gustavo1311/ShieldApp'
+def rootfsTag = project.findProperty('rootfsTag') ?: 'local'
+def rootfsUrl = "https://github.com/${rootfsRepo}/releases/download/${rootfsTag}/shieldos.zip"
+def rootfsZip = layout.buildDirectory.file('rootfs/shieldos.zip').get().asFile
+def rootfsInfoDir = layout.buildDirectory.dir('generated/rootfsInfo').get().asFile
+
+android.sourceSets.main.assets.srcDir(rootfsInfoDir)
+
 tasks.register('packRootfs', Exec) {
-    description = 'Gera o shieldos.zip com o sistema pre-instalado'
+    description = 'Gera o shieldos.zip e o rootfs.info (URL + SHA-256) embutido no APK'
     workingDir rootProject.projectDir
-    commandLine 'bash', 'tools/build_rootfs.sh', rootfsZip.absolutePath
+    commandLine 'bash', 'tools/build_rootfs.sh', rootfsZip.absolutePath,
+            new File(rootfsInfoDir, 'rootfs.info').absolutePath, rootfsUrl
+    inputs.property('url', rootfsUrl)
     inputs.dir(rootProject.file('rootfs'))
     inputs.dir(rootProject.file('packages'))
     inputs.dir(rootProject.file('tools'))
     inputs.file(file('src/main/cpp/userland/commands.def'))
     inputs.file(file('src/main/cpp/userland/spi_format.cpp'))
     outputs.file(rootfsZip)
+    outputs.dir(rootfsInfoDir)
 }
 preBuild.dependsOn packRootfs

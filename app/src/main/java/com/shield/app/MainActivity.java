@@ -142,7 +142,8 @@ public final class MainActivity extends Activity implements ShieldNative.Listene
                 ShieldNative.print("Shield App " + appVersion() + " - iniciando o Shield OS\n");
                 RootfsInstaller.install(this, base, ShieldNative::print);
             } catch (Exception e) {
-                ShieldNative.print("\nERRO ao instalar o sistema: " + e.getMessage() + "\nUse 'Reset de fabrica' no menu (toque longo).\n");
+                ShieldNative.print("\nERRO ao instalar o sistema: " + e.getMessage()
+                        + "\nConfira a conexao e use 'Tentar instalar de novo' no menu (toque longo na tela).\n");
                 return;
             }
             File data = new File(base, "private");
@@ -207,7 +208,8 @@ public final class MainActivity extends Activity implements ShieldNative.Listene
     @Override
     public void onLongPressMenu() {
         String[] items = {"Colar", "Copiar todo o texto", "Fonte maior", "Fonte menor",
-                "Importar arquivo (.spi etc.) para /mnt/import", "Desligar o Shield OS", "Reset de fabrica (apaga tudo)"};
+                "Importar arquivo (.spi etc.) para /mnt/import", "Desligar o Shield OS", "Reset de fabrica (apaga tudo)",
+                "Tentar instalar de novo"};
         new AlertDialog.Builder(this)
                 .setTitle("Shield App")
                 .setItems(items, (d, which) -> {
@@ -219,6 +221,7 @@ public final class MainActivity extends Activity implements ShieldNative.Listene
                         case 4: pickImport(); break;
                         case 5: confirmShutdown(); break;
                         case 6: confirmReset(); break;
+                        case 7: startSystem(); break;
                     }
                 })
                 .show();
