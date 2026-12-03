@@ -214,6 +214,7 @@ def launch(*extra):
 adb("root")
 adb("wait-for-device")
 time.sleep(2)
+adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
 adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")  # aviso do Android na primeira tela cheia
 
 # ---------- atualizacao a partir da versao publicada ----------
@@ -471,7 +472,9 @@ need("video" in probe and "audio" in probe, "video sem imagem ou som")
 
 def camera_open():
     s = adb("shell", "dumpsys", "media.camera").decode("utf-8", "replace")
-    return bool(re.search(r"Client package: " + re.escape(PKG) + r"|Client Package Name: " + re.escape(PKG), s))
+    m = re.search(r"Active Camera Clients:\s*\[(.*?)\]", s, re.S)
+    need(m, "dumpsys da camera mudou: " + s[:600])
+    return "PID" in m.group(1)
 
 
 need(camera_open(), "a camera deveria estar ligada")
@@ -682,7 +685,6 @@ for k in ["7", "×", "6", "="]:
 find("42")
 step("cofre, monitor e calculadora")
 
-adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
 adb("shell", "settings", "put", "system", "user_rotation", "1")
 time.sleep(2)
 home()
