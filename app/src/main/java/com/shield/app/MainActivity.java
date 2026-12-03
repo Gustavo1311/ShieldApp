@@ -54,6 +54,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         if (!(debug && getIntent().getBooleanExtra("ui_test", false)))
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setNavigationBarColor(0);
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams p = getWindow().getAttributes();
             p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;

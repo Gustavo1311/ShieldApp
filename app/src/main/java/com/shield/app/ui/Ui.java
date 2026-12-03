@@ -106,6 +106,7 @@ public final class Ui {
         e.setHintTextColor(Theme.dim());
         e.setSingleLine(true);
         e.setInputType(InputType.TYPE_CLASS_TEXT | (password ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
+        e.setTypeface(Typeface.DEFAULT);  // o Android troca a fonte em campos de senha
         e.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         e.setPadding(dp(14), dp(12), dp(14), dp(12));
         e.setMinHeight(dp(48));

@@ -94,6 +94,8 @@ def unlock(password):
 
 
 def overview():
+    if not any(match(n, "Visão geral") for n in nodes()):
+        key("KEYCODE_BACK")  # com o teclado aberto a barra de gestos some
     tap("Visão geral")
 
 

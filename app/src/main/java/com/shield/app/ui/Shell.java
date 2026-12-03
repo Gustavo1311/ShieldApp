@@ -213,7 +213,8 @@ public final class Shell extends FrameLayout {
     @Override
     protected void onDraw(Canvas c) {
         if (wall != null) c.drawBitmap(wall, null, new Rect(0, 0, getWidth(), Math.max(getHeight(), wall.getHeight() * 2)), null);
-        c.drawColor(current != null && lock == null ? 0xFF000000 : 0x38000000);
+        if (boot != null) c.drawColor(Theme.window());
+        else c.drawColor(current != null && lock == null ? 0xFF000000 : 0x38000000);
     }
 
     /** Aplica tema, cor e papel de parede em tudo que esta aberto. */
@@ -260,6 +261,7 @@ public final class Shell extends FrameLayout {
         if (boot == null) {
             boot = new BootScreen(this);
             addView(boot, new LayoutParams(-1, -1));
+            invalidate();
         }
         return boot;
     }
@@ -291,6 +293,7 @@ public final class Shell extends FrameLayout {
         windowHost.setVisibility(GONE);
         overview.setVisibility(GONE);
         handle.setVisibility(GONE);
+        clock.setVisibility(GONE);
         invalidate();
     }
 
@@ -307,6 +310,7 @@ public final class Shell extends FrameLayout {
         boot = null;
         lock = null;
         handle.setVisibility(VISIBLE);
+        clock.setVisibility(VISIBLE);
         place();
         windowHost.setVisibility(current != null ? VISIBLE : GONE);
         overview.setVisibility(current != null ? GONE : VISIBLE);
@@ -380,7 +384,7 @@ public final class Shell extends FrameLayout {
     private void snapshot(Window w) {
         View v = w.app.host;
         if (v.getWidth() == 0 || v.getHeight() == 0) return;
-        w.thumb = Bitmap.createBitmap(Math.max(1, v.getWidth() / 2), Math.max(1, v.getHeight() / 2), Bitmap.Config.RGB_565);
+        w.thumb = Bitmap.createBitmap(Math.max(1, v.getWidth() / 2), Math.max(1, v.getHeight() / 2), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(w.thumb);
         c.scale(0.5f, 0.5f);
         v.draw(c);
@@ -712,7 +716,9 @@ public final class Shell extends FrameLayout {
                 p.setMarginEnd(i % 2 == 0 ? Ui.dp(5) : 0);
                 line.addView(tile, p);
             }
-            line.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
+            LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(0, 1, 1);
+            gap.setMarginStart(Ui.dp(5));
+            line.addView(new View(c), gap);
             ScrollView sc = new ScrollView(c);
             sc.addView(card);
             LayoutParams p = new LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);

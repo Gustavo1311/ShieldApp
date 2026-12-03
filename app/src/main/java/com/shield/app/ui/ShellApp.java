@@ -75,6 +75,8 @@ public abstract class ShellApp {
             subtitle.setSingleLine(true);
             subtitle.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
             subtitle.setVisibility(View.GONE);
+            title.setGravity(Gravity.CENTER);
+            subtitle.setGravity(Gravity.CENTER);
             names.addView(title);
             names.addView(subtitle);
             bar.addView(names, new FrameLayout.LayoutParams(-1, -1));
