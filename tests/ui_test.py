@@ -5,7 +5,7 @@ import os, re, subprocess, sys, time, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 
 apk, rootfs, shots, release = sys.argv[1:5]
-OLD = "https://github.com/Gustavo1311/ShieldApp/releases/download/build-13/ShieldApp-build-13.apk"
+OLD = "https://github.com/Gustavo1311/ShieldApp/releases/download/build-23/ShieldApp-build-23.apk"
 PKG = "com.shield.app"
 os.makedirs(shots, exist_ok=True)
 count = 0
@@ -132,6 +132,44 @@ def hold(t):
     time.sleep(0.8)
 
 
+def drag(a, b):
+    adb("shell", "input", "draganddrop", *map(str, (*a, *b, 1500)))
+    time.sleep(1.2)
+
+
+def need(cond, why):
+    if not cond:
+        shot("FALHA")
+        logs()
+        raise SystemExit("FALHOU: " + why)
+
+
+def switch_account(name, password):
+    home()
+    tap(BAR)
+    tap("Bloquear")
+    swipe(500, 1500, 500, 600)
+    find("Senha")
+    key("KEYCODE_ESCAPE")
+    tap("Trocar de conta")
+    tap(name)
+    tap("Sair")
+    time.sleep(3)
+    unlock(password)
+    find(MENU)
+
+
+def finger(n=1):
+    time.sleep(2)
+    adb("emu", "finger", "touch", str(n))
+    time.sleep(1)
+    adb("emu", "finger", "remove")
+    time.sleep(1.5)
+
+
+BAR = "Barra superior"
+
+
 def confirm_password():
     time.sleep(1.5)
     if on_screen("Confirme sua senha"):
@@ -170,19 +208,24 @@ time.sleep(2)
 urllib.request.urlretrieve(OLD, "/tmp/old.apk")
 adb("install", "/tmp/old.apk", check=True)
 launch()
+find("Idioma / Language", 60)
+tap("Português")
+tap("Continuar")
 find("Crie sua conta", 120)
 account(*PT)
-find("Buscar aplicativos")
-tap("Arquivos")
-find("README.txt")
-tap("Adicionar")
+find("Você pode mudar isso depois em Configurações.", 60)
+tap("Continuar")
+tap("Começar a usar")
+find(MENU)
+hold("Barra: Terminal")
+tap("Remover da barra")
+app("Arquivos")
+tap("Pasta pessoal")
 tap("Nova pasta")
 write("Nome da pasta", "antiga")
 tap("Criar")
 find("antiga")
-tap("Visão geral")
-tap("Mostrar aplicativos")
-tap("Cofre")
+app("Cofre")
 write("Senha do cofre", "cofre-123")
 write("Repita a senha", "cofre-123")
 key("KEYCODE_ESCAPE")
@@ -193,7 +236,9 @@ adb("install", "-r", release, check=True)
 put(rootfs, f"{DATA}/shieldos.zip")
 launch()
 unlock("segredo1")
-find(MENU)
+find("Barra: Programas")
+if on_screen("Barra: Terminal"):
+    raise SystemExit("FALHOU: a barra personalizada se perdeu na atualizacao")
 tap(MENU)
 for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Programas", "Configurações"]:
     find(a)
@@ -208,7 +253,7 @@ tap("Abrir")
 find("Cofre aberto", 60)
 if logs():
     raise SystemExit("FALHOU: travou na atualizacao")
-step("atualiza do build-13 por cima, em portugues, com conta, arquivos e cofre preservados")
+step("atualiza do build-23 por cima, com conta, barra, arquivos e cofre preservados")
 adb("shell", "am", "force-stop", PKG)
 adb("uninstall", PKG, check=True)
 time.sleep(20)  # o Android ainda encerra a tarefa antiga e mataria o processo novo
@@ -236,8 +281,10 @@ shot("tela-inicial")
 tap(MENU)
 find("Calculadora")
 shot("menu")
-key("KEYCODE_BACK")
-step("configuracao inicial em portugues")
+need(not on_screen("Barra: Arquivos"), "a barra aparece fora da tela inicial")
+swipe(540, 900, 540, 1700)
+find(MENU)
+step("configuracao inicial em portugues; puxar o menu volta para a tela inicial")
 
 tap("Barra superior")
 find("Tema escuro: ligado")
@@ -272,6 +319,31 @@ if on_screen("Barra: Terminal"):
     raise SystemExit("FALHOU: aplicativo continua na barra")
 shot("barra-editada")
 step("barra: adicionar, reorganizar e remover")
+
+# ---------- arrastar para a tela inicial ----------
+spot = center("Barra: Programas")
+tap(MENU)
+drag(center("Monitor"), (300, 1250))
+find(MENU)
+find("Monitor")
+tap(MENU)
+drag(center("Cofre"), (700, 1250))
+need(on_screen("Monitor") and on_screen("Cofre") and on_screen(MENU), "arrastar para a tela inicial")
+shot("tela-com-icones")
+need(center("Monitor")[0] < center("Cofre")[0], "ordem dos icones")
+drag(center("Cofre"), center("Monitor"))
+need(center("Monitor")[0] > center("Cofre")[0], "reorganizar a tela inicial")
+tap(MENU)
+drag(center("Editor de Texto"), spot)
+find("Barra: Editor de Texto")
+drag(center("Barra: Editor de Texto"), (300, 1600))
+need(on_screen("Editor de Texto") and not on_screen("Barra: Editor de Texto"), "passar da barra para a tela")
+drag(center("Editor de Texto"), (540, 205))
+need(not on_screen("Editor de Texto") and on_screen("Monitor"), "soltar em Remover")
+tap("Monitor")
+find("Processos")
+home()
+step("arrastar para a tela inicial e a barra, reorganizar e remover")
 
 # ---------- arquivos ----------
 with zipfile.ZipFile("/tmp/viagem.zip", "w", zipfile.ZIP_DEFLATED) as z:
@@ -440,6 +512,7 @@ unlock("segredo1")
 find("Barra: Programas")
 if on_screen("Barra: Terminal"):
     raise SystemExit("FALHOU: a barra nao foi lembrada")
+need(on_screen("Monitor") and on_screen("Cofre"), "a tela inicial nao foi lembrada")
 app("Cofre")
 find("Cofre trancado")
 step("dados e barra preservados, cofre trancado apos reiniciar")
@@ -462,6 +535,113 @@ app("Calculadora")
 find("Aplicativo recusado")
 tap("Fechar")
 step("codigo adulterado e recusado")
+
+# ---------- contas ----------
+app("Configurações")
+tap("Contas")
+tap("Nova conta")
+write("Nome de usuário", "bia")
+write("Senha (mínimo 6 caracteres)", "segredo2")
+write("Repita a senha", "segredo2")
+key("KEYCODE_ESCAPE")
+shot("nova-conta")
+tap("Criar conta")
+confirm_password()
+find("Apagar bia")
+shot("contas")
+switch_account("bia", "segredo2")
+need(on_screen("Barra: Terminal") and not on_screen("Monitor"), "a conta nova herdou a tela da outra")
+tap(MENU)
+hold("Calculadora")
+find("Adicionar à barra")
+need(not on_screen("Desinstalar"), "conta comum ve Desinstalar")
+key("KEYCODE_BACK")
+app("Programas")
+tap("Calculadora")
+find("Só uma conta administradora instala e remove programas.")
+shot("conta-comum-programas")
+app("Configurações")
+tap("Privacidade")
+tap("Localização")
+find("Só para administradores")
+shot("conta-comum")
+tap("Fechar")
+switch_account("ana", "segredo1")
+app("Configurações")
+tap("Contas")
+tap("Apagar bia")
+tap("Apagar")
+find("Confirme sua senha")  # sempre pede, mesmo confirmada ha pouco
+confirm_password()
+time.sleep(3)
+need(not on_screen("bia"), "conta nao foi apagada")
+step("contas: criar, trocar, limites da conta comum e apagar")
+
+# ---------- digital (simulada pelo emulador) ----------
+adb("shell", "locksettings", "set-pin", "1234", check=True)
+adb("shell", "am", "start", "-a", "android.settings.FINGERPRINT_ENROLL")
+for i in range(40):
+    time.sleep(1.5)
+    ns = nodes()
+    if any(n.get("password") == "true" for n in ns):
+        adb("shell", "input", "text", "1234")
+        key("KEYCODE_ENTER")
+        continue
+    texts = [n.get("text") for n in ns]
+    if "Done" in texts or "DONE" in texts:
+        tap("Done" if "Done" in texts else "DONE")
+        break
+    for b in ["More", "MORE", "I agree", "I AGREE", "Agree", "Next", "NEXT", "Start", "START"]:
+        if b in texts:
+            tap(b)
+            break
+    else:
+        adb("emu", "finger", "touch", "1")
+        time.sleep(0.4)
+        adb("emu", "finger", "remove")
+else:
+    need(False, "o emulador nao cadastrou a digital: " + str(texts))
+launch("--ez", "ui_test", "true")
+
+
+def checked(t):
+    return any(match(n, t) and n.get("checked") == "true" for n in nodes())
+
+
+for kind in ["Digital", "Reconhecimento facial"]:
+    app("Configurações")
+    while not on_screen("Conta"):
+        key("KEYCODE_BACK")
+        app("Configurações")
+    tap("Conta")
+    tap(kind)
+    find("Confirme sua senha")
+    shot("biometria-ligar")
+    write("Senha", "segredo1")
+    tap("Continuar")
+    time.sleep(2)
+    finger()
+    time.sleep(2)
+    need(checked(kind), kind + " nao ligou")
+    shot("biometria")
+    tap(BAR)
+    tap("Bloquear")
+    swipe(500, 1500, 500, 600)
+    time.sleep(2)
+    shot("biometria-desbloqueio")
+    finger(2)
+    need(not on_screen(kind), "dedo desconhecido desbloqueou")
+    finger()
+    find(kind)
+# depois de reiniciar, so a digital forte vale para entrar
+adb("shell", "am", "force-stop", PKG)
+launch("--ez", "ui_test", "true")
+find("Deslize para cima para desbloquear", 60)
+swipe(500, 1500, 500, 600)
+finger()
+find(MENU)
+adb("shell", "locksettings", "clear", "--old", "1234")
+step("digital desbloqueia e inicia a sessao")
 
 # ---------- troca de idioma e instalacao nova em ingles ----------
 app("Configurações")

@@ -308,3 +308,47 @@ Guarde arquivos com segurança	Keep files safe
 Só abre neste aparelho e com a sua senha.	It only opens on this device with your password.
 O cofre é cifrado e não abre em outro aparelho. Se esquecer a senha, não há como recuperar.	The vault is encrypted and does not open on another device. If you forget the password, it cannot be recovered.
 Isso leva alguns segundos.	This takes a few seconds.
+Adicionar à tela inicial	Add to home screen
+Remover da tela inicial	Remove from home screen
+Este programa faz parte do sistema.	This program is part of the system.
+Sair da conta %s?	Sign out of %s?
+Os aplicativos abertos serão fechados. O que não foi salvo será perdido.	Open apps will be closed. Unsaved work will be lost.
+Sair	Sign out
+Trocar de conta	Switch account
+Só para administradores	Administrators only
+Entre com uma conta administradora para fazer isso.	Sign in with an administrator account to do this.
+Para apagar tudo.	To erase everything.
+Usar digital ou rosto	Use fingerprint or face
+Desbloquear o Shield OS	Unlock Shield OS
+Usar senha	Use password
+As digitais do celular mudaram. Entre com a senha e ligue a opção de novo.	The phone's fingerprints changed. Sign in with your password and turn the option on again.
+Não reconhecido. Entre com a senha.	Not recognized. Use your password.
+Senha, digital e rosto	Password, fingerprint and face
+Contas	Accounts
+Quem usa este sistema	Who uses this system
+Conta administradora	Administrator account
+Conta comum	Standard account
+Desbloqueio	Unlocking
+Usa as digitais e o rosto já cadastrados no celular. O Cofre e as ações de administrador continuam pedindo a senha.	Uses the fingerprints and face already set up on the phone. The Vault and administrator actions still ask for the password.
+Digital	Fingerprint
+Reconhecimento facial	Face recognition
+Se o celular permitir. Não vale logo depois de ligar o sistema	If the phone allows it. Not available right after the system starts
+Adicionar digital	Add fingerprint
+Abre o cadastro do Android	Opens Android's enrollment
+Qualquer digital ou rosto cadastrado neste celular poderá abrir esta conta.	Any fingerprint or face set up on this phone will be able to open this account.
+Confirme que é você	Confirm it's you
+Nenhuma digital cadastrada	No fingerprint set up
+Cadastre uma nas configurações do Android e tente de novo.	Set one up in Android settings and try again.
+Desbloqueio ligado	Unlocking turned on
+Nova conta	New account
+Contas comuns usam os aplicativos e os próprios arquivos, mas não mudam o sistema. Para trocar de conta, bloqueie a tela.	Standard accounts use the apps and their own files, but can't change the system. To switch accounts, lock the screen.
+Apagar %s	Delete %s
+Administradora	Administrator
+Pode instalar, remover e mudar o sistema	Can install, remove and change the system
+Para criar a conta.	To create the account.
+Conta criada	Account created
+Apagar a conta %s?	Delete the account %s?
+Todos os arquivos e o cofre dela serão apagados para sempre.	All of its files and its vault will be erased forever.
+Para apagar a conta.	To delete the account.
+Conta apagada	Account deleted
+Só uma conta administradora instala e remove programas.	Only an administrator account can install and remove programs.

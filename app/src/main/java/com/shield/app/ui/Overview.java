@@ -21,13 +21,16 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
-/** Fora dos aplicativos: tela inicial, menu de aplicativos e janelas abertas, sempre com a barra. */
+/** Fora dos aplicativos: tela inicial (com a barra), menu de aplicativos e janelas abertas. */
 final class Overview extends LinearLayout {
     private final Shell shell;
     private final EditText search;
     private final FrameLayout content;
     private final LinearLayout dots;
     final Dock dock;
+    final Shelf home;
+    private final View searchBox;
+    private final IconDrag drag;
     static final int HOME = 0, APPS = 1, WINDOWS = 2;
     private int mode = HOME;
     private TextView time, date;
@@ -68,12 +71,16 @@ final class Overview extends LinearLayout {
         box.addView(search, new LayoutParams(-1, Ui.dp(48)));
         addView(box, new LayoutParams(-1, -2));
 
+        searchBox = box;
+
+        home = new Shelf(s, "home", 200, this::rebuild);
+        drag = new IconDrag(this, s);
         content = new FrameLayout(c);
         addView(content, new LayoutParams(-1, 0, 1));
         dots = new LinearLayout(c);
         dots.setGravity(Gravity.CENTER);
         addView(dots, new LayoutParams(-1, Ui.dp(22)));
-        dock = new Dock(s);
+        dock = new Dock(s, this);
         LayoutParams dp = new LayoutParams(-2, -2);
         dp.bottomMargin = Ui.dp(6);
         addView(dock, dp);
@@ -88,6 +95,60 @@ final class Overview extends LinearLayout {
         search.setContentDescription(T.t("Buscar aplicativos"));
         requestFocus();
         rebuild();
+    }
+
+    // ---------- toque ----------
+
+    private float downX, downY, touchX, touchY;
+    private boolean touching, pulling, owned;
+
+    boolean lift(Shell.Entry e, Shelf from) {
+        if (touching) drag.lift(e, from, touchX, touchY);
+        else shell.entryMenu(e);  // acessibilidade: toque longo sem dedo na tela
+        return true;
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        int a = e.getActionMasked();
+        float x = touchX = e.getX(), y = touchY = e.getY();
+        if (a == MotionEvent.ACTION_DOWN) {
+            downX = x;
+            downY = y;
+            touching = true;
+            pulling = owned = false;
+        }
+        boolean end = a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL;
+        if (end) touching = false;
+        if (mode == APPS && !drag.active() && !owned && a == MotionEvent.ACTION_MOVE
+                && y - downY > 2 * ViewConfiguration.get(getContext()).getScaledTouchSlop() && y - downY > 1.5f * Math.abs(x - downX)) pulling = true;
+        if (!drag.active() && !pulling && !owned) return super.dispatchTouchEvent(e) || a == MotionEvent.ACTION_DOWN;
+        if (!owned) {
+            // daqui em diante o toque e desta tela: quem estava embaixo e avisado uma vez
+            owned = true;
+            MotionEvent c = MotionEvent.obtain(e);
+            c.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(c);
+            c.recycle();
+        }
+        if (drag.active()) drag.event(e);
+        else if (pulling) pull(y - downY, end, a == MotionEvent.ACTION_CANCEL);
+        return true;
+    }
+
+    /** Puxar o menu de aplicativos para baixo volta para a tela inicial. */
+    private void pull(float dy, boolean end, boolean cancelled) {
+        dy = Math.max(0, dy);
+        if (!end) {
+            content.setTranslationY(dy * 0.6f);
+            content.setAlpha(Math.max(0.2f, 1 - dy / Math.max(1, getHeight()) * 1.6f));
+            return;
+        }
+        pulling = false;
+        content.animate().translationY(0).alpha(1).setDuration(150).start();
+        if (cancelled || dy < Ui.dp(72)) return;
+        shell.hideKeyboard();
+        show(HOME);
     }
 
     void tick() {
@@ -111,34 +172,72 @@ final class Overview extends LinearLayout {
     }
 
     void rebuild() {
-        if (content.getHeight() == 0 || content.getWidth() == 0) return;
         Context c = getContext();
         if (mode == WINDOWS && shell.windows.isEmpty()) mode = HOME;
-        // INVISIBLE e nao GONE: o espaco do conteudo nao muda ao trocar de modo
-        search.setVisibility(mode == APPS ? VISIBLE : INVISIBLE);
-        dock.rebuild(mode == APPS);
+        searchBox.setVisibility(mode == APPS ? VISIBLE : GONE);
+        dock.setVisibility(mode == HOME ? VISIBLE : GONE);
+        if (mode == HOME) dock.rebuild();
+        // o espaco do conteudo muda com o modo: recalcula ja, para nao piscar no tamanho antigo
+        if (isLayoutRequested() && getWidth() > 0 && getHeight() > 0) {
+            measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(getHeight(), MeasureSpec.EXACTLY));
+            layout(getLeft(), getTop(), getRight(), getBottom());
+        }
+        if (content.getHeight() == 0 || content.getWidth() == 0) return;
         content.removeAllViews();
         dots.removeAllViews();
-        if (mode == APPS) buildGrid(c);
+        int w = content.getWidth(), h = content.getHeight();
+        if (mode == APPS) buildGrid(c, content, filtered(), w, h, null);
         else if (mode == WINDOWS) buildWindows(c);
-        else buildHome(c);
+        else buildHome(c, w, h);
     }
 
-    private void buildHome(Context c) {
+    /** Relogio em cima (ou ao lado, em paisagem) e os icones escolhidos pela pessoa. */
+    private void buildHome(Context c, int w, int h) {
+        boolean side = w > h;
+        int cw = side ? w / 2 : w, ch = side ? h : Math.max(Ui.dp(170), h * 2 / 5);
         LinearLayout l = Ui.column(c);
-        l.setGravity(Gravity.CENTER_HORIZONTAL);
-        l.setPadding(0, content.getHeight() / 7, 0, 0);
-        time = Ui.text(c, "", 72, Color.WHITE);
+        l.setGravity(Gravity.CENTER);
+        time = Ui.text(c, "", side ? 54 : 72, Color.WHITE);
         time.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
-        date = Ui.text(c, "", 17, Color.WHITE);
+        date = Ui.text(c, "", side ? 15 : 17, Color.WHITE);
         for (TextView t : new TextView[] {time, date}) {
             t.setGravity(Gravity.CENTER);
             t.setShadowLayer(8, 0, 2, 0x66000000);
             l.addView(t, Ui.wide(0));
         }
         l.setContentDescription(T.t("Tela inicial"));
-        content.addView(l, new FrameLayout.LayoutParams(-1, -1));
+        content.addView(l, new FrameLayout.LayoutParams(cw, ch));
         tick();
+        gridX = side ? cw : 0;
+        gridY = side ? 0 : ch;
+        FrameLayout icons = new FrameLayout(c);
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(w - gridX, h - gridY);
+        p.leftMargin = gridX;
+        p.topMargin = gridY;
+        content.addView(icons, p);
+        buildGrid(c, icons, home.shown(), w - gridX, h - gridY, home);
+    }
+
+    // medidas da grade da tela inicial, para saber onde um icone arrastado vai cair
+    private int gridX, gridY, gridW, gridCols, gridRows, gridRowH, homePage;
+    private SnapScroll homePages;
+
+    int homeIndexAt(float x, float y) {
+        if (gridCols == 0) return 0;
+        int col = (int) ((x - content.getLeft() - gridX) * gridCols / Math.max(1, gridW));
+        int row = (int) ((y - content.getTop() - gridY) / Math.max(1, gridRowH));
+        col = Math.max(0, Math.min(gridCols - 1, col));
+        row = Math.max(0, Math.min(gridRows - 1, row));
+        int n = homePage * gridCols * gridRows + row * gridCols + col;
+        // o proprio espaco aberto nao conta como aplicativo
+        return Math.min(n, home.shown().size());
+    }
+
+    /** Centro do relogio, onde aparece o alvo de remover. */
+    float clockX() { return content.getLeft() + (gridX > 0 ? gridX : content.getWidth()) / 2f; }
+
+    void turnPage(int d) {
+        if (homePages != null) homePages.go(homePage + d, true);
     }
 
     private void buildDots(int n, int cur) {
@@ -152,17 +251,15 @@ final class Overview extends LinearLayout {
         }
     }
 
-    private void buildGrid(Context c) {
-        List<Shell.Entry> list = filtered();
-        if (list.isEmpty()) {
+    private void buildGrid(Context c, FrameLayout into, List<Shell.Entry> list, int w, int h, Shelf shelf) {
+        if (list.isEmpty() && shelf == null) {
             TextView t = Ui.text(c, T.t("Nenhum aplicativo encontrado"), 16, Color.WHITE);
             t.setGravity(Gravity.CENTER);
-            content.addView(t, new FrameLayout.LayoutParams(-1, -1));
+            into.addView(t, new FrameLayout.LayoutParams(-1, -1));
             return;
         }
-        int w = content.getWidth(), h = content.getHeight();
         int cols = Math.max(4, Math.min(8, w / Ui.dp(112))), rows = Math.max(1, Math.min(5, h / Ui.dp(112)));
-        int per = cols * rows, pages = (list.size() + per - 1) / per;
+        int per = cols * rows, pages = Math.max(1, (list.size() + per - 1) / per), rowH = Math.min(Ui.dp(124), (h - Ui.dp(8)) / rows);
         SnapScroll sc = new SnapScroll(c);
         LinearLayout strip = new LinearLayout(c);
         for (int p = 0; p < pages; p++) {
@@ -173,24 +270,45 @@ final class Overview extends LinearLayout {
                 LinearLayout line = new LinearLayout(c);
                 for (int k = 0; k < cols; k++) {
                     int i = p * per + r * cols + k;
-                    View cell = i < list.size() ? tile(c, list.get(i)) : new View(c);
+                    View cell = i < list.size() ? tile(c, list.get(i), shelf) : new View(c);
                     line.addView(cell, new LayoutParams(0, -1, 1));
                 }
-                pg.addView(line, new LayoutParams(-1, Math.min(Ui.dp(124), (h - Ui.dp(8)) / rows)));
+                pg.addView(line, new LayoutParams(-1, rowH));
             }
             strip.addView(pg, new LayoutParams(w, h));
         }
         sc.addView(strip);
         sc.step = w;
         sc.count = pages;
-        sc.changed = p -> buildDots(pages, p);
-        content.addView(sc, new FrameLayout.LayoutParams(-1, -1));
-        buildDots(pages, 0);
+        if (shelf == null) {
+            sc.changed = p -> buildDots(pages, p);
+            buildDots(pages, 0);
+        } else {
+            gridW = w;
+            gridCols = cols;
+            gridRows = rows;
+            gridRowH = rowH;
+            homePages = sc;
+            int page = homePage = Math.min(homePage, pages - 1);
+            buildDots(pages, page);
+            sc.changed = p -> {
+                homePage = p;
+                buildDots(pages, p);
+            };
+            sc.post(() -> sc.go(page, false));
+        }
+        into.addView(sc, new FrameLayout.LayoutParams(-1, -1));
     }
 
-    private View tile(Context c, Shell.Entry e) {
+    private View tile(Context c, Shell.Entry e, Shelf shelf) {
         LinearLayout l = Ui.column(c);
         l.setGravity(Gravity.CENTER);
+        if (e == null) {  // espaco aberto pelo arrasto
+            View gap = new View(c);
+            gap.setBackground(Ui.round(0x33FFFFFF, 16));
+            l.addView(gap, new LayoutParams(Ui.dp(58), Ui.dp(58)));
+            return l;
+        }
         ImageView i = new ImageView(c);
         i.setImageDrawable(new AppIcon(c, e.icon, e.color));
         l.addView(i, new LayoutParams(Ui.dp(58), Ui.dp(58)));
@@ -203,10 +321,7 @@ final class Overview extends LinearLayout {
         l.setBackground(Ui.press(null, 16, Color.WHITE));
         l.setContentDescription(e.name);
         l.setOnClickListener(v -> shell.launch(e, null));
-        l.setOnLongClickListener(v -> {
-            shell.entryMenu(e);
-            return true;
-        });
+        l.setOnLongClickListener(v -> lift(e, shelf));
         return l;
     }
 

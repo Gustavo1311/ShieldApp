@@ -113,6 +113,12 @@ public final class TerminalEmulator {
         sb.append(t.toString().replaceAll("\\s+$", "")).append('\n');
     }
 
+    /** Apaga a tela e o historico: outra conta vai usar o terminal. */
+    public synchronized void clear() {
+        history.clear();
+        reset();
+    }
+
     public synchronized void append(byte[] data) {
         for (byte b : data) feed(b & 0xff);
     }

@@ -4,6 +4,8 @@
     <!-- usada somente pelo comando 'fetch', depois do firewall do Shield OS liberar o destino -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- desbloqueio com a digital ou o rosto ja cadastrados no celular -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- pedida em tempo de execucao, so quando o usuario liga a localizacao (privacy location on) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

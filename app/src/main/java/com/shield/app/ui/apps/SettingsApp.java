@@ -6,6 +6,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 
 import com.shield.app.R;
+import com.shield.app.hal.Biometric;
 import com.shield.app.hal.Hal;
 import com.shield.app.ui.Session;
 import com.shield.app.ui.Shell;
@@ -27,7 +28,8 @@ public final class SettingsApp extends ShellApp {
                 new Ui.Group(c, null, null)
                         .add(Ui.nextRow(c, R.drawable.ic_shield, T.t("Privacidade"), T.t("Localização, sensores e rede"), v -> privacy(null)))
                         .add(Ui.nextRow(c, R.drawable.ic_net, "Firewall", T.t("Sites que o sistema pode acessar"), v -> firewall(null)))
-                        .add(Ui.nextRow(c, R.drawable.ic_user, T.t("Conta"), T.t("Senha e bloqueio"), v -> account())),
+                        .add(Ui.nextRow(c, R.drawable.ic_user, T.t("Conta"), T.t("Senha, digital e rosto"), v -> account(null)))
+                        .add(Ui.nextRow(c, R.drawable.ic_users, T.t("Contas"), T.t("Quem usa este sistema"), v -> accounts(null))),
                 new Ui.Group(c, null, null)
                         .add(Ui.nextRow(c, R.drawable.ic_language, T.t("Idioma"), T.lang().equals("en") ? "English" : "Português", v -> language()))
                         .add(Ui.nextRow(c, R.drawable.ic_info, T.t("Sobre"), T.t("Versão, aparelho e restauração"), v -> about())))));
@@ -113,8 +115,10 @@ public final class SettingsApp extends ShellApp {
         }, "read", "/etc/firewall.rules");
     }
 
-    private void account() {
+    private void account(Page reuse) {
         section = null;
+        Page p = reuse != null ? reuse : page(T.t("Conta"));
+        if (reuse == null) detail(p);
         EditText a = Ui.entry(c, T.t("Senha atual"), true), b = Ui.entry(c, T.t("Nova senha"), true), d = Ui.entry(c, T.t("Repita a nova senha"), true);
         LinearLayout form = Ui.column(c);
         form.addView(Ui.bold(Ui.text(c, T.t("Trocar senha"), 15, Theme.fg())), Ui.wide(0));
@@ -137,10 +141,112 @@ public final class SettingsApp extends ShellApp {
                 for (EditText e : new EditText[] {a, b, d}) e.setText("");
             }, "run", a.getText() + "\n" + n + "\n" + n + "\n", "passwd");
         }), Ui.wide(12));
-        detail(page(T.t("Conta")).body(Ui.page(c,
-                new Ui.Group(c, null, null).add(Ui.row(c, R.drawable.ic_user, shell.user(), T.t("Administra este sistema"), null, null))
+        p.body(Ui.page(c,
+                new Ui.Group(c, null, null).add(Ui.row(c, R.drawable.ic_user, shell.user(), shell.isAdmin() ? T.t("Conta administradora") : T.t("Conta comum"), null, null))
                         .add(Ui.nextRow(c, R.drawable.ic_lock, T.t("Bloquear agora"), null, v -> shell.lock())),
-                form)));
+                biometrics(p), form));
+    }
+
+    // ---------- digital e rosto ----------
+
+    private View biometrics(Page p) {
+        if (!Biometric.supported(c, Biometric.STRONG)) return null;
+        Ui.Group g = new Ui.Group(c, T.t("Desbloqueio"), T.t("Usa as digitais e o rosto já cadastrados no celular. O Cofre e as ações de administrador continuam pedindo a senha."))
+                .add(Ui.switchRow(c, R.drawable.ic_fingerprint, T.t("Digital"), null, Biometric.on(c, shell.user(), Biometric.STRONG), on -> biometric(p, Biometric.STRONG, on)));
+        if (Biometric.supported(c, Biometric.WEAK))
+            g.add(Ui.switchRow(c, R.drawable.ic_user, T.t("Reconhecimento facial"), T.t("Se o celular permitir. Não vale logo depois de ligar o sistema"),
+                    Biometric.on(c, shell.user(), Biometric.WEAK), on -> biometric(p, Biometric.WEAK, on)));
+        return g.add(Ui.nextRow(c, R.drawable.ic_plus, T.t("Adicionar digital"), T.t("Abre o cadastro do Android"), v -> Biometric.enroll(c)));
+    }
+
+    private void biometric(Page p, String kind, boolean on) {
+        if (!on) {
+            Biometric.forget(c, shell.user(), kind);
+            Session.call(r -> account(p), "bioset", "", kind, "");
+            return;
+        }
+        account(p);  // a chave so aparece ligada depois de tudo conferido
+        shell.ask(T.t("Confirme sua senha"), T.t("Qualquer digital ou rosto cadastrado neste celular poderá abrir esta conta."), T.t("Senha"), null, true, T.t("Continuar"), pass ->
+                Session.call(ok -> {
+                    if (!ok.ok()) {
+                        shell.toast(T.t("Senha incorreta"));
+                        return;
+                    }
+                    Biometric.enable(c, shell.user(), kind, T.t("Confirme que é você"), T.t("Cancelar"), (s, token, m) -> {
+                        if (s == Biometric.Status.NOT_ENROLLED) {
+                            shell.dialog(T.t("Nenhuma digital cadastrada"), T.t("Cadastre uma nas configurações do Android e tente de novo."), null)
+                                    .button(T.t("Adicionar digital"), Ui.SUGGESTED, () -> Biometric.enroll(c))
+                                    .button(T.t("Cancelar"), Ui.FLAT, null);
+                        } else if (s == Biometric.Status.OK) {
+                            Session.call(r -> {
+                                if (!r.ok()) Biometric.forget(c, shell.user(), kind);
+                                shell.toast(r.ok() ? T.t("Desbloqueio ligado") : r.error());
+                                account(p);
+                            }, "bioset", pass, kind, token);
+                        } else if (m != null) shell.toast(m);
+                    });
+                }, "unlock", pass));
+    }
+
+    // ---------- contas ----------
+
+    private void accounts(Page reuse) {
+        section = null;
+        Page p = reuse != null ? reuse : page(T.t("Contas"));
+        if (reuse == null) {
+            if (shell.isAdmin()) p.action(R.drawable.ic_plus, T.t("Nova conta"), v -> newAccount(p));
+            detail(p);
+        }
+        Session.call(r -> {
+            Ui.Group g = new Ui.Group(c, null, T.t("Contas comuns usam os aplicativos e os próprios arquivos, mas não mudam o sistema. Para trocar de conta, bloqueie a tela."));
+            for (String[] x : r.rows(2)) {
+                boolean del = shell.isAdmin() && !x[0].equals(shell.user());
+                g.add(Ui.row(c, R.drawable.ic_user, x[0], x[1].equals("1") ? T.t("Conta administradora") : T.t("Conta comum"),
+                        del ? Ui.iconButton(c, R.drawable.ic_trash, T.t("Apagar %s", x[0]), Theme.dim(), v -> deleteAccount(p, x[0])) : null, null));
+            }
+            p.body(Ui.page(c, g));
+        }, "accounts");
+    }
+
+    private void newAccount(Page list) {
+        EditText name = Ui.entry(c, T.t("Nome de usuário"), false), a = Ui.entry(c, T.t("Senha (mínimo 6 caracteres)"), true), b = Ui.entry(c, T.t("Repita a senha"), true);
+        boolean[] admin = {false};
+        LinearLayout form = Ui.column(c);
+        form.addView(name, Ui.wide(0));
+        form.addView(a, Ui.wide(10));
+        form.addView(b, Ui.wide(10));
+        push(page(T.t("Nova conta")).body(Ui.page(c, form,
+                new Ui.Group(c, null, null).add(Ui.switchRow(c, R.drawable.ic_shield, T.t("Administradora"), T.t("Pode instalar, remover e mudar o sistema"), false, on -> admin[0] = on)),
+                Ui.button(c, T.t("Criar conta"), Ui.SUGGESTED, v -> {
+                    String n = name.getText().toString().trim(), s = a.getText().toString();
+                    String bad = !n.matches("[a-z_][a-z0-9_-]{0,30}") ? T.t("Use letras minúsculas sem acento, números, _ ou -, começando por letra.")
+                            : s.length() < 6 ? T.t("Use pelo menos 6 caracteres") : !s.equals(b.getText().toString()) ? T.t("As senhas não conferem") : null;
+                    if (bad != null) {
+                        shell.toast(bad);
+                        return;
+                    }
+                    shell.hideKeyboard();
+                    String[] cmd = admin[0] ? new String[] {"useradd", "-w", n} : new String[] {"useradd", n};
+                    shell.admin(T.t("Para criar a conta."), false, s + "\n" + s + "\n", r -> {
+                        if (r.ok()) {
+                            shell.toast(T.t("Conta criada"));
+                            pop();
+                            accounts(list);
+                        } else if (r.status != Session.EACCES) shell.toast(r.error());
+                    }, cmd);
+                }))));
+    }
+
+    private void deleteAccount(Page list, String name) {
+        shell.dialog(T.t("Apagar a conta %s?", name), T.t("Todos os arquivos e o cofre dela serão apagados para sempre."), null)
+                .button(T.t("Apagar"), Ui.DESTRUCTIVE, () -> shell.admin(T.t("Para apagar a conta."), true, "", r -> {
+                    if (r.ok()) {
+                        for (String k : new String[] {Biometric.STRONG, Biometric.WEAK}) Biometric.forget(c, name, k);
+                        shell.toast(T.t("Conta apagada"));
+                    } else if (r.status != Session.EACCES) shell.toast(r.error());
+                    accounts(list);
+                }, "userdel", "-r", name))
+                .button(T.t("Cancelar"), Ui.FLAT, null);
     }
 
     private void language() {
@@ -170,7 +276,7 @@ public final class SettingsApp extends ShellApp {
                 for (String[] n : names) if (l.startsWith(n[0] + "=")) dev.add(Ui.row(c, 0, n[1], l.substring(n[0].length() + 1), null, null));
             p.body(Ui.page(c, Ui.status(c, R.drawable.ic_shield, "Shield OS", r.text().trim()), dev,
                     Ui.button(c, T.t("Desligar ou reiniciar"), Ui.FLAT, v -> shell.confirmPower()),
-                    Ui.button(c, T.t("Apagar tudo e reinstalar"), Ui.DESTRUCTIVE, v -> shell.confirmReset())));
+                    shell.isAdmin() ? Ui.button(c, T.t("Apagar tudo e reinstalar"), Ui.DESTRUCTIVE, v -> shell.confirmReset()) : null));
         }, "read", "/sys/kernel/version");
     }
 }

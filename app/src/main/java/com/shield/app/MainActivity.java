@@ -18,6 +18,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 
+import com.shield.app.hal.Biometric;
 import com.shield.app.hal.Hal;
 import com.shield.app.ui.Shell;
 import com.shield.app.ui.T;
@@ -175,6 +176,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     @Override
     public void factoryReset() {
         shell.bootProgress(T.t("Apagando tudo…"), -1);
+        Biometric.forgetAll(this);
         if (ShieldNative.isBooted()) {
             resetOnHalt = true;
             ShieldNative.shutdown(ShieldNative.POWER_HALT);
@@ -183,6 +185,9 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         RootfsInstaller.factoryReset(baseDir());
         halted(true);
     }
+
+    @Override
+    public void restartUi() { recreate(); }
 
     @Override
     public void pickFile(Shell.Picked cb) {

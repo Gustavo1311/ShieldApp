@@ -38,6 +38,7 @@ public final class Shell extends FrameLayout {
         void pickFile(Picked cb);
         void power(int mode);
         void factoryReset();
+        void restartUi();
     }
 
     public interface Picked { void file(String name, byte[] data); }
@@ -83,7 +84,8 @@ public final class Shell extends FrameLayout {
     private BootScreen boot;
     private Bitmap wall;
     private int barHeight;
-    private boolean resetAsked;
+    private boolean resetAsked, administrator;
+    private static String nextUser;  // conta escolhida antes de a tela ser recriada
     private String notice;
 
     public Shell(Context c, Platform p) {
@@ -191,27 +193,40 @@ public final class Shell extends FrameLayout {
 
     /** Opcoes ao segurar um icone na barra ou no menu. */
     void entryMenu(Entry e) {
-        boolean pinned = overview.dock.has(e.id);
-        Runnable pin = () -> {
-            if (pinned) overview.dock.unpin(e.id);
-            else overview.dock.pin(e.id);
-        };
-        String pl = pinned ? T.t("Remover da barra") : T.t("Adicionar à barra");
-        int pi = pinned ? R.drawable.ic_close : R.drawable.ic_plus;
-        if (e.pkg == null) menu(e.name, new String[] {pl}, new int[] {pi}, new Runnable[] {pin});
-        else menu(e.name, new String[] {pl, T.t("Desinstalar")}, new int[] {pi, R.drawable.ic_trash}, new Runnable[] {pin, () -> uninstall(e.pkg, e.command == null ? e.name : e.pkg, null)});
+        boolean atHome = overview.home.has(e.id), atDock = overview.dock.shelf.has(e.id);
+        List<String> labels = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        labels.add(atHome ? T.t("Remover da tela inicial") : T.t("Adicionar à tela inicial"));
+        acts.add(() -> pin(overview.home, e.id, atHome));
+        labels.add(atDock ? T.t("Remover da barra") : T.t("Adicionar à barra"));
+        acts.add(() -> pin(overview.dock.shelf, e.id, atDock));
+        if (e.pkg != null && administrator) {
+            labels.add(T.t("Desinstalar"));
+            acts.add(() -> uninstall(e.pkg, e.command == null ? e.name : e.pkg, null));
+        }
+        int[] icons = {atHome ? R.drawable.ic_close : R.drawable.ic_home, atDock ? R.drawable.ic_close : R.drawable.ic_plus, R.drawable.ic_trash};
+        menu(e.name, labels.toArray(new String[0]), icons, acts.toArray(new Runnable[0]));
+    }
+
+    private static void pin(Shelf s, String id, boolean there) {
+        if (there) s.remove(id);
+        else s.add(id);
     }
 
     /** Pergunta, fecha a janela aberta e remove o pacote. */
     public void uninstall(String pkg, String name, Runnable done) {
         dialog(T.t("Remover %s?", name), T.t("Seus arquivos não são apagados."), null)
-                .button(T.t("Remover"), Ui.DESTRUCTIVE, () -> closeThen(pkg.startsWith("app-") ? pkg.substring(4) : pkg, () ->
-                        admin(T.t("Para remover o programa."), r -> {
-                            if (r.ok()) toast(T.t("Programa removido"));
-                            else if (r.status != Session.EACCES) toast(r.error());
-                            refreshApps();
-                            if (done != null) done.run();
-                        }, "spi", "remove", pkg)))
+                .button(T.t("Remover"), Ui.DESTRUCTIVE, () -> Session.call(f -> {
+                    // o que veio com o sistema pede a senha sempre
+                    boolean factory = ("\n" + f.text() + "\n").contains("\n" + pkg + "\n");
+                    closeThen(pkg.startsWith("app-") ? pkg.substring(4) : pkg, () ->
+                            admin(factory ? T.t("Este programa faz parte do sistema.") : T.t("Para remover o programa."), factory, "", r -> {
+                                if (r.ok()) toast(T.t("Programa removido"));
+                                else if (r.status != Session.EACCES) toast(r.error());
+                                refreshApps();
+                                if (done != null) done.run();
+                            }, "spi", "remove", pkg));
+                }, "read", "/etc/spi/preinstall"))
                 .button(T.t("Cancelar"), Ui.FLAT, null);
     }
 
@@ -362,9 +377,47 @@ public final class Shell extends FrameLayout {
             String[] f = r.text().split("\0");
             if (!f[0].equals("1")) postDelayed(this::booted, 300);
             else if (f.length < 2) bootScreen().setup();
-            else showLock(f[1]);
+            else {
+                showLock(nextUser != null && java.util.Arrays.asList(f).subList(1, f.length).contains(nextUser) ? nextUser : f[1]);
+                nextUser = null;
+            }
         }, "state");
     }
+
+    /** Escolhe outra conta na tela de bloqueio. A sessao aberta e encerrada e a tela recriada do zero. */
+    void switchAccount() {
+        Session.call(r -> {
+            String[] f = r.text().split("\0");
+            List<String> names = new ArrayList<>();
+            List<Runnable> acts = new ArrayList<>();
+            for (int i = 1; i < f.length; i++) {
+                String n = f[i];
+                if (n.equals(user)) continue;
+                names.add(n);
+                acts.add(() -> {
+                    if (!loggedIn) enter(n);
+                    else dialog(T.t("Sair da conta %s?", user), T.t("Os aplicativos abertos serão fechados. O que não foi salvo será perdido."), null)
+                            .button(T.t("Sair"), Ui.DESTRUCTIVE, () -> enter(n))
+                            .button(T.t("Cancelar"), Ui.FLAT, null);
+                });
+            }
+            int[] icons = new int[names.size()];
+            java.util.Arrays.fill(icons, R.drawable.ic_user);
+            menu(T.t("Trocar de conta"), names.toArray(new String[0]), icons, acts.toArray(new Runnable[0]));
+        }, "state");
+    }
+
+    private void enter(String who) {
+        nextUser = who;
+        for (Window w : windows) w.app.closed();
+        windows.clear();
+        Session.call(r -> {
+            com.shield.app.ShieldNative.emulator().clear();
+            platform.restartUi();
+        }, "logout");
+    }
+
+    public boolean isAdmin() { return administrator; }
 
     void showLock(String who) {
         user = who;
@@ -403,7 +456,9 @@ public final class Shell extends FrameLayout {
         invalidate();
         if (first) {
             overview.show(Overview.HOME);
-            overview.dock.load();
+            overview.dock.shelf.load();
+            overview.home.load();
+            Session.call(r -> administrator = r.ok(), "isadmin");
             refreshApps();
             if (notice != null) toast(notice);
             notice = null;
@@ -493,8 +548,6 @@ public final class Shell extends FrameLayout {
     public void showOverview() { leave(Overview.WINDOWS); }
 
     public void showHome() { leave(Overview.HOME); }
-
-    void toggleMenu() { overview.show(overview.mode() == Overview.APPS ? Overview.HOME : Overview.APPS); }
 
     private void leave(int mode) {
         if (lock != null || boot != null) return;
@@ -736,24 +789,32 @@ public final class Shell extends FrameLayout {
     // ---------------- administracao ----------------
 
     /** Executa como administrador; pede a senha se a ultima confirmacao expirou. */
-    public void admin(String why, Session.Callback cb, String... argv) {
+    public void admin(String why, Session.Callback cb, String... argv) { admin(why, false, "", cb, argv); }
+
+    /** always: pede a senha mesmo que ela tenha sido confirmada ha pouco. input: entrada do comando. */
+    public void admin(String why, boolean always, String input, Session.Callback cb, String... argv) {
+        if (!administrator) {
+            dialog(T.t("Só para administradores"), T.t("Entre com uma conta administradora para fazer isso."), null).button(T.t("Fechar"), Ui.FLAT, null);
+            cb.done(Session.DENIED);
+            return;
+        }
         Session.call(ok -> {
-            if (ok.ok()) {
-                runAdmin("", cb, argv);
+            if (ok.ok() && !always) {
+                runAdmin("", input, cb, argv);
                 return;
             }
-            ask(T.t("Confirme sua senha"), why, T.t("Senha"), null, true, T.t("Confirmar"), p -> runAdmin(p, r -> {
+            ask(T.t("Confirme sua senha"), why, T.t("Senha"), null, true, T.t("Confirmar"), p -> runAdmin(p, input, r -> {
                 if (r.status == Session.EACCES) toast(T.t("Senha incorreta"));
                 cb.done(r);
             }, argv), () -> cb.done(Session.DENIED));
         }, "adminok");
     }
 
-    private void runAdmin(String pass, Session.Callback cb, String[] argv) {
+    private void runAdmin(String pass, String input, Session.Callback cb, String[] argv) {
         Object[] a = new Object[argv.length + 3];
         a[0] = "admin";
         a[1] = pass;
-        a[2] = "";
+        a[2] = input;
         System.arraycopy(argv, 0, a, 3, argv.length);
         Session.call(cb, a);
     }
@@ -777,10 +838,17 @@ public final class Shell extends FrameLayout {
         if (resetAsked) return;
         dialog(T.t("Apagar tudo?"), T.t("Contas, arquivos, cofre e programas do Shield OS serão perdidos para sempre."), null)
                 .button(T.t("Apagar tudo"), Ui.DESTRUCTIVE, () -> {
-                    resetAsked = true;
-                    platform.factoryReset();
+                    if (!loggedIn) reset();  // o sistema nem iniciou: nao ha senha para conferir
+                    else admin(T.t("Para apagar tudo."), true, "", r -> {
+                        if (r.ok()) reset();
+                    }, "true");
                 })
                 .button(T.t("Cancelar"), Ui.FLAT, null);
+    }
+
+    private void reset() {
+        resetAsked = true;
+        platform.factoryReset();
     }
 
     // ---------------- configuracoes rapidas ----------------

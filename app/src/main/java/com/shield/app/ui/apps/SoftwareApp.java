@@ -75,7 +75,7 @@ public final class SoftwareApp extends ShellApp {
                         on -> act(T.t("Para mudar as permissões."), on ? T.t("Permissão concedida") : T.t("Permissão retirada"), x[0], "perms", on ? "grant" : "revoke", x[0], q[0])));
             }
         }
-        android.widget.TextView b = have
+        android.widget.TextView b = !shell.isAdmin() ? Ui.text(c, T.t("Só uma conta administradora instala e remove programas."), 14, Theme.dim()) : have
                 ? Ui.button(c, T.t("Remover"), Ui.DESTRUCTIVE, v -> shell.uninstall(x[0], label(x), () -> {
                     pop();
                     refresh(null);

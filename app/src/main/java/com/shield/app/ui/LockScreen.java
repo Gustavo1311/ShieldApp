@@ -10,6 +10,8 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import com.shield.app.hal.Biometric;
+
 import java.text.DateFormat;
 import java.util.Date;
 
@@ -73,9 +75,26 @@ final class LockScreen extends FrameLayout {
         auth.addView(message, Ui.wide(8));
         enter = Ui.button(c, T.t("Entrar"), Ui.SUGGESTED, v -> submit());
         auth.addView(enter, Ui.wide(8));
+        if (biometric() != null) auth.addView(light(Ui.button(c, T.t("Usar digital ou rosto"), Ui.FLAT, v -> scan())), Ui.wide(8));
+        TextView other = light(Ui.button(c, T.t("Trocar de conta"), Ui.FLAT, v -> {
+            shell.hideKeyboard();
+            shell.switchAccount();
+        }));
+        other.setVisibility(GONE);
+        auth.addView(other, Ui.wide(8));
+        Session.call(r -> {
+            if (r.text().split("\0").length > 2) other.setVisibility(VISIBLE);
+        }, "state");
         auth.setVisibility(GONE);
         addView(auth, new LayoutParams(-1, -2, Gravity.CENTER));
         tick();
+    }
+
+    /** Botao sobre o papel de parede: branco em qualquer tema. */
+    private static TextView light(TextView b) {
+        b.setTextColor(Color.WHITE);
+        b.setBackground(Ui.press(Ui.round(0x33FFFFFF, 12), 12, Color.WHITE));
+        return b;
     }
 
     void tick() {
@@ -90,7 +109,40 @@ final class LockScreen extends FrameLayout {
         auth.setVisibility(VISIBLE);
         auth.setAlpha(0);
         auth.animate().alpha(1).setDuration(200).start();
-        shell.showKeyboard(pass);
+        if (biometric() != null) scan();
+        else shell.showKeyboard(pass);
+    }
+
+    /** Tipo de biometria que vale agora, ou null. O rosto menos seguro nao inicia uma sessao. */
+    private String biometric() {
+        if (shell.loggedIn && Biometric.on(getContext(), user, Biometric.WEAK)) return Biometric.WEAK;
+        return Biometric.on(getContext(), user, Biometric.STRONG) ? Biometric.STRONG : null;
+    }
+
+    private void scan() {
+        String kind = biometric();
+        if (kind == null) return;
+        shell.hideKeyboard();
+        Biometric.unlock(getContext(), user, kind, T.t("Desbloquear o Shield OS"), T.t("Usar senha"), (s, token, m) -> {
+            if (s == Biometric.Status.OK) {
+                if (shell.loggedIn) Session.call(this::scanned, "biounlock", kind, token);
+                else Session.call(this::scanned, "biologin", user, token);
+                return;
+            }
+            if (s == Biometric.Status.CHANGED) message.setText(T.t("As digitais do celular mudaram. Entre com a senha e ligue a opção de novo."));
+            else if (m != null) message.setText(m);
+            shell.showKeyboard(pass);
+        });
+    }
+
+    private void scanned(Session.Result r) {
+        if (r.ok()) {
+            shell.unlocked(user);
+            return;
+        }
+        // o sistema nao conhece mais este codigo
+        for (String k : new String[] {Biometric.STRONG, Biometric.WEAK}) Biometric.forget(getContext(), user, k);
+        message.setText(T.t("Não reconhecido. Entre com a senha."));
     }
 
     /** Voltar: some com a senha e mostra o relogio. */
