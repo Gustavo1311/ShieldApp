@@ -51,10 +51,8 @@ def find(t, timeout=25):
     raise SystemExit(f"FALHOU: '{t}' nao apareceu. Na tela: {[v for v in vis if v]}")
 
 
-def tap(t, timeout=25, last=False):
-    n = find(t, timeout)
-    if last:  # num dialogo, o botao de cima vem por ultimo
-        n = [m for m in nodes() if match(m, t)][-1]
+def tap(t, timeout=25):
+    n = find(t, timeout)  # com um dialogo aberto, os botoes dele vem primeiro
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
     time.sleep(0.6)
@@ -332,7 +330,8 @@ app("Programas")
 if not on_screen("Remover"):
     tap("Calculadora")
 tap("Remover")
-tap("Remover", last=True)
+find("Remover Calculadora?")
+tap("Remover")
 confirm_password()
 find("Disponíveis")
 shot("calculadora-removida")
@@ -366,7 +365,7 @@ adb("shell", f"echo x >> {DATA}/rootfs/usr/lib/apps/calculator.dex", check=True)
 app("Calculadora")
 find("Aplicativo recusado")
 shot("aplicativo-recusado")
-tap("Fechar", last=True)
+tap("Fechar")
 step("codigo adulterado e recusado")
 
 if logs():
