@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
-/** Fora dos aplicativos: tela inicial (com a barra), menu de aplicativos e janelas abertas. */
+/** Outside the apps: home screen (with the bar), app menu and open windows. */
 final class Overview extends LinearLayout {
     private final Shell shell;
     private final EditText search;
@@ -41,7 +41,7 @@ final class Overview extends LinearLayout {
         Context c = getContext();
         setOrientation(VERTICAL);
         setGravity(Gravity.CENTER_HORIZONTAL);
-        // absorve o foco para o teclado so abrir quando a pessoa tocar na busca
+        // absorbs the focus so the keyboard only opens when the person taps the search
         setFocusableInTouchMode(true);
 
         search = new EditText(c);
@@ -97,14 +97,14 @@ final class Overview extends LinearLayout {
         rebuild();
     }
 
-    // ---------- toque ----------
+    // ---------- touch ----------
 
     private float downX, downY, touchX, touchY;
     private boolean touching, pulling, owned;
 
     boolean lift(Shell.Entry e, Shelf from) {
         if (touching) drag.lift(e, from, touchX, touchY);
-        else shell.entryMenu(e);  // acessibilidade: toque longo sem dedo na tela
+        else shell.entryMenu(e);  // accessibility: long press without a finger on the screen
         return true;
     }
 
@@ -124,7 +124,7 @@ final class Overview extends LinearLayout {
                 && y - downY > 2 * ViewConfiguration.get(getContext()).getScaledTouchSlop() && y - downY > 1.5f * Math.abs(x - downX)) pulling = true;
         if (!drag.active() && !pulling && !owned) return super.dispatchTouchEvent(e) || a == MotionEvent.ACTION_DOWN;
         if (!owned) {
-            // daqui em diante o toque e desta tela: quem estava embaixo e avisado uma vez
+            // from here on the touch belongs to this screen: whoever was below is told once
             owned = true;
             MotionEvent c = MotionEvent.obtain(e);
             c.setAction(MotionEvent.ACTION_CANCEL);
@@ -136,7 +136,7 @@ final class Overview extends LinearLayout {
         return true;
     }
 
-    /** Puxar o menu de aplicativos para baixo volta para a tela inicial. */
+    /** Pulling the app menu down goes back to the home screen. */
     private void pull(float dy, boolean end, boolean cancelled) {
         dy = Math.max(0, dy);
         if (!end) {
@@ -177,7 +177,7 @@ final class Overview extends LinearLayout {
         searchBox.setVisibility(mode == APPS ? VISIBLE : GONE);
         dock.setVisibility(mode == HOME ? VISIBLE : GONE);
         if (mode == HOME) dock.rebuild();
-        // o espaco do conteudo muda com o modo: recalcula ja, para nao piscar no tamanho antigo
+        // the content area changes with the mode: recalculates now, so the old size does not flash
         if (isLayoutRequested() && getWidth() > 0 && getHeight() > 0) {
             measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(getHeight(), MeasureSpec.EXACTLY));
             layout(getLeft(), getTop(), getRight(), getBottom());
@@ -191,7 +191,7 @@ final class Overview extends LinearLayout {
         else buildHome(c, w, h);
     }
 
-    /** Relogio em cima (ou ao lado, em paisagem) e os icones escolhidos pela pessoa. */
+    /** Clock on top (or at the side, in landscape) and the icons chosen by the person. */
     private void buildHome(Context c, int w, int h) {
         boolean side = w > h;
         int cw = side ? w / 2 : w, ch = side ? h : Math.max(Ui.dp(170), h * 2 / 5);
@@ -218,7 +218,7 @@ final class Overview extends LinearLayout {
         buildGrid(c, icons, home.shown(), w - gridX, h - gridY, home);
     }
 
-    // medidas da grade da tela inicial, para saber onde um icone arrastado vai cair
+    // grid measures of the home screen, to know where a dragged icon will land
     private int gridX, gridY, gridW, gridCols, gridRows, gridRowH, homePage;
     private SnapScroll homePages;
 
@@ -229,11 +229,11 @@ final class Overview extends LinearLayout {
         col = Math.max(0, Math.min(gridCols - 1, col));
         row = Math.max(0, Math.min(gridRows - 1, row));
         int n = homePage * gridCols * gridRows + row * gridCols + col;
-        // o proprio espaco aberto nao conta como aplicativo
+        // the open space itself does not count as an app
         return Math.min(n, home.shown().size());
     }
 
-    /** Centro do relogio, onde aparece o alvo de remover. */
+    /** Center of the clock, where the remove target appears. */
     float clockX() { return content.getLeft() + (gridX > 0 ? gridX : content.getWidth()) / 2f; }
 
     void turnPage(int d) {
@@ -303,7 +303,7 @@ final class Overview extends LinearLayout {
     private View tile(Context c, Shell.Entry e, Shelf shelf) {
         LinearLayout l = Ui.column(c);
         l.setGravity(Gravity.CENTER);
-        if (e == null) {  // espaco aberto pelo arrasto
+        if (e == null) {  // space opened by the drag
             View gap = new View(c);
             gap.setBackground(Ui.round(0x33FFFFFF, 16));
             l.addView(gap, new LayoutParams(Ui.dp(58), Ui.dp(58)));
@@ -373,7 +373,7 @@ final class Overview extends LinearLayout {
         sc.post(() -> sc.go(cur, false));
     }
 
-    /** Toque abre a janela; arrastar para cima fecha. */
+    /** A tap opens the window; dragging up closes it. */
     private void swipeAway(View v, Shell.Window win) {
         int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
         float[] start = new float[2];
@@ -401,7 +401,7 @@ final class Overview extends LinearLayout {
                     if (!drag[0]) x.performClick();
                     else if (-dy > x.getHeight() / 4f) shell.close(win);
                     if (!drag[0]) return true;
-                    // fallthrough: volta ao lugar (se o app pediu confirmacao, o cartao continua)
+                    // fallthrough: goes back to its place (if the app asked for confirmation, the card stays)
                 case MotionEvent.ACTION_CANCEL:
                     x.animate().translationY(0).alpha(1).setDuration(150).start();
                     return true;

@@ -10,9 +10,9 @@ import com.shield.app.ui.Ui;
 
 import java.util.Arrays;
 
-/** Loja local: instala, remove e controla permissoes de pacotes .spi. */
+/** Local store: installs, removes and controls permissions of .spi packages. */
 public final class SoftwareApp extends ShellApp {
-    private static final String[][] PERMS = /* traduzir */ {{"net", "Rede"}, {"location", "Localização"}, {"sensors", "Sensores"}, {"vibrator", "Vibração"}};
+    private static final String[][] PERMS = /* translate */ {{"net", "Rede"}, {"location", "Localização"}, {"sensors", "Sensores"}, {"vibrator", "Vibração"}};
     private Page root;
 
     public SoftwareApp(Shell s) { super(s); }

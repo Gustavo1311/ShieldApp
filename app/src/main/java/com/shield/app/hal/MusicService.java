@@ -15,7 +15,7 @@ import com.shield.app.MainActivity;
 import com.shield.app.R;
 import com.shield.app.ui.T;
 
-/** Mantem a musica tocando com a tela apagada e mostra os controles na notificacao. */
+/** Keeps the music playing with the screen off and shows the controls in the notification. */
 public final class MusicService extends Service {
     private static final int ID = 7;
     private static MusicService self;
@@ -40,7 +40,7 @@ public final class MusicService extends Service {
             if (Build.VERSION.SDK_INT >= 29) startForeground(ID, build(m), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
             else startForeground(ID, build(m));
         } catch (IllegalStateException e) {
-            // aberto em segundo plano: toca enquanto o Android permitir
+            // opened in the background: plays as long as Android allows
         }
         String a = i == null ? null : i.getAction();
         if ("toggle".equals(a)) m.toggle();

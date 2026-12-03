@@ -23,10 +23,10 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * Digital e rosto ja cadastrados no celular. Guarda um codigo aleatorio cifrado; o Shield OS
- * so conhece o SHA-256 dele e decide se aceita.
- * STRONG: a chave do Keystore so decifra depois da biometria, garantido pelo hardware.
- * WEAK: aceita tambem o rosto que o Android considera menos seguro; so reabre uma sessao iniciada.
+ * Fingerprint and face already registered on the phone. Keeps an encrypted random code; Shield OS
+ * only knows its SHA-256 and decides whether to accept it.
+ * STRONG: the Keystore key only decrypts after the biometrics, guaranteed by the hardware.
+ * WEAK: also accepts the face Android considers less secure; only reopens a started session.
  */
 public final class Biometric {
     public static final String STRONG = "strong", WEAK = "weak";
@@ -65,7 +65,7 @@ public final class Biometric {
 
     public static void forgetAll(Context c) { prefs(c).edit().clear().commit(); }
 
-    /** Abre o cadastro de digitais do proprio Android. */
+    /** Opens the fingerprint registration of Android itself. */
     public static void enroll(Context c) {
         Intent i = new Intent(Build.VERSION.SDK_INT >= 30 ? Settings.ACTION_BIOMETRIC_ENROLL
                 : Build.VERSION.SDK_INT >= 28 ? Settings.ACTION_FINGERPRINT_ENROLL : Settings.ACTION_SECURITY_SETTINGS);
@@ -76,7 +76,7 @@ public final class Biometric {
         }
     }
 
-    /** Cria um codigo novo e o guarda. So chama de volta com OK depois de a pessoa ser reconhecida. */
+    /** Creates and stores a new code. Only calls back with OK after the person is recognized. */
     @TargetApi(28)
     public static void enable(Context c, String user, String kind, String title, String cancel, Done cb) {
         byte[] token = new byte[32];
@@ -91,7 +91,7 @@ public final class Biometric {
             cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, kg.generateKey());
         } catch (Exception e) {
-            // sem digital cadastrada (ou sem bloqueio de tela) o Keystore recusa a chave
+            // without a registered fingerprint (or without a screen lock) the Keystore refuses the key
             cb.done(Status.NOT_ENROLLED, null, e.getMessage());
             return;
         }

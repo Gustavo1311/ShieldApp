@@ -14,15 +14,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Assistente de instalacao de pacotes .spi: o que e, onde instalar e conclusao. */
+/** .spi package installation assistant: what it is, where to install and completion. */
 public final class InstallerApp extends ShellApp {
     private static final int NAME = 0, VERSION = 1, TITLE = 2, AUTHOR = 3, DESC = 4, PERMS = 5, RELOC = 6, TRUST = 7, INSTALLED = 8;
 
     private String file;
     private String[] p;
     private Page page;
-    private int choice;      // 0 padrao, 1 pasta propria, 2 outra
-    private String custom;   // pasta escolhida
+    private int choice;      // 0 default, 1 own folder, 2 other
+    private String custom;   // chosen folder
 
     public InstallerApp(Shell s) { super(s); }
 
@@ -41,7 +41,7 @@ public final class InstallerApp extends ShellApp {
         file = (String) arg;
         choice = 0;
         custom = null;
-        restyle();  // recomeca o assistente com o novo pacote
+        restyle();  // restarts the assistant with the new package
     }
 
     private void load() {
@@ -132,7 +132,7 @@ public final class InstallerApp extends ShellApp {
         if (p[INSTALLED].equals(p[VERSION])) a.add("--reinstall");
         a.add(file);
         shell.admin(T.t("Para instalar o programa."), r -> {
-            if (r.status == Session.EACCES) return;  // senha cancelada ou errada: continua na escolha
+            if (r.status == Session.EACCES) return;  // canceled or wrong password: stays on the choice
             Page end = page(T.t("Instalador"));
             if (!r.ok()) {
                 end.body(Ui.page(c, Ui.status(c, R.drawable.ic_close, T.t("Não é possível instalar"), r.error())));

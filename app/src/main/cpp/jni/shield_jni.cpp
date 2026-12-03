@@ -1,5 +1,5 @@
-// Shield OS - ponte JNI entre o app Android (Java) e o nucleo (C/C++).
-// Tambem implementa a HAL: cada funcao hal_* chama um metodo estatico de com.shield.app.hal.Hal.
+// Shield OS - JNI bridge between the Android app (Java) and the kernel (C/C++).
+// It also implements the HAL: each hal_* function calls a static method of com.shield.app.hal.Hal.
 #include <jni.h>
 #include <android/log.h>
 #include <pthread.h>
@@ -31,7 +31,7 @@ static void detach_thread(void *) {
     if (g_vm) g_vm->DetachCurrentThread();
 }
 
-// devolve o JNIEnv da thread atual, anexando threads do nucleo a JVM quando preciso
+// returns the JNIEnv of the current thread, attaching kernel threads to the JVM when needed
 static JNIEnv *env() {
     JNIEnv *e = nullptr;
     if (!g_vm) return nullptr;
@@ -78,7 +78,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     return JNI_VERSION_1_6;
 }
 
-// ---------------- metodos nativos chamados pelo Java ----------------
+// ---------------- native methods called by Java ----------------
 
 extern "C" JNIEXPORT jint JNICALL Java_com_shield_app_ShieldNative_nativeBoot(JNIEnv *e, jclass, jstring root, jstring data) {
     const char *r = e->GetStringUTFChars(root, nullptr);
@@ -108,7 +108,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_nativeShutdow
     kernel_shutdown(mode);
 }
 
-// pedido da interface grafica: resposta = status (int32 little-endian) + dados
+// request from the graphical interface: answer = status (little-endian int32) + data
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_shield_app_ShieldNative_nativeSession(JNIEnv *e, jclass, jobjectArray args) {
     std::vector<std::string> a;
     jsize n = e->GetArrayLength(args);
@@ -122,7 +122,7 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_shield_app_ShieldNative_nativeS
     std::string out;
     int st = session_call(a, out);
     for (auto &s : a)
-        if (!s.empty()) secure_zero(&s[0], s.size());  // pode conter senhas
+        if (!s.empty()) secure_zero(&s[0], s.size());  // may contain passwords
     std::string res;
     for (int i = 0; i < 4; i++) res += (char)(((uint32_t)st >> (8 * i)) & 0xff);
     res += out;
@@ -193,7 +193,7 @@ extern "C" int hal_location(double *lat, double *lon, double *acc) {
     jsize n = e->GetArrayLength(a);
     if (n < 3) {
         e->DeleteLocalRef(a);
-        return -EACCES;  // permissao do Android ainda nao concedida
+        return -EACCES;  // Android permission not granted yet
     }
     jdouble v[3];
     e->GetDoubleArrayRegion(a, 0, 3, v);
@@ -309,7 +309,7 @@ extern "C" int hal_device_secret(uint8_t out[32]) {
         return -ENODEV;
     }
     e->GetByteArrayRegion(a, 0, 32, (jbyte *)out);
-    // apaga a copia Java o quanto antes
+    // erases the Java copy as soon as possible
     jbyte zero[32] = {0};
     e->SetByteArrayRegion(a, 0, 32, zero);
     e->DeleteLocalRef(a);

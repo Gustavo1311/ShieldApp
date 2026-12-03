@@ -42,13 +42,13 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-/** Instala e inicia o Shield OS e hospeda a interface grafica. */
+/** Installs and starts Shield OS and hosts the graphical interface. */
 public final class MainActivity extends Activity implements Shell.Platform, Hal.PermissionRequester {
     private static final int REQ_FILE = 41, REQ_PERMS = 42, REQ_IMPORT = 43, REQ_EXPORT = 44;
     private static final int MAX_IMPORT = 32 * 1024 * 1024;
 
     private static Thread bootThread;
-    private static MainActivity self;  // tela atual: o boot pode terminar depois de ela ser recriada
+    private static MainActivity self;  // current screen: the boot may finish after it is recreated
     private static boolean resetOnHalt;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -67,8 +67,8 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         self = this;
-        // privacidade: sem capturas de tela nem miniatura em "apps recentes".
-        // So a variante de debug aceita desligar isso, para os testes automaticos.
+        // privacy: no screenshots and no thumbnail in "recent apps".
+        // Only the debug variant accepts turning this off, for the automated tests.
         boolean debug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         if (!(debug && getIntent().getBooleanExtra("ui_test", false)))
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -186,7 +186,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     private void halted(boolean restart) {
         if (restart) startActivity(Intent.makeRestartActivityTask(getComponentName()));
         else finishAndRemoveTask();
-        // o nucleo nao reinicia dentro do mesmo processo
+        // the kernel does not restart inside the same process
         ui.postDelayed(() -> Runtime.getRuntime().exit(0), restart ? 0 : 300);
     }
 
@@ -296,7 +296,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
                         copy(in, out);
                     } catch (Session.OpenError e) {
                         if (e.status != Session.EXDEV) throw e;
-                        // cofre e pastas temporarias ficam so na memoria: vao de uma vez, com limite
+                        // the vault and temporary folders stay in memory only: they go at once, with a limit
                         ByteArrayOutputStream all = new ByteArrayOutputStream();
                         byte[] buf = new byte[65536];
                         int r;
@@ -331,7 +331,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_EXPORT);
     }
 
-    /** Sem pasta escolhida, cada tipo vai para a pasta publica dele (Pictures, Movies, Music ou Download). */
+    /** Without a chosen folder, each type goes to its public folder (Pictures, Movies, Music or Download). */
     private void exportAll(List<String> paths, Uri tree) {
         new Thread(() -> {
             String error = null;
@@ -385,7 +385,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         return getContentResolver().insert(base, v);
     }
 
-    // ---------------- ciclo de vida ----------------
+    // ---------------- life cycle ----------------
 
     @Override
     protected void onPause() {

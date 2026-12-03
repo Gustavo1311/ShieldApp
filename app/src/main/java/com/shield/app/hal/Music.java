@@ -23,8 +23,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Motor da musica. Fica no APK porque o Android so deixa tocar com a tela apagada
- * a partir de um servico do proprio aplicativo. Usado sempre na thread principal.
+ * Music engine. It lives in the APK because Android only allows playing with the screen off
+ * from a service of the app itself. Always used on the main thread.
  */
 public final class Music {
     public static final class Track {
@@ -60,9 +60,9 @@ public final class Music {
     private boolean shuffle, ready, resumeOnGain, wanted;
     private MediaPlayer player;
     MediaSession session;
-    /** Avisado quando a musica ou o estado muda. */
+    /** Told when the song or the state changes. */
     public Runnable listener;
-    /** Avisado quando um arquivo nao pode ser tocado. */
+    /** Told when a file cannot be played. */
     public java.util.function.Consumer<Track> failed;
 
     private final BroadcastReceiver unplugged = new BroadcastReceiver() {
@@ -178,7 +178,7 @@ public final class Music {
             } catch (Exception e) {
                 broken(t);
             } finally {
-                close(f);  // o MediaPlayer guarda a propria copia
+                close(f);  // MediaPlayer keeps its own copy
             }
         }, "fd", t.path);
     }
@@ -260,7 +260,7 @@ public final class Music {
         load();
     }
 
-    /** Depois dos primeiros segundos, volta ao comeco da mesma musica. */
+    /** After the first seconds, goes back to the beginning of the same song. */
     public void previous() {
         if (queue.isEmpty()) return;
         if (position() > 4000) {

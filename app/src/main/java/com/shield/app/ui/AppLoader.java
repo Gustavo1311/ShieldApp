@@ -10,12 +10,12 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Abre aplicativos com janela instalados por pacotes .spi.
- * O nucleo so entrega o codigo se a assinatura conferir com a chave gravada no APK.
- * A checagem e refeita a cada abertura e o codigo vai direto para a memoria.
+ * Opens apps with a window installed by .spi packages.
+ * The kernel only hands over the code if the signature matches the key stored in the APK.
+ * The check is repeated on every opening and the code goes straight to memory.
  */
 final class AppLoader {
-    /** Versao da interface oferecida aos aplicativos. Suba ao remover ou mudar algo que eles usam. */
+    /** Version of the interface offered to the apps. Raise it when removing or changing something they use. */
     static final int API = 2;
     static String key = "";
 

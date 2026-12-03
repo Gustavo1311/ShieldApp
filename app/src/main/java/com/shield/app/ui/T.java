@@ -11,7 +11,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Idioma da interface. O texto em portugues e a chave; assets/en.tsv traz o ingles. */
+/** Interface language. The Portuguese text is the key; assets/en.tsv has the English one. */
 public final class T {
     private static final Map<String, String> EN = new HashMap<>();
     private static SharedPreferences prefs;
@@ -19,7 +19,7 @@ public final class T {
 
     private T() {}
 
-    /** upgrading: quem ja usava o sistema antes de haver idiomas continua em portugues. */
+    /** upgrading: whoever used the system before languages existed stays in Portuguese. */
     public static void init(Context c, boolean upgrading) {
         prefs = c.getSharedPreferences("ui", Context.MODE_PRIVATE);
         if (EN.isEmpty()) {
@@ -30,7 +30,7 @@ public final class T {
                     if (tab > 0) EN.put(l.substring(0, tab).replace("\\n", "\n"), l.substring(tab + 1).replace("\\n", "\n"));
                 }
             } catch (IOException ignored) {
-                // sem a tabela a interface fica em portugues
+                // without the table the interface stays in Portuguese
             }
         }
         lang = prefs.getString("lang", upgrading || Locale.getDefault().getLanguage().equals("pt") ? "pt" : "en");

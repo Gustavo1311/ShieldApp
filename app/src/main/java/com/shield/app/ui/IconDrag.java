@@ -12,8 +12,8 @@ import android.widget.TextView;
 import java.util.List;
 
 /**
- * Icone levantado com um toque longo. Quem recebe o toque passa a ser a tela inteira (Overview),
- * por isso os icones embaixo podem ser refeitos durante o arrasto.
+ * Icon lifted by a long press. The whole screen (Overview) starts receiving the touch,
+ * so the icons below can be rebuilt during the drag.
  */
 final class IconDrag {
     private static final int SIZE = 66, EDGE_MS = 600;
@@ -21,7 +21,7 @@ final class IconDrag {
     private final Overview o;
     private final Shell shell;
     private Shell.Entry entry;
-    private Shelf from;  // null: veio do menu de aplicativos
+    private Shelf from;  // null: came from the app menu
     private float x0, y0;
     private boolean moved;
     private List<String> dockWas, homeWas;
@@ -104,14 +104,14 @@ final class IconDrag {
         if (trash != null) trash.setBackground(Ui.round(hot ? 0xFFC01C28 : 0x99000000, 22));
     }
 
-    /** Abre espaco onde o icone vai cair. */
+    /** Opens space where the icon will land. */
     private void hover(float x, float y) {
         boolean bin = onTrash(x, y), dock = !bin && y > o.dock.getTop() - Ui.dp(12);
         paintTrash(bin);
         boolean a = o.dock.shelf.gap(dock && !dockFull() ? o.dock.indexAt(x) : -1);
         boolean b = o.home.gap(bin || dock ? -1 : o.homeIndexAt(x, y));
         if (a || b) o.rebuild();
-        // parado na beirada: passa para a pagina ao lado
+        // resting at the edge: moves to the next page
         int edge = bin || dock ? 0 : x < Ui.dp(28) ? -1 : x > o.getWidth() - Ui.dp(28) ? 1 : 0;
         long now = android.os.SystemClock.uptimeMillis();
         if (edge == 0) edgeSince = 0;

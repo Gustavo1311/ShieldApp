@@ -31,14 +31,14 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-/** Ambiente grafico do Shield OS: janelas, barra superior, visao geral e bloqueio. */
+/** Shield OS graphical environment: windows, top bar, overview and lock. */
 public final class Shell extends FrameLayout {
-    /** O que so a Activity pode fazer. */
+    /** What only the Activity can do. */
     public interface Platform {
         void pickFile(Picked cb);
-        /** Copia arquivos do Android para o Shield OS. folder: pasta de destino para cada nome. */
+        /** Copies files from Android to Shield OS. folder: destination folder for each name. */
         void importFiles(String[] types, Function<String, String> folder, Consumer<List<String>> done);
-        /** Copia arquivos do Shield OS para o Android. */
+        /** Copies files from Shield OS to Android. */
         void exportFiles(List<String> paths);
         /** Asks Android again when a permission was granted only once; false if it was refused. */
         boolean askAgain(String permission);
@@ -53,7 +53,7 @@ public final class Shell extends FrameLayout {
         final String id, name, command;
         final int icon, color, order;
         boolean hidden;
-        String pkg;  // pacote dono, quando pode ser desinstalado
+        String pkg;  // owner package, when it can be uninstalled
         final Function<Shell, ShellApp> make;
 
         Entry(String id, String name, int icon, int color, Function<Shell, ShellApp> make, String command, int order) {
@@ -71,7 +71,7 @@ public final class Shell extends FrameLayout {
         Entry entry;
         ShellApp app;
         Bitmap thumb;
-        Window from;  // aplicativo que abriu este; null se foi a tela inicial ou o menu
+        Window from;  // app that opened this one; null if it was the home screen or the menu
         int mode = Overview.HOME;
     }
 
@@ -80,7 +80,7 @@ public final class Shell extends FrameLayout {
     final List<Window> windows = new ArrayList<>();
     final FrameLayout windowHost;
     Window current, last;
-    private ShellApp active;  // quem esta na tela, desbloqueado e em primeiro plano
+    private ShellApp active;  // whoever is on the screen, unlocked and in the foreground
     private boolean away, full;
     boolean loggedIn;
     private String user = "";
@@ -95,7 +95,7 @@ public final class Shell extends FrameLayout {
     private Bitmap wall;
     private int barHeight;
     private boolean resetAsked, administrator;
-    private static String nextUser;  // conta escolhida antes de a tela ser recriada
+    private static String nextUser;  // account chosen before the screen is recreated
     private String notice;
 
     public Shell(Context c, Platform p) {
@@ -103,7 +103,7 @@ public final class Shell extends FrameLayout {
         platform = p;
         setWillNotDraw(false);
         setFocusableInTouchMode(true);
-        setDefaultFocusHighlightEnabled(false);  // senao um teclado fisico clareia a tela inteira
+        setDefaultFocusHighlightEnabled(false);  // otherwise a physical keyboard lightens the whole screen
         barHeight = Ui.dp(36);
         baseEntries();
 
@@ -150,7 +150,7 @@ public final class Shell extends FrameLayout {
 
     private void baseEntries() {
         entries.clear();
-        // sem estes dois nao haveria como reinstalar os demais, por isso ficam no APK
+        // without these two there would be no way to reinstall the others, so they live in the APK
         entries.add(new Entry("software", T.t("Programas"), R.drawable.ic_package, 0xFF9141AC, SoftwareApp::new, null, 3));
         entries.add(new Entry("settings", T.t("Configurações"), R.drawable.ic_settings, 0xFF6F8396, SettingsApp::new, null, 4));
         Entry installer = new Entry("installer", T.t("Instalador"), R.drawable.ic_package, 0xFF26A269, InstallerApp::new, null, 4);
@@ -158,11 +158,11 @@ public final class Shell extends FrameLayout {
         entries.add(installer);
     }
 
-    /** Monta a grade com o que esta instalado: aplicativos com janela e comandos de pacotes. */
+    /** Builds the grid with what is installed: apps with a window and package commands. */
     public void refreshApps() { refreshApps(null); }
 
     public void refreshApps(Runnable then) {
-        // refeito aqui porque o idioma pode ter mudado
+        // redone here because the language may have changed
         bar.setContentDescription(T.t("Barra superior"));
         handle.setContentDescription(T.t("Visão geral"));
         Session.call(apps -> Session.call(cmds -> {
@@ -202,7 +202,7 @@ public final class Shell extends FrameLayout {
         return null;
     }
 
-    /** Abre o que um pacote instalou; false se ele nao tem nada para abrir. */
+    /** Opens what a package installed; false if it has nothing to open. */
     public boolean openPackage(String pkg) {
         for (Entry e : entries) if (pkg.equals(e.pkg)) {
             launch(e, null);
@@ -211,7 +211,7 @@ public final class Shell extends FrameLayout {
         return false;
     }
 
-    /** Opcoes ao segurar um icone na barra ou no menu. */
+    /** Options when holding an icon in the bar or in the menu. */
     void entryMenu(Entry e) {
         boolean atHome = overview.home.has(e.id), atDock = overview.dock.shelf.has(e.id);
         List<String> labels = new ArrayList<>();
@@ -233,11 +233,11 @@ public final class Shell extends FrameLayout {
         else s.add(id);
     }
 
-    /** Pergunta, fecha a janela aberta e remove o pacote. */
+    /** Asks, closes the open window and removes the package. */
     public void uninstall(String pkg, String name, Runnable done) {
         dialog(T.t("Remover %s?", name), T.t("Seus arquivos não são apagados."), null)
                 .button(T.t("Remover"), Ui.DESTRUCTIVE, () -> Session.call(f -> {
-                    // o que veio com o sistema pede a senha sempre
+                    // what came with the system always asks for the password
                     boolean factory = ("\n" + f.text() + "\n").contains("\n" + pkg + "\n");
                     closeThen(pkg.startsWith("app-") ? pkg.substring(4) : pkg, () ->
                             admin(factory ? T.t("Este programa faz parte do sistema.") : T.t("Para remover o programa."), factory, "", r -> {
@@ -250,7 +250,7 @@ public final class Shell extends FrameLayout {
                 .button(T.t("Cancelar"), Ui.FLAT, null);
     }
 
-    /** Aplicativo ausente: oferece instalar o que ja veio com o sistema. */
+    /** Missing app: offers to install the one that came with the system. */
     private void offerInstall(String id, Object arg) {
         Session.call(r -> {
             for (String[] x : r.rows(9)) {
@@ -270,7 +270,7 @@ public final class Shell extends FrameLayout {
         }, "packages");
     }
 
-    // ---------------- disposicao ----------------
+    // ---------------- layout ----------------
 
     private void place() {
         LayoutParams main = new LayoutParams(-1, -1);
@@ -310,7 +310,7 @@ public final class Shell extends FrameLayout {
         if (full && !ime) l = r = b = 0;
         setPadding(l, 0, r, b);
         barHeight = Math.max(Ui.dp(36), top);
-        // furo da camera no meio: o relogio vai para a esquerda
+        // camera hole in the middle: the clock moves to the left
         clock.setLayoutParams(new LayoutParams(-2, -1, centered ? Gravity.START : Gravity.CENTER));
         handle.setVisibility(ime || full || lock != null || boot != null ? GONE : VISIBLE);
         place();
@@ -330,7 +330,7 @@ public final class Shell extends FrameLayout {
         else c.drawColor(current != null && lock == null ? 0xFF000000 : 0x38000000);
     }
 
-    /** Aplica tema, cor e papel de parede em tudo que esta aberto. */
+    /** Applies theme, color and wallpaper to everything that is open. */
     public void restyle() {
         Theme.save();
         wall = Wallpaper.render(Theme.wallpaper, getWidth(), Math.max(getHeight(), getResources().getDisplayMetrics().heightPixels));
@@ -351,7 +351,7 @@ public final class Shell extends FrameLayout {
         postDelayed(ticker, 60000 - System.currentTimeMillis() % 60000 + 50);
     }
 
-    /** Mostra na barra o que esta exposto: localizacao ligada e cofre aberto. */
+    /** Shows in the bar what is exposed: location on and vault open. */
     public void refreshStatus() {
         Session.call(p -> Session.call(v -> {
             indicators.removeAllViews();
@@ -369,7 +369,7 @@ public final class Shell extends FrameLayout {
         indicators.addView(i);
     }
 
-    // ---------------- inicio, bloqueio e sessao ----------------
+    // ---------------- startup, lock and session ----------------
 
     private BootScreen bootScreen() {
         if (boot == null) {
@@ -386,13 +386,13 @@ public final class Shell extends FrameLayout {
 
     public void bootError(String text, Runnable retry) { bootScreen().error(text, retry); }
 
-    /** Chave publica que assina os aplicativos com janela. */
+    /** Public key that signs the apps with a window. */
     public void appKey(String k) { AppLoader.key = k; }
 
-    /** Aviso mostrado depois do primeiro desbloqueio. */
+    /** Notice shown after the first unlock. */
     public void notice(String s) { notice = s; }
 
-    /** Nucleo no ar: espera os servicos e decide entre criar conta e bloquear. */
+    /** Kernel running: waits for the services and decides between creating an account and locking. */
     public void booted() {
         Session.call(r -> {
             String[] f = r.text().split("\0");
@@ -405,7 +405,7 @@ public final class Shell extends FrameLayout {
         }, "state");
     }
 
-    /** Escolhe outra conta na tela de bloqueio. A sessao aberta e encerrada e a tela recriada do zero. */
+    /** Chooses another account on the lock screen. The open session ends and the screen is recreated from scratch. */
     void switchAccount() {
         Session.call(r -> {
             String[] f = r.text().split("\0");
@@ -450,7 +450,7 @@ public final class Shell extends FrameLayout {
         hideKeyboard();
         lock = new LockScreen(this, who);
         addView(lock, new LayoutParams(-1, -1));
-        // o conteudo fica invisivel (e inacessivel) enquanto bloqueado
+        // the content is invisible (and inaccessible) while locked
         windowHost.setVisibility(GONE);
         overview.setVisibility(GONE);
         handle.setVisibility(GONE);
@@ -490,13 +490,13 @@ public final class Shell extends FrameLayout {
         sync();
     }
 
-    /** O Android escondeu ou mostrou o Shield App. */
+    /** Android hid or showed Shield App. */
     public void away(boolean v) {
         away = v;
         sync();
     }
 
-    /** Avisa o aplicativo que saiu da tela e o que entrou. */
+    /** Tells the app that left the screen and the one that entered it. */
     private void sync() {
         ShellApp want = current != null && lock == null && boot == null && !away ? current.app : null;
         if (want == active) return;
@@ -509,7 +509,7 @@ public final class Shell extends FrameLayout {
         if (want != null) want.resumed();
     }
 
-    /** Esconde as barras enquanto o aplicativo atual estiver na tela. */
+    /** Hides the bars while the current app is on the screen. */
     public void fullscreen(boolean on, boolean landscape) {
         if (full == on) return;
         full = on;
@@ -529,7 +529,7 @@ public final class Shell extends FrameLayout {
 
     public String home() { return "/home/" + user; }
 
-    /** O Android pode encerrar o app em segundo plano: grava o cofre aberto antes. */
+    /** Android may end the app in the background: saves the open vault first. */
     public void background() {
         if (loggedIn) Session.call(v -> {
             List<String[]> s = v.rows(2);
@@ -537,7 +537,7 @@ public final class Shell extends FrameLayout {
         }, "vault");
     }
 
-    // ---------------- janelas ----------------
+    // ---------------- windows ----------------
 
     public void launch(String id, Object arg) {
         Entry e = entry(id);
@@ -562,7 +562,7 @@ public final class Shell extends FrameLayout {
     }
 
     private void present(Entry e, ShellApp app, Object arg) {
-        if (lock != null) return;  // bloqueou enquanto o aplicativo carregava
+        if (lock != null) return;  // locked while the app was loading
         Window w = find(e.id);
         if (w == null) {
             w = new Window();
@@ -576,14 +576,14 @@ public final class Shell extends FrameLayout {
         if (arg != null) w.app.open(arg);
     }
 
-    /** Guarda de onde o aplicativo foi aberto, para o Voltar. */
+    /** Remembers where the app was opened from, for the Back button. */
     private void origin(Window w) {
-        for (Window x = current; x != null; x = x.from) if (x == w) return;  // voltando a quem abriu o atual
+        for (Window x = current; x != null; x = x.from) if (x == w) return;  // going back to whoever opened the current one
         w.from = current;
         if (current == null) w.mode = overview.mode() == Overview.APPS ? Overview.APPS : Overview.HOME;
     }
 
-    /** Sai do aplicativo atual para onde ele foi aberto. */
+    /** Leaves the current app to where it was opened from. */
     private void leaveToOrigin(Window w) {
         if (w.from != null) focus(w.from);
         else leave(w.mode);
@@ -614,7 +614,7 @@ public final class Shell extends FrameLayout {
         v.draw(c);
     }
 
-    /** Janelas abertas (gesto da barra fina). */
+    /** Open windows (gesture on the thin line). */
     public void showOverview() { leave(Overview.WINDOWS); }
 
     public void showHome() { leave(Overview.HOME); }
@@ -623,7 +623,7 @@ public final class Shell extends FrameLayout {
         if (lock != null || boot != null) return;
         hideKeyboard();
         if (current == null) {
-            // o gesto alterna entre as janelas e a tela inicial
+            // the gesture switches between the windows and the home screen
             overview.show(mode == overview.mode() ? Overview.HOME : mode);
             return;
         }
@@ -638,7 +638,7 @@ public final class Shell extends FrameLayout {
         invalidate();
     }
 
-    /** Fecha o aplicativo (respeitando o que nao foi salvo) antes de remove-lo. */
+    /** Closes the app (respecting unsaved work) before removing it. */
     public void closeThen(String id, Runnable then) {
         Window w = find(id);
         if (w == null) then.run();
@@ -658,7 +658,7 @@ public final class Shell extends FrameLayout {
                 x.mode = w.mode;
             }
             if (current == null) {
-                // fechou a ultima janela aberta: volta para onde ela foi aberta
+                // closed the last open window: goes back to where it was opened from
                 if (!front && windows.isEmpty() && overview.mode() == Overview.WINDOWS) overview.show(w.mode);
                 else overview.rebuild();
             }
@@ -699,7 +699,7 @@ public final class Shell extends FrameLayout {
         return false;
     }
 
-    /** Botao Voltar do Android. */
+    /** Android Back button. */
     public void back() {
         if (!overlays.isEmpty()) dismiss(overlays.get(overlays.size() - 1));
         else if (lock != null) lock.back();
@@ -709,7 +709,7 @@ public final class Shell extends FrameLayout {
         } else if (overview.mode() != Overview.HOME) overview.show(Overview.HOME);
     }
 
-    // ---------------- sobreposicoes ----------------
+    // ---------------- overlays ----------------
 
     private FrameLayout overlay(int dim) {
         FrameLayout f = new FrameLayout(getContext());
@@ -777,7 +777,7 @@ public final class Shell extends FrameLayout {
 
     public Dialog dialog(String title, String body, View extra) { return new Dialog(title, body, extra); }
 
-    /** Pergunta um texto ou senha. */
+    /** Asks for a text or password. */
     public void ask(String title, String body, String hint, String initial, boolean password, String action, Consumer<String> cb) {
         ask(title, body, hint, initial, password, action, cb, null);
     }
@@ -806,7 +806,7 @@ public final class Shell extends FrameLayout {
         showKeyboard(e);
     }
 
-    /** Menu de opcoes que sobe da parte de baixo. */
+    /** Menu of options that rises from the bottom. */
     public void menu(String title, String[] labels, int[] icons, Runnable[] actions) {
         Context c = getContext();
         FrameLayout layer = overlay(0x80000000);
@@ -879,12 +879,12 @@ public final class Shell extends FrameLayout {
         m.hideSoftInputFromWindow(getWindowToken(), 0);
     }
 
-    // ---------------- administracao ----------------
+    // ---------------- administration ----------------
 
-    /** Executa como administrador; pede a senha se a ultima confirmacao expirou. */
+    /** Runs as administrator; asks for the password if the last confirmation expired. */
     public void admin(String why, Session.Callback cb, String... argv) { admin(why, false, "", cb, argv); }
 
-    /** always: pede a senha mesmo que ela tenha sido confirmada ha pouco. input: entrada do comando. */
+    /** always: asks for the password even if it was confirmed recently. input: input of the command. */
     public void admin(String why, boolean always, String input, Session.Callback cb, String... argv) {
         if (!administrator) {
             dialog(T.t("Só para administradores"), T.t("Entre com uma conta administradora para fazer isso."), null).button(T.t("Fechar"), Ui.FLAT, null);
@@ -916,7 +916,7 @@ public final class Shell extends FrameLayout {
         admin(T.t("Para mudar os interruptores de privacidade."), r -> {
             if (!r.ok() && r.status != Session.EACCES) toast(r.error());
             refreshStatus();
-            if (active != null && (key.equals("camera") || key.equals("microphone"))) {  // vale na hora
+            if (active != null && (key.equals("camera") || key.equals("microphone"))) {  // takes effect right away
                 active.paused();
                 active.resumed();
             }
@@ -935,7 +935,7 @@ public final class Shell extends FrameLayout {
         if (resetAsked) return;
         dialog(T.t("Apagar tudo?"), T.t("Contas, arquivos, cofre e programas do Shield OS serão perdidos para sempre."), null)
                 .button(T.t("Apagar tudo"), Ui.DESTRUCTIVE, () -> {
-                    if (!loggedIn) reset();  // o sistema nem iniciou: nao ha senha para conferir
+                    if (!loggedIn) reset();  // the system has not even started: there is no password to check
                     else admin(T.t("Para apagar tudo."), true, "", r -> {
                         if (r.ok()) reset();
                     }, "true");
@@ -948,9 +948,9 @@ public final class Shell extends FrameLayout {
         platform.factoryReset();
     }
 
-    // ---------------- configuracoes rapidas ----------------
+    // ---------------- quick settings ----------------
 
-    static final String[][] PRIVACY = /* traduzir */ {{"location", "Localização"}, {"camera", "Câmera"}, {"microphone", "Microfone"}, {"sensors", "Sensores"}, {"net", "Rede"}, {"vibrator", "Vibração"}};
+    static final String[][] PRIVACY = /* translate */ {{"location", "Localização"}, {"camera", "Câmera"}, {"microphone", "Microfone"}, {"sensors", "Sensores"}, {"net", "Rede"}, {"vibrator", "Vibração"}};
     static final int[] PRIVACY_ICONS = {R.drawable.ic_location, R.drawable.ic_camera, R.drawable.ic_mic, R.drawable.ic_sensors, R.drawable.ic_net, R.drawable.ic_vibrator};
 
     private void quickSettings() {

@@ -18,8 +18,8 @@ import android.view.inputmethod.InputMethodManager;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Tela do terminal: desenha o {@link TerminalEmulator} e envia o teclado ao nucleo.
- * O teclado e configurado sem sugestoes e sem aprendizado personalizado (privacidade).
+ * Terminal screen: draws the {@link TerminalEmulator} and sends the keyboard to the kernel.
+ * The keyboard is set up without suggestions and without personalized learning (privacy).
  */
 public final class TerminalView extends View {
     public interface Callbacks {
@@ -37,7 +37,7 @@ public final class TerminalView extends View {
     private final Paint bgPaint = new Paint();
     private float textSize;
     private float charW, charH, ascent;
-    private int scrollBack;  // linhas de historico visiveis (0 = tela atual)
+    private int scrollBack;  // visible history lines (0 = current screen)
     private boolean ctrlArmed;
     private Callbacks callbacks;
     private final GestureDetector gestures;
@@ -186,13 +186,13 @@ public final class TerminalView extends View {
         }
     }
 
-    /** Chamado quando chega saida nova: volta para o fim do historico. */
+    /** Called when new output arrives: goes back to the end of the history. */
     public void onScreenChanged() {
         scrollBack = 0;
         postInvalidate();
     }
 
-    // ---------------- teclado ----------------
+    // ---------------- keyboard ----------------
 
     public void send(String s) {
         if (s.isEmpty()) return;
@@ -220,7 +220,7 @@ public final class TerminalView extends View {
         out.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN
                 | EditorInfo.IME_ACTION_NONE | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
         return new BaseInputConnection(this, false) {
-            // alguns teclados "compoem" a palavra antes de confirmar: o texto so vai ao nucleo no fim
+            // some keyboards "compose" the word before confirming: the text only goes to the kernel at the end
             private String composing = "";
 
             @Override

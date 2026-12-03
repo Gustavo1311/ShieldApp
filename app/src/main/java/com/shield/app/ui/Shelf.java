@@ -4,9 +4,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Lista de aplicativos que a pessoa arruma: a barra ou a tela inicial. Fica salva na pasta dela. */
+/** List of apps arranged by the person: the bar or the home screen. Saved in their folder. */
 final class Shelf {
-    /** Espaco aberto enquanto um icone e arrastado; nunca e salvo. */
+    /** Space opened while an icon is dragged; never saved. */
     private static final String GAP = "";
 
     private final Shell shell;
@@ -42,7 +42,7 @@ final class Shelf {
         changed.run();
     }
 
-    /** O que aparece, em ordem; null e o espaco aberto. Desinstalados continuam na lista e voltam ao lugar. */
+    /** What is shown, in order; null is the open space. Uninstalled apps stay in the list and return to their place. */
     List<Shell.Entry> shown() {
         List<Shell.Entry> out = new ArrayList<>();
         for (String id : ids) {
@@ -75,7 +75,7 @@ final class Shelf {
         save();
     }
 
-    // ---------- durante o arrasto ----------
+    // ---------- during the drag ----------
 
     List<String> copy() { return new ArrayList<>(ids); }
 
@@ -83,7 +83,7 @@ final class Shelf {
 
     void take(String id) { ids.remove(id); }
 
-    /** Abre o espaco na posicao visivel n (negativo fecha). Retorna se algo mudou. */
+    /** Opens the space at visible position n (negative closes it). Returns whether something changed. */
     boolean gap(int n) {
         List<String> before = copy();
         ids.remove(GAP);
@@ -95,7 +95,7 @@ final class Shelf {
         return !before.equals(ids);
     }
 
-    /** Coloca o aplicativo no espaco aberto. */
+    /** Puts the app in the open space. */
     boolean fill(String id) {
         int at = ids.indexOf(GAP);
         if (at < 0) return false;

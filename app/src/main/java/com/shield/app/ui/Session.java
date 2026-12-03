@@ -15,8 +15,8 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
 /**
- * Fala com o sistema em nome do usuario que fez login.
- * O nucleo liga a identidade a UMA thread, por isso todos os pedidos passam por ela.
+ * Talks to the system on behalf of the user who logged in.
+ * The kernel ties the identity to ONE thread, so every request goes through it.
  */
 public final class Session {
     public static final int EPERM = -1, ENOENT = -2, EACCES = -13, EEXIST = -17, EINVAL = -22, EFBIG = -27, EXDEV = -18;
@@ -47,7 +47,7 @@ public final class Session {
             return new String(data, StandardCharsets.UTF_8);
         }
 
-        /** Registros com n campos terminados em zero. */
+        /** Records with n fields ended by zero. */
         public List<String[]> rows(int n) {
             List<String[]> out = new ArrayList<>();
             List<String> cur = new ArrayList<>();
@@ -81,7 +81,7 @@ public final class Session {
         }
     }
 
-    /** Resposta usada quando a pessoa cancela a confirmacao de senha. */
+    /** Answer used when the person cancels the password confirmation. */
     static final Result DENIED = new Result(new byte[] {EACCES, -1, -1, -1});
 
     private static final Handler worker;
@@ -104,7 +104,7 @@ public final class Session {
 
     private static Result run(byte[][] a) { return new Result(ShieldNative.isBooted() ? ShieldNative.nativeSession(a) : null); }
 
-    /** args: String ou byte[]. O retorno chega na thread principal. */
+    /** args: String or byte[]. The result arrives on the main thread. */
     public static void call(Callback cb, Object... args) {
         byte[][] a = pack(args);
         worker.post(() -> {
@@ -113,7 +113,7 @@ public final class Session {
         });
     }
 
-    /** Espera a resposta. So para threads de apoio, nunca na principal. */
+    /** Waits for the answer. Only for helper threads, never on the main one. */
     public static Result now(Object... args) {
         byte[][] a = pack(args);
         Result[] r = new Result[1];
@@ -134,14 +134,14 @@ public final class Session {
         return r[0];
     }
 
-    /** Abre um arquivo do Shield OS para leitura ou gravacao direta. Nunca na thread principal. */
+    /** Opens a Shield OS file for direct reading or writing. Never on the main thread. */
     public static ParcelFileDescriptor open(String path, boolean write) throws IOException {
         Result r = now("fd", path, write ? "w" : "");
         if (!r.ok()) throw new OpenError(r);
         return adopt(r);
     }
 
-    /** Descritor devolvido por uma chamada "fd" que deu certo. Quem recebe precisa fechar. */
+    /** Descriptor returned by a successful "fd" call. Whoever receives it must close it. */
     public static ParcelFileDescriptor adopt(Result r) { return ParcelFileDescriptor.adoptFd(Integer.parseInt(r.text())); }
 
     public static final class OpenError extends IOException {

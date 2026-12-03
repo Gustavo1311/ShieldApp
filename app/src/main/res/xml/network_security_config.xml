@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- So HTTPS e so autoridades certificadoras do sistema:
+<!-- HTTPS only, and only certificate authorities of the system:
      certificados instalados pelo usuario (comuns em interceptacao) nao sao aceitos. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">

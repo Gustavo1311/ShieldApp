@@ -1,60 +1,109 @@
 # Shield App + Shield OS
 
-**Shield App** é um aplicativo Android que roda o **Shield OS**, um sistema operacional escrito do zero em **C, C++ e Java**, com foco em **privacidade e segurança**.
+**Shield App** is an Android app that runs **Shield OS**, an operating system written from scratch in **C, C++ and Java**, focused on **privacy and security**.
 
-O Shield OS vem **pré-instalado num arquivo zip** (`shieldos.zip`). O zip não vai dentro do APK: na primeira abertura o app o baixa da página de **Releases** deste repositório e confere o SHA-256 gravado no APK, recusando qualquer arquivo diferente. Ele tem uma árvore de arquivos no estilo Linux e usa o hardware do Android através de uma camada de abstração (HAL). Os pacotes usam o formato próprio **`.spi`** (Shield Package Installer).
+Shield OS comes **preinstalled in a zip file** (`shieldos.zip`). The zip is not inside the APK: on first launch the app downloads it from the **Releases** page of this repository and checks the SHA-256 stored in the APK, refusing any other file. The system has a Linux-like file tree and uses the Android hardware through an abstraction layer (HAL). Packages use its own format, **`.spi`** (Shield Package Installer).
 
-## Como funciona
+The interface is available in Portuguese and English.
 
-O Android não permite que um app dê boot num kernel próprio direto no hardware. O Shield OS é então um **SO em espaço de usuário**: um núcleo próprio (`shieldk`) roda dentro do app e oferece processos, sistema de arquivos, usuários e permissões. O hardware chega por pontes JNI.
+## How it works
+
+Android does not let an app boot its own kernel directly on the hardware. Shield OS is therefore a **userspace OS**: its own kernel (`shieldk`) runs inside the app and provides processes, a file system, users and permissions. The hardware arrives through JNI bridges.
 
 ```
 ┌──────────────────────── Shield App (Java) ────────────────────────┐
-│ Interface gráfica (ui/) · Terminal · RootfsInstaller               │
-│ HAL: bateria, sensores, GPS, vibração, rede, Keystore, entropia    │
+│ Graphical interface (ui/) · Terminal · RootfsInstaller             │
+│ HAL: battery, sensors, GPS, vibration, network, Keystore, entropy  │
 └──────────────────────────────┬─────────────────────────────────────┘
                                │ JNI (libshieldos.so)
 ┌──────────────────────── Userland (C++) ────────────────────────────┐
-│ init · login · shsh (shell) · 70+ comandos · spi · vault · fw · edit │
+│ init · login · shsh (shell) · 70+ commands · spi · vault · fw      │
 └──────────────────────────────┬─────────────────────────────────────┘
-                               │ chamadas de sistema (sys_*)
-┌──────────────────────── Núcleo shieldk (C) ────────────────────────┐
-│ VFS + jaula · rootfs · tmpfs · procfs · devfs · sysfs · processos  │
-│ pipes · TTY · usuários · permissões · auditoria · firewall · cripto │
+                               │ system calls (sys_*)
+┌──────────────────────── shieldk kernel (C) ────────────────────────┐
+│ VFS + jail · rootfs · tmpfs · procfs · devfs · sysfs · processes   │
+│ pipes · TTY · users · permissions · audit · firewall · crypto      │
 └────────────────────────────────────────────────────────────────────┘
 ```
 
-## Estrutura do projeto
+## Project structure
 
-| Caminho | Conteúdo |
+| Path | Content |
 |---|---|
-| `app/src/main/cpp/kernel/` | Núcleo em C: VFS, processos, console, permissões, segurança, boot |
-| `app/src/main/cpp/kernel/crypto/` | SHA-256/512, HMAC, PBKDF2, ChaCha20-Poly1305 e Ed25519, escritos do zero |
-| `app/src/main/cpp/userland/` | Userland em C++: shell, comandos, `spi`, cofre, editor |
-| `app/src/main/cpp/jni/` | Ponte JNI e implementação Android da HAL |
-| `app/src/main/java/com/shield/app/` | App Android: terminal, instalador, HAL Java, Keystore |
-| `rootfs/` | Árvore base do Shield OS (`/etc`, `/boot`, serviços) |
-| `packages/` | Fontes dos pacotes `.spi` que já vêm no sistema |
-| `tools/` | `mkrootfs` (gera o zip) e `spi-build` (cria pacotes no PC) |
-| `host/` | Versão do Shield OS para terminal Linux e testes automáticos |
+| `app/src/main/cpp/kernel/` | Kernel in C: VFS, processes, console, permissions, security, boot |
+| `app/src/main/cpp/kernel/crypto/` | SHA-256/512, HMAC, PBKDF2, ChaCha20-Poly1305 and Ed25519, written from scratch |
+| `app/src/main/cpp/userland/` | Userland in C++: shell, commands, `spi`, vault, editor, app virtual machine |
+| `app/src/main/cpp/jni/` | JNI bridge and Android implementation of the HAL |
+| `app/src/main/java/com/shield/app/` | Android app: interface, terminal, installer, Java HAL, Keystore |
+| `rootfs/` | Base tree of Shield OS (`/etc`, `/boot`, services) |
+| `packages/` | Sources of the `.spi` packages, including Shield Tools and Shield Compiler |
+| `tools/` | `mkrootfs` (creates the zip) and `spi-build` (creates packages on a computer) |
+| `host/` | Shield OS for a Linux terminal, and the automated tests |
 
-## Compilar
+## Create apps for Shield OS
 
-### Pelo GitHub Actions (recomendado)
+The developer tools are not preinstalled. In the Shield OS Terminal:
 
-1. Crie um repositório no GitHub e envie o projeto:
+```bash
+sudo spi install shield-tools     # downloads Shield Tools and Shield Compiler
+shield-tools new counter          # creates a project from a template
+edit counter/main.shield          # write the code
+shield-tools run counter          # compiles it and opens it to test
+shield-tools install counter      # installs it; the app appears in the menu
+shield-compiler counter           # only compiles and creates the .spi
+```
+
+Apps are written in a small language made to be easy:
+
+```
+app "Counter"
+
+saved var total = 0
+
+screen
+    text "Total: {total}"
+    button "Add"
+        total = total + 1
+    end
+end
+```
+
+It also has text fields, switches, lists, several screens, functions, timers, vibration, location and internet. `man shield-tools` explains all of it, with examples.
+
+When something is wrong, the compiler shows every mistake, where it is, what it means and how to fix it:
+
+```
+Error in main.shield, line 8, column 17
+
+  8 |         total = totl + 1
+    |                 ^^^^
+
+"totl" does not exist.
+Meaning: the code uses a name that was not created yet.
+How to fix: did you mean "total"? If not, create it first with: var totl = 0
+```
+
+Apps run isolated in a virtual machine inside Shield OS. They only reach their own data and the permissions the compiler found in the code, which the kernel checks. To use an app on another phone, trust the author's key there with `sudo spi trust signing.pub`.
+
+## Build
+
+### With GitHub Actions (recommended)
+
+1. Create a GitHub repository and push the project:
    ```bash
-   git remote add origin https://github.com/SEU_USUARIO/ShieldApp.git
+   git remote add origin https://github.com/YOUR_USER/ShieldApp.git
    git push -u origin main
    ```
-2. O workflow `.github/workflows/build.yml` roda os testes do núcleo e compila o APK.
-3. Cada build no `main` cria uma **Release** (`build-N`) com o `ShieldApp-build-N.apk` e o `shieldos.zip`. Instale o APK: ele baixa o zip daquela mesma Release.
+2. The workflow `.github/workflows/build.yml` runs the kernel tests, builds the APK and tests the interface on an emulator.
+3. Each build on `main` creates a **Release** (`build-N`) with `ShieldApp-build-N.apk`, `shieldos.zip` and the developer tools. Install the APK: it downloads the zip of that same Release.
 
-### No Android Studio
+### In Android Studio
 
-Abra a pasta do projeto. A tarefa `packRootfs` gera o `shieldos.zip` em `app/build/rootfs/` e grava a URL e o SHA-256 no APK. O computador precisa ter `cmake` e um compilador C/C++. Para um build local funcionar, publique esse zip numa Release e passe `-ProotfsTag=<tag>` (e `-ProotfsRepo=usuario/repo`, se for outro repositório).
+Open the project folder. The `packRootfs` task creates `shieldos.zip` in `app/build/rootfs/` and stores its URL and SHA-256 in the APK. The computer needs `cmake` and a C/C++ compiler. For a local build to work, publish that zip in a Release and pass `-ProotfsTag=<tag>` (and `-ProotfsRepo=user/repo` for another repository).
 
-### Testes e versão de terminal (Linux)
+### Tests and terminal version (Linux)
+
+The tests need Java 17 and Python 3.
 
 ```bash
 cmake -S host -B build/host && cmake --build build/host -j
@@ -63,101 +112,102 @@ tools/build_rootfs.sh build/shieldos.zip
 ./build/host/shieldos-host --zip build/shieldos.zip --data shield-data
 ```
 
-## Usando o Shield OS
+## Using Shield OS
 
-O app abre numa interface gráfica para celular inspirada no GNOME. Na primeira vez, ele pergunta o idioma (português ou inglês), baixa o sistema e pede conta, aparência e opções de privacidade.
+The app opens in a graphical interface for phones, inspired by GNOME. On first launch it asks for the language, downloads the system and sets up an account, the appearance and the privacy options.
 
-- **Tela inicial:** relógio e barra de aplicativos. O botão Voltar leva para onde o aplicativo foi aberto: o menu, a tela inicial ou outro aplicativo.
-- **Menu de aplicativos:** o último botão da barra abre todos os aplicativos e a busca.
-- **Ícones e barra:** segure um aplicativo no menu e arraste para a tela inicial ou para a barra. Arraste de novo para reorganizar ou soltar em Remover. A barra só aparece na tela inicial.
-- **Voltar do menu:** puxe a lista de aplicativos para baixo.
-- **Contas:** em Configurações > Contas. A administradora instala, remove e muda o sistema com a senha. A comum só usa os aplicativos e os próprios arquivos.
-- **Digital e rosto:** em Configurações > Conta. Usa o que já está cadastrado no celular (Android 9+ para digital, 11+ para rosto).
-- **Janelas abertas:** toque ou deslize a linha fina no fim da tela. Arraste um cartão para cima para fechar o app.
-- **Configurações rápidas:** toque na barra superior.
-- **Bloqueio:** acontece quando a tela apaga.
-- **Arquivos:** separa Download, Mídia e Documentos, extrai `.zip`, `.tar` e `.tar.gz` e compacta em `.zip`.
-- **Instalador:** abrir um `.spi` mostra o que ele pede e pergunta a pasta de instalação.
-- **Galeria:** fotos e vídeos do Shield OS em álbuns, que são pastas dentro de `Midia`. Importa do celular e salva cópias nele.
-- **Câmera:** fotos e vídeos com flash, zoom, foco por toque, temporizador e grade. A localização nunca é gravada.
-- **Vídeo e Música:** a música continua com a tela apagada.
-- **Aplicativos:** Arquivos, Terminal, Editor de Texto, Cofre, Monitor, Calculadora, Galeria, Câmera, Vídeo e Música são pacotes `.spi` (`packages/app-*`), que dá para remover e reinstalar em Programas. Os atalhos ficam em `/usr/share/applications` e o código em `/usr/lib/apps`. Programas, Configurações e o Instalador ficam no APK.
+- **Permissions:** the app asks for camera, microphone and location when it opens for the first time. If one was refused and you use a feature that needs it, a notice appears and the phone settings open.
+- **Home screen:** clock and app bar. The Back button leads to where the app was opened from: the menu, the home screen or another app.
+- **App menu:** the last button of the bar opens all apps and the search. Command-line tools are only in the Terminal.
+- **Icons and bar:** hold an app in the menu and drag it to the home screen or to the bar. Drag it again to rearrange it or drop it on Remove. The bar only appears on the home screen.
+- **Leaving the menu:** pull the app list down.
+- **Accounts:** in Settings > Accounts. An administrator installs, removes and changes the system with a password. A regular account only uses the apps and its own files.
+- **Fingerprint and face:** in Settings > Account. It uses what is already registered on the phone (Android 9+ for fingerprint, 11+ for face).
+- **Open windows:** tap or swipe the thin line at the bottom of the screen. Drag a card up to close the app.
+- **Quick settings:** tap the top bar.
+- **Lock:** happens when the screen turns off.
+- **Files:** separates Downloads, Media and Documents, extracts `.zip`, `.tar` and `.tar.gz` and compresses to `.zip`.
+- **Installer:** opening a `.spi` shows what it asks for and lets you choose the installation folder.
+- **Gallery:** photos and videos of Shield OS in albums, which are folders inside `Midia`. It imports from the phone and saves copies to it.
+- **Camera:** photos and videos with flash, zoom, tap to focus, timer and grid. The location is never recorded.
+- **Video and Music:** music keeps playing with the screen off.
+- **Apps:** Files, Terminal, Text Editor, Vault, Monitor, Calculator, Gallery, Camera, Video and Music are `.spi` packages (`packages/app-*`) that can be removed and reinstalled in Programs. Shortcuts live in `/usr/share/applications` and code in `/usr/lib/apps`. Programs, Settings and the Installer live in the APK.
 
-Aplicativos com janela só abrem se forem assinados com a chave do projeto, cuja parte pública fica gravada no APK.
+Java apps only open if they are signed with the project key, whose public part is stored in the APK.
 
-A interface roda com a identidade de quem fez login. Ações administrativas pedem a senha, como o `sudo`.
+The interface runs with the identity of whoever logged in. Administrative actions ask for the password, like `sudo`.
 
-No Terminal, `help` lista os comandos e `man security` resume o modelo de segurança. `extract` e `zip` cuidam de arquivos compactados, e `locale pt` ou `locale en` troca o idioma.
+In the Terminal, `help` lists the commands and `man security` summarizes the security model. `extract` and `zip` handle compressed files, and `locale pt` or `locale en` changes the language.
 
-## Chaves de assinatura
+## Signing keys
 
-Rode `tools/create_signing_key.sh` antes da primeira Release. Ele cria a chave do APK e a dos pacotes. Sem a chave fixa do APK, cada build tem outra assinatura, e o Android exige desinstalar o app (perdendo os dados) para atualizar.
+Run `tools/create_signing_key.sh` before the first Release. It creates the key of the APK and the one of the packages. Without the fixed APK key, each build has a different signature, and Android requires uninstalling the app (losing the data) to update it.
 
-## Formato `.spi`
+## `.spi` format
 
 ```
-"SPI1" | versão | flags | manifesto (chave=valor) | payload (arquivo SAR)
-       | SHA-256 de tudo | chave pública Ed25519 | assinatura Ed25519
+"SPI1" | version | flags | manifest (key=value) | payload (SAR archive)
+       | SHA-256 of everything | Ed25519 public key | Ed25519 signature
 ```
 
-Exemplo de manifesto:
+Manifest example:
 
 ```ini
-name=meu-app
+name=my-app
 version=1.0.0
-description=Meu aplicativo
+description=My app
 depends=shield-utils
 permissions=net,sensors
 relocatable=yes
-postinstall=usr/lib/meu-app/postinstall
+postinstall=usr/lib/my-app/postinstall
 ```
 
-Para criar um pacote dentro do Shield OS:
+To create a package inside Shield OS:
 
 ```bash
 spi keygen
 sudo spi trust ~/.spi/signing.pub
-spi build meu-app
-sudo spi install meu-app-1.0.0.spi
+spi build my-app
+sudo spi install my-app-1.0.0.spi
 ```
 
-Com `relocatable=yes`, o pacote pode ir para outra pasta: `sudo spi install --prefix /opt/meu-app meu-app-1.0.0.spi`. Os scripts dele não podem depender de caminhos fixos em `/usr`.
+With `relocatable=yes` the package can go to another folder: `sudo spi install --prefix /opt/my-app my-app-1.0.0.spi`. Its scripts cannot depend on fixed paths in `/usr`.
 
-No PC, use `build/tools/spi-build`.
+On a computer, use `build/tools/spi-build`.
 
-O instalador verifica:
-- **Integridade:** o hash SHA-256 do pacote.
-- **Assinatura:** a assinatura Ed25519, feita por uma chave confiável em `/etc/spi/trusted.d`.
-- **Dependências:** todas precisam estar instaladas.
-- **Caminhos:** o pacote só traz arquivos para `/usr`, `/opt`, `/etc` e `/var/lib`, sem tocar em arquivos protegidos. A parte `/usr` pode ir para a pasta que você escolher.
-- **Conflitos:** nenhum arquivo do sistema ou de outro pacote é sobrescrito.
+The installer checks:
+- **Integrity:** the SHA-256 hash of the package.
+- **Signature:** the Ed25519 signature, made by a trusted key in `/etc/spi/trusted.d`.
+- **Dependencies:** all of them must be installed.
+- **Paths:** the package only brings files to `/usr`, `/opt`, `/etc` and `/var/lib`, without touching protected files. The `/usr` part can go to the folder you choose.
+- **Conflicts:** no file of the system or of another package is overwritten.
 
-Depois de instalado, um programa de pacote que tenha sido modificado não é executado.
+After installation, a package program that was modified does not run.
 
-## Segurança e privacidade
+## Security and privacy
 
-- **Núcleo:**
-  - Jaula de caminhos e permissões Unix (dono, grupo, rwx, sticky bit) checadas em toda chamada.
-  - Senhas com PBKDF2-SHA256 de 100 mil iterações e atraso contra força bruta.
-  - Conta root bloqueada e uso de `sudo` restrito ao grupo `wheel` (contas administradoras).
-  - Biometria ligada a uma chave do Android Keystore. O sistema guarda só o SHA-256 de um código aleatório, e o Cofre continua pedindo a senha.
-- **Auditoria:** `/var/log/audit.log` é escrito só pelo núcleo. Nem o root consegue alterar ou apagar o log.
-- **Cofre:** usa ChaCha20-Poly1305. A chave combina a sua senha com um segredo guardado no **Android Keystore**, então o cofre não abre em outro aparelho. Aberto, o conteúdo fica só na RAM. Ele é trancado ao sair da sessão e ao desligar.
-- **Download inicial:** é a única conexão feita pelo próprio app, só por HTTPS e só para o GitHub.
-- **Rede:** o firewall de saída bloqueia tudo por padrão e só aceita HTTPS. O app não confia em certificados instalados pelo usuário.
+- **Kernel:**
+  - Path jail and Unix permissions (owner, group, rwx, sticky bit) checked on every call.
+  - Passwords with PBKDF2-SHA256, 100 thousand iterations and a delay against brute force.
+  - Locked root account, and `sudo` restricted to the `wheel` group (administrator accounts).
+  - Biometrics tied to an Android Keystore key. The system only keeps the SHA-256 of a random code, and the Vault still asks for its password.
+- **Audit:** `/var/log/audit.log` is written only by the kernel. Not even root can change or delete the log.
+- **Vault:** uses ChaCha20-Poly1305. The key combines your password with a secret kept in the **Android Keystore**, so the vault does not open on another device. While open, the content stays in RAM only. It is locked when the session ends and on shutdown.
+- **Downloads by the app itself:** the system on first launch and after updates, and the official packages you install by name. They use HTTPS and only GitHub.
+- **Network:** the outgoing firewall blocks everything by default and only accepts HTTPS. The app does not trust certificates installed by the user.
 - **Hardware:**
-  - Os interruptores de privacidade valem para todos os programas.
-  - Pacotes só usam rede, sensores, GPS ou vibração com permissão explícita (`perms`).
+  - The privacy switches apply to every program.
+  - Packages only use the network, sensors, GPS or vibration with explicit permission (`perms`).
 - **App:**
-  - `FLAG_SECURE` bloqueia prints e a miniatura em "recentes".
-  - Não há backup na nuvem.
-  - O teclado roda sem sugestões e sem aprendizado.
-  - O histórico do shell nunca vai para o disco.
-- **Integridade:** o zip baixado precisa ter o tamanho e o SHA-256 gravados no APK. Depois o instalador confere cada arquivo contra `/boot/SHA256SUMS`, e `spi verify` confere os pacotes instalados.
+  - `FLAG_SECURE` blocks screenshots and the thumbnail in "recent apps".
+  - There is no cloud backup.
+  - The keyboard works without suggestions and without learning.
+  - The shell history never goes to disk.
+- **Integrity:** the downloaded zip must have the size and SHA-256 stored in the APK. The installer then checks each file against `/boot/SHA256SUMS`, and `spi verify` checks the installed packages.
 
-## Limitações conhecidas
+## Known limitations
 
-- O Shield OS roda dentro do app. Ele não substitui o Android nem dá boot no hardware, e o kernel Linux do Android continua por baixo.
-- Os programas nativos ficam embutidos na `libshieldos.so`. O Android 10+ proíbe executar binários baixados (regra W^X), então os pacotes `.spi` trazem scripts do shell, configurações e dados.
-- O shell é próprio e mais simples que o bash. Ele tem `if`, `while`, `for`, pipes, redirecionamentos, `$(...)` e `$((...))`, mas não tem funções nem `case`.
-- Sensores, GPS e vibração só funcionam no aparelho. Na versão de terminal eles aparecem como indisponíveis.
+- Shield OS runs inside the app. It does not replace Android or boot on the hardware, and the Android Linux kernel is still underneath.
+- Native programs are embedded in `libshieldos.so`. Android 10+ forbids running downloaded binaries (W^X rule), so `.spi` packages bring shell scripts, Shield language apps, settings and data.
+- The shell is its own and simpler than bash. It has `if`, `while`, `for`, pipes, redirections, `$(...)` and `$((...))`, but no functions or `case`.
+- Sensors, GPS and vibration only work on the phone. In the terminal version they appear as unavailable.

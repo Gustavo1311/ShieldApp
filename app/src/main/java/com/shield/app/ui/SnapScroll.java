@@ -4,7 +4,7 @@ import android.content.Context;
 import android.view.MotionEvent;
 import android.widget.HorizontalScrollView;
 
-/** Rolagem horizontal que para sempre em uma pagina inteira. */
+/** Horizontal scrolling that always stops at a whole page. */
 class SnapScroll extends HorizontalScrollView {
     interface Changed { void page(int p); }
 

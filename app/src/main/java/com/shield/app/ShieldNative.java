@@ -1,8 +1,8 @@
 package com.shield.app;
 
 /**
- * Ponte com o nucleo do Shield OS (libshieldos.so, escrito em C/C++).
- * O nucleo roda em threads proprias; a saida do console chega por {@link #onOutput}.
+ * Bridge to the Shield OS kernel (libshieldos.so, written in C/C++).
+ * The kernel runs in its own threads; console output arrives through {@link #onOutput}.
  */
 public final class ShieldNative {
     public static final int POWER_HALT = 1;
@@ -34,7 +34,7 @@ public final class ShieldNative {
         return booted;
     }
 
-    /** Inicia o nucleo. Retorna 0 em caso de sucesso. */
+    /** Starts the kernel. Returns 0 on success. */
     public static synchronized int boot(String rootfs, String data) {
         if (booted) return 0;
         int r = nativeBoot(rootfs, data);
@@ -42,7 +42,7 @@ public final class ShieldNative {
         return r;
     }
 
-    /** Bloqueia ate o sistema desligar. */
+    /** Blocks until the system shuts down. */
     public static int waitForHalt() {
         return nativeWait();
     }
@@ -59,7 +59,7 @@ public final class ShieldNative {
         if (booted) nativeShutdown(mode);
     }
 
-    // ---- chamado pelo nucleo (JNI) ----
+    // ---- called by the kernel (JNI) ----
     @SuppressWarnings("unused")
     static void onOutput(byte[] data) {
         emulator.append(data);
@@ -67,7 +67,7 @@ public final class ShieldNative {
         if (l != null) l.onScreenChanged();
     }
 
-    /** Pedido da interface. Use com.shield.app.ui.Session, que garante a thread certa. */
+    /** Request from the interface. Use com.shield.app.ui.Session, which guarantees the right thread. */
     public static native byte[] nativeSession(byte[][] args);
 
     /** Next window content after version "seen"; empty on timeout, null when the program ended. */

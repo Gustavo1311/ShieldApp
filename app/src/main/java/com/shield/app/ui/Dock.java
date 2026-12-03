@@ -9,7 +9,7 @@ import android.widget.LinearLayout;
 
 import com.shield.app.R;
 
-/** Barra de aplicativos da tela inicial. */
+/** App bar of the home screen. */
 final class Dock extends LinearLayout {
     private final Overview overview;
     private final Shell shell;
@@ -47,7 +47,7 @@ final class Dock extends LinearLayout {
                 new LayoutParams(Ui.dp(52), Ui.dp(52)));
     }
 
-    /** Posicao visivel sob x (coordenada da tela inicial). */
+    /** Visible position under x (home screen coordinate). */
     int indexAt(float x) {
         int n = Math.max(0, getChildCount() - 1);
         return Math.max(0, Math.min(n, (int) ((x - getLeft() - getPaddingLeft()) / Ui.dp(54))));

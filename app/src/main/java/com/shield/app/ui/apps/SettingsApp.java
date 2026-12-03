@@ -148,7 +148,7 @@ public final class SettingsApp extends ShellApp {
                 biometrics(p), form));
     }
 
-    // ---------- digital e rosto ----------
+    // ---------- fingerprint and face ----------
 
     private View biometrics(Page p) {
         if (!Biometric.supported(c, Biometric.STRONG)) return null;
@@ -166,7 +166,7 @@ public final class SettingsApp extends ShellApp {
             Session.call(r -> account(p), "bioset", "", kind, "");
             return;
         }
-        account(p);  // a chave so aparece ligada depois de tudo conferido
+        account(p);  // the switch only looks on after everything was checked
         shell.ask(T.t("Confirme sua senha"), T.t("Qualquer digital ou rosto cadastrado neste celular poderá abrir esta conta."), T.t("Senha"), null, true, T.t("Continuar"), pass ->
                 Session.call(ok -> {
                     if (!ok.ok()) {
@@ -189,7 +189,7 @@ public final class SettingsApp extends ShellApp {
                 }, "unlock", pass));
     }
 
-    // ---------- contas ----------
+    // ---------- accounts ----------
 
     private void accounts(Page reuse) {
         section = null;

@@ -15,8 +15,8 @@ import java.util.ArrayList;
 import java.util.function.BooleanSupplier;
 
 /**
- * Base dos aplicativos: pilha de paginas com barra de titulo.
- * Em tela larga a primeira pagina fica a esquerda e as demais a direita.
+ * Base of the apps: stack of pages with a title bar.
+ * On a wide screen the first page stays on the left and the others on the right.
  */
 public abstract class ShellApp {
     private static final int SPLIT_WIDTH = 720;
@@ -35,14 +35,14 @@ public abstract class ShellApp {
 
     public abstract void start();
 
-    /** Pedido externo, por exemplo um arquivo para abrir. */
+    /** Outside request, for example a file to open. */
     public void open(Object arg) {}
     public void resumed() {}
     public void paused() {}
     public void closed() {}
-    /** Chamado antes de fechar; so continue com ok.run(). */
+    /** Called before closing; only continue with ok.run(). */
     public void confirmClose(Runnable ok) { ok.run(); }
-    /** Refaz a interface depois de mudar o tema. */
+    /** Rebuilds the interface after the theme changes. */
     public void restyle() {
         stack.clear();
         host.removeAllViews();
@@ -58,7 +58,7 @@ public abstract class ShellApp {
         final LinearLayout actions;
         private final View bar;
         public final FrameLayout body;
-        /** Retorna true se a pagina tratou o Voltar sozinha. */
+        /** Returns true if the page handled Back by itself. */
         public BooleanSupplier onBack;
 
         Page(String t) {
@@ -97,7 +97,7 @@ public abstract class ShellApp {
             return this;
         }
 
-        /** Sem barra de titulo, para imagens em tela cheia. */
+        /** Without a title bar, for full screen images. */
         public Page plain(boolean on) {
             bar.setVisibility(on ? View.GONE : View.VISIBLE);
             return this;
@@ -131,7 +131,7 @@ public abstract class ShellApp {
         }
     }
 
-    /** Abre a partir da pagina inicial, trocando o que estava a direita. */
+    /** Opens from the first page, replacing what was on the right. */
     protected void detail(Page p) {
         while (stack.size() > 1) stack.remove(stack.size() - 1);
         push(p);
@@ -143,7 +143,7 @@ public abstract class ShellApp {
         layout();
     }
 
-    /** true se havia para onde voltar. */
+    /** true if there was somewhere to go back to. */
     public boolean back() {
         if (stack.isEmpty()) return false;
         Page p = stack.get(stack.size() - 1);
@@ -185,7 +185,7 @@ public abstract class ShellApp {
         host.addView(split, new FrameLayout.LayoutParams(-1, -1));
     }
 
-    /** Aplicativos de pagina unica devolvem false. */
+    /** Single-page apps return false. */
     protected boolean splits() { return true; }
 
     final class Host extends FrameLayout {

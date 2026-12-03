@@ -8,3 +8,4 @@ app/.cxx/
 app/build/
 shield-data/
 *.key
+__pycache__/

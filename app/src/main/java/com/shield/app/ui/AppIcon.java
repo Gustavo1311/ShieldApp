@@ -9,7 +9,7 @@ import android.graphics.PixelFormat;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
-/** Icone de aplicativo: placa arredondada com base mais escura e um simbolo branco. */
+/** App icon: rounded plate with a darker base and a white symbol. */
 final class AppIcon extends Drawable {
     private final Drawable glyph;
     private final int color;

@@ -3,9 +3,9 @@ package com.shield.app;
 import java.util.ArrayList;
 
 /**
- * Emulador de terminal (subconjunto VT100/xterm): texto UTF-8, cores ANSI de 16 cores,
- * negrito, video inverso, posicionamento de cursor, limpeza de tela/linha e rolagem
- * com historico. Thread-safe: o nucleo escreve, a View le.
+ * Terminal emulator (VT100/xterm subset): UTF-8 text, 16 ANSI colors,
+ * bold, reverse video, cursor positioning, screen/line clearing and scrolling
+ * with history. Thread-safe: the kernel writes, the View reads.
  */
 public final class TerminalEmulator {
     public static final int DEFAULT_FG = 7, DEFAULT_BG = 0;
@@ -41,7 +41,7 @@ public final class TerminalEmulator {
     private boolean bold, inverse, cursorVisible = true;
     private boolean pendingWrap;
 
-    // decodificacao
+    // decoding
     private int utf8Need, utf8Cp;
     private int escState;  // 0 normal, 1 ESC, 2 CSI, 3 OSC
     private final StringBuilder csi = new StringBuilder();
@@ -69,7 +69,7 @@ public final class TerminalEmulator {
     public synchronized boolean cursorVisible() { return cursorVisible; }
     public synchronized int historySize() { return history.size(); }
 
-    /** Linha visivel: indice negativo acessa o historico (-1 = ultima linha que rolou). */
+    /** Visible line: a negative index reads the history (-1 = last line that scrolled away). */
     public synchronized Line line(int row) {
         if (row >= 0) return row < rows ? screen[row] : null;
         int idx = history.size() + row;
@@ -99,7 +99,7 @@ public final class TerminalEmulator {
         cy = Math.min(cy, rows - 1);
     }
 
-    /** Todo o texto (historico + tela), para copiar. */
+    /** All the text (history + screen), for copying. */
     public synchronized String text() {
         StringBuilder sb = new StringBuilder();
         for (Line l : history) appendLine(sb, l);
@@ -113,7 +113,7 @@ public final class TerminalEmulator {
         sb.append(t.toString().replaceAll("\\s+$", "")).append('\n');
     }
 
-    /** Apaga a tela e o historico: outra conta vai usar o terminal. */
+    /** Erases the screen and the history: another account will use the terminal. */
     public synchronized void clear() {
         history.clear();
         reset();
@@ -181,7 +181,7 @@ public final class TerminalEmulator {
     }
 
     private void newline() {
-        cx = 0; // o Shield OS usa \n como nova linha completa
+        cx = 0; // Shield OS uses \n as a full new line
         pendingWrap = false;
         lineFeed();
     }

@@ -12,7 +12,7 @@ import android.widget.TextView;
 
 import com.shield.app.R;
 
-/** Inicio do sistema: download, boot, erros e criacao da primeira conta. */
+/** System startup: download, boot, errors and creation of the first account. */
 final class BootScreen extends ScrollView {
     private final Shell shell;
     private final Ui.Clamp col;
@@ -68,7 +68,7 @@ final class BootScreen extends ScrollView {
         scrollTo(0, 0);
     }
 
-    /** Primeira tela, antes mesmo do download. */
+    /** First screen, even before the download. */
     void language(Runnable next) {
         Context c = getContext();
         step(1, "Idioma / Language", "Escolha o idioma do sistema.\nChoose the system language.");

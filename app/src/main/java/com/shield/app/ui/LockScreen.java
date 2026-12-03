@@ -15,7 +15,7 @@ import com.shield.app.hal.Biometric;
 import java.text.DateFormat;
 import java.util.Date;
 
-/** Tela de bloqueio: relogio; deslizar ou tocar revela a senha. */
+/** Lock screen: clock; swiping or tapping reveals the password. */
 final class LockScreen extends FrameLayout {
     private final Shell shell;
     private final TextView time, date, message;
@@ -98,7 +98,7 @@ final class LockScreen extends FrameLayout {
         return p;
     }
 
-    /** Botao sobre o papel de parede: branco em qualquer tema. */
+    /** Button over the wallpaper: white in any theme. */
     private static TextView light(TextView b) {
         b.setTextColor(Color.WHITE);
         b.setPadding(Ui.dp(6), Ui.dp(8), Ui.dp(6), Ui.dp(8));
@@ -122,7 +122,7 @@ final class LockScreen extends FrameLayout {
         else shell.showKeyboard(pass);
     }
 
-    /** Tipo de biometria que vale agora, ou null. O rosto menos seguro nao inicia uma sessao. */
+    /** Kind of biometrics valid now, or null. The less secure face does not start a session. */
     private String biometric() {
         if (shell.loggedIn && Biometric.on(getContext(), user, Biometric.WEAK)) return Biometric.WEAK;
         return Biometric.on(getContext(), user, Biometric.STRONG) ? Biometric.STRONG : null;
@@ -149,12 +149,12 @@ final class LockScreen extends FrameLayout {
             shell.unlocked(user);
             return;
         }
-        // o sistema nao conhece mais este codigo
+        // the system no longer knows this code
         for (String k : new String[] {Biometric.STRONG, Biometric.WEAK}) Biometric.forget(getContext(), user, k);
         message.setText(T.t("Não reconhecido. Entre com a senha."));
     }
 
-    /** Voltar: some com a senha e mostra o relogio. */
+    /** Back: hides the password and shows the clock. */
     void back() {
         if (auth.getVisibility() != VISIBLE) return;
         shell.hideKeyboard();

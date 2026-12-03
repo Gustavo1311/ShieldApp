@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nada do Shield OS vai para backup na nuvem nem para transferencia entre aparelhos. -->
+<!-- Nothing of Shield OS goes to cloud backup or to transfers between devices. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" />

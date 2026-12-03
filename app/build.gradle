@@ -24,8 +24,8 @@ android {
         }
     }
 
-    // chave fixa (Secrets do repositorio): sem ela cada build teria outra assinatura
-    // e o Android recusaria atualizar o app por cima
+    // fixed key (repository Secrets): without it each build would have another signature
+    // and Android would refuse to update the app
     def keystore = System.getenv('SHIELD_KEYSTORE')
     signingConfigs {
         if (keystore) {
@@ -64,9 +64,9 @@ android {
     }
 }
 
-// O shieldos.zip NAO vai dentro do APK: o app baixa da pagina de Releases do GitHub
-// no primeiro uso. O APK leva so a URL e o SHA-256 esperado (assets/rootfs.info),
-// entao um zip diferente ou adulterado e recusado.
+// shieldos.zip does NOT go inside the APK: the app downloads it from the GitHub Releases page
+// on first use. The APK only carries the URL and the expected SHA-256 (assets/rootfs.info),
+// so a different or tampered zip is refused.
 def rootfsRepo = project.findProperty('rootfsRepo') ?: 'Gustavo1311/ShieldApp'
 def rootfsTag = project.findProperty('rootfsTag') ?: 'local'
 def rootfsUrl = "https://github.com/${rootfsRepo}/releases/download/${rootfsTag}/shieldos.zip"
@@ -77,9 +77,9 @@ android.sourceSets.main.assets.srcDir(rootfsInfoDir)
 
 def appsDir = layout.buildDirectory.dir('apps').get().asFile
 
-// Aplicativos com janela: compilados contra o app, mas entregues como pacotes .spi
+// Apps with a window: compiled against the app, but delivered as .spi packages
 tasks.register('compileApps', Exec) {
-    description = 'Compila packages/app-*/src em arquivos .dex'
+    description = 'Compiles packages/*/src into .dex files'
     def base = tasks.named('compileReleaseJavaWithJavac', JavaCompile)
     dependsOn base
     workingDir rootProject.projectDir
@@ -95,7 +95,7 @@ tasks.register('compileApps', Exec) {
 }
 
 tasks.register('packRootfs', Exec) {
-    description = 'Gera o shieldos.zip e o rootfs.info (URL, SHA-256 e chave dos aplicativos) embutido no APK'
+    description = 'Creates shieldos.zip and the rootfs.info (URL, SHA-256 and app key) embedded in the APK'
     dependsOn 'compileApps'
     def number = (project.findProperty('buildNumber') ?: '0').toString()
     workingDir rootProject.projectDir
@@ -112,5 +112,5 @@ tasks.register('packRootfs', Exec) {
     outputs.file(rootfsZip)
     outputs.dir(rootfsInfoDir)
 }
-// o sistema precisa das classes do app ja compiladas e tem de ficar pronto antes dos assets
+// the system needs the compiled app classes and has to be ready before the assets
 tasks.matching { it.name ==~ /merge(Debug|Release)Assets/ }.configureEach { dependsOn 'packRootfs' }

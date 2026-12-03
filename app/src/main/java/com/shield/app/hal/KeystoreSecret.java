@@ -16,10 +16,10 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * Segredo de 32 bytes ligado a este aparelho.
- * Fica cifrado (AES-256-GCM) por uma chave que nunca sai do Android Keystore
- * (hardware/StrongBox quando disponivel). O nucleo deriva dele a chave do cofre,
- * entao o arquivo do cofre copiado para outro aparelho nao pode ser aberto.
+ * 32 byte secret tied to this device.
+ * It is encrypted (AES-256-GCM) by a key that never leaves the Android Keystore
+ * (hardware/StrongBox when available). The kernel derives the vault key from it,
+ * so a vault file copied to another device cannot be opened.
  */
 final class KeystoreSecret {
     private static final String ALIAS = "shield_device_master";

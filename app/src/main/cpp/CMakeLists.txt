@@ -15,7 +15,7 @@ target_include_directories(shieldos PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/kernel
     ${CMAKE_CURRENT_SOURCE_DIR}/userland)
 
-# endurecimento: canario de pilha, FORTIFY, RELRO completo e paginas de 16 KB (Android 15+)
+# hardening: stack canary, FORTIFY, full RELRO and 16 KB pages (Android 15+)
 target_compile_options(shieldos PRIVATE -Wall -Wno-unused-parameter -Wno-format-truncation
     -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fvisibility=hidden)
 target_link_options(shieldos PRIVATE -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,-z,max-page-size=16384)

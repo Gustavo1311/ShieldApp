@@ -30,10 +30,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * HAL do Shield OS: acesso ao hardware do Android.
- * Estes metodos estaticos sao chamados pelo nucleo via JNI (threads do nucleo).
- * O nucleo ja aplicou as regras de privacidade e de permissao por pacote antes
- * de chegar aqui; esta camada so fala com o Android.
+ * Shield OS HAL: access to the Android hardware.
+ * These static methods are called by the kernel through JNI (kernel threads).
+ * The kernel already applied the privacy rules and the package permissions before
+ * getting here; this layer only talks to Android.
  */
 public final class Hal {
     public interface PermissionRequester {
@@ -61,7 +61,7 @@ public final class Hal {
         requester = r;
     }
 
-    // ---------------- bateria ----------------
+    // ---------------- battery ----------------
     public static int[] battery() {
         Intent i = ctx.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (i == null) return null;
@@ -74,8 +74,8 @@ public final class Hal {
         return new int[] {pct, charging ? 1 : 0, temp};
     }
 
-    // ---------------- sensores ----------------
-    /** Le uma amostra do sensor e desliga em seguida (nada fica escutando em segundo plano). */
+    // ---------------- sensors ----------------
+    /** Reads one sample of the sensor and turns it off right after (nothing keeps listening in the background). */
     public static float[] sensor(int type) {
         int androidType;
         switch (type) {
@@ -115,8 +115,8 @@ public final class Hal {
         return result.get();
     }
 
-    // ---------------- localizacao ----------------
-    /** null = indisponivel; array vazio = permissao do Android ainda nao concedida. */
+    // ---------------- location ----------------
+    /** null = unavailable; empty array = Android permission not granted yet. */
     public static double[] location() {
         boolean fine = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         boolean coarse = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
@@ -151,7 +151,7 @@ public final class Hal {
         return new double[] {best.getLatitude(), best.getLongitude(), best.getAccuracy()};
     }
 
-    // ---------------- vibracao ----------------
+    // ---------------- vibration ----------------
     public static boolean vibrate(int ms) {
         Vibrator v = (Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);
         if (v == null || !v.hasVibrator()) return false;
@@ -159,7 +159,7 @@ public final class Hal {
         return true;
     }
 
-    // ---------------- informacoes do aparelho ----------------
+    // ---------------- device information ----------------
     public static String deviceInfo() {
         return "model=" + Build.MODEL + "\n"
                 + "manufacturer=" + Build.MANUFACTURER + "\n"
@@ -168,23 +168,23 @@ public final class Hal {
                 + "hardware=" + Build.HARDWARE + "\n";
     }
 
-    // ---------------- entropia ----------------
+    // ---------------- entropy ----------------
     public static byte[] random(int n) {
         byte[] b = new byte[n];
         rng.nextBytes(b);
         return b;
     }
 
-    // ---------------- rede ----------------
-    /** Chamado so depois que o firewall do nucleo liberou a URL. */
+    // ---------------- network ----------------
+    /** Only called after the kernel firewall allowed the URL. */
     public static byte[] fetch(String url) {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(15000);
             c.setReadTimeout(20000);
-            c.setInstanceFollowRedirects(false); // redirecionamento nao pode driblar o firewall
-            c.setRequestProperty("User-Agent", "ShieldOS/1.0"); // sem dados do aparelho
+            c.setInstanceFollowRedirects(false); // a redirect cannot get around the firewall
+            c.setRequestProperty("User-Agent", "ShieldOS/1.0"); // no device data
             c.setRequestProperty("Accept", "*/*");
             int code = c.getResponseCode();
             InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
@@ -243,7 +243,7 @@ public final class Hal {
         return (byte[]) c.getMethod("run", byte[].class).invoke(null, (Object) request);
     }
 
-    // ---------------- segredo do aparelho ----------------
+    // ---------------- device secret ----------------
     public static byte[] deviceSecret() {
         try {
             return KeystoreSecret.get(ctx);

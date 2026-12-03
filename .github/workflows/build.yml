@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 70
     env:
-      # cada build gera uma Release propria; o APK baixa o shieldos.zip desta Release
+      # each build creates its own Release; the APK downloads the shieldos.zip of that Release
       ROOTFS_TAG: build-${{ github.run_number }}
     steps:
       - name: Checkout
@@ -30,10 +30,10 @@ jobs:
         with:
           packages: 'platform-tools'
 
-      - name: SDK, NDK e CMake
+      - name: SDK, NDK and CMake
         run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
-      - name: Testes do nucleo (host)
+      - name: Kernel tests (host)
         run: |
           sudo apt-get install -y zlib1g-dev > /dev/null
           pip install -q --break-system-packages imageio-ffmpeg
@@ -46,7 +46,7 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Compilar APK
+      - name: Build the APK
         env:
           KEYSTORE_B64: ${{ secrets.SHIELD_KEYSTORE_B64 }}
           SPI_KEY: ${{ secrets.SHIELD_SPI_KEY }}
@@ -59,11 +59,11 @@ jobs:
           if [ -n "$SPI_KEY" ]; then
             mkdir -p build/keys && printf '%s\n' "$SPI_KEY" > build/keys/shield-official.key
           elif [ "$GITHUB_REF" = refs/heads/main ]; then
-            echo "Falta o Secret SHIELD_SPI_KEY: rode tools/create_signing_key.sh"; exit 1
+            echo "Missing Secret SHIELD_SPI_KEY: run tools/create_signing_key.sh"; exit 1
           fi
           gradle --no-daemon assembleDebug assembleRelease -PbuildNumber="${{ github.run_number }}" -ProotfsTag="$ROOTFS_TAG" -ProotfsRepo="${{ github.repository }}"
 
-      - name: Preparar arquivos
+      - name: Prepare files
         run: |
           mkdir -p dist
           cp app/build/rootfs/shieldos.zip app/build/rootfs/packages/*.spi dist/
@@ -71,13 +71,13 @@ jobs:
           cat app/build/generated/rootfsInfo/rootfs.info
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "dist/ShieldApp-$ROOTFS_TAG.apk" | grep SHA-256
 
-      - name: Permitir KVM
+      - name: Allow KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Testar a interface no emulador Android
+      - name: Test the interface on the Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -87,22 +87,22 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           script: python3 tests/ui_test.py app/build/outputs/apk/debug/app-debug.apk app/build/rootfs/shieldos.zip shots app/build/outputs/apk/release/app-release.apk
 
-      - name: Guardar capturas de tela
+      - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: capturas
+          name: screenshots
           path: shots
           if-no-files-found: ignore
 
-      - name: Publicar artefatos
+      - name: Publish artifacts
         uses: actions/upload-artifact@v4
         with:
           name: shield-app
           path: dist/*
           if-no-files-found: error
 
-      - name: Criar Release (zip baixado pelo app + APK)
+      - name: Create Release (zip downloaded by the app + APK)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -110,4 +110,4 @@ jobs:
           gh release create "$ROOTFS_TAG" dist/* \
             --title "Shield App ($ROOTFS_TAG)" \
             --latest \
-            --notes "Instale o ShieldApp-$ROOTFS_TAG.apk. Na primeira abertura o app baixa o shieldos.zip desta Release e confere o SHA-256 gravado no APK: $(sha256sum dist/shieldos.zip | cut -d' ' -f1)"
+            --notes "Install ShieldApp-$ROOTFS_TAG.apk. On first launch the app downloads shieldos.zip from this Release and checks the SHA-256 stored in the APK: $(sha256sum dist/shieldos.zip | cut -d' ' -f1). The .spi files are the developer tools, downloaded inside Shield OS with: sudo spi install shield-tools"

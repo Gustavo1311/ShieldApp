@@ -7,7 +7,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Shader;
 
-/** Papeis de parede desenhados em codigo: colinas em camadas sobre um ceu em degrade. */
+/** Wallpapers drawn in code: layered hills over a gradient sky. */
 final class Wallpaper {
     private static final int[][] SETS = {
             {0xFF241F3D, 0xFF613583, 0xFFC061CB, 0xFF1A5FB4},
@@ -20,7 +20,7 @@ final class Wallpaper {
 
     static Bitmap render(int which, int w, int h) {
         int[] s = SETS[Math.floorMod(which, SETS.length)];
-        // metade da resolucao: as formas sao suaves e economiza memoria
+        // half the resolution: the shapes are soft and it saves memory
         int bw = Math.max(1, w / 2), bh = Math.max(1, h / 2);
         Bitmap b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);

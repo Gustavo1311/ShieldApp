@@ -25,7 +25,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** Componentes compartilhados: listas em cartoes, botoes, interruptores e campos. */
+/** Shared components: card lists, buttons, switches and fields. */
 public final class Ui {
     private Ui() {}
 
@@ -73,7 +73,7 @@ public final class Ui {
         return i;
     }
 
-    /** Botao so com icone; alvo de toque de 48dp. */
+    /** Icon-only button; 48dp touch target. */
     public static ImageView iconButton(Context c, int res, String desc, int color, View.OnClickListener l) {
         ImageView i = icon(c, res, color, 48);
         i.setPadding(dp(14), dp(14), dp(14), dp(14));
@@ -106,7 +106,7 @@ public final class Ui {
         e.setHintTextColor(Theme.dim());
         e.setSingleLine(true);
         e.setInputType(InputType.TYPE_CLASS_TEXT | (password ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
-        e.setTypeface(Typeface.DEFAULT);  // o Android troca a fonte em campos de senha
+        e.setTypeface(Typeface.DEFAULT);  // Android changes the font in password fields
         e.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         e.setPadding(dp(14), dp(12), dp(14), dp(12));
         e.setMinHeight(dp(48));
@@ -126,7 +126,7 @@ public final class Ui {
         return p;
     }
 
-    /** Coluna que nunca passa de uma largura confortavel. */
+    /** Column that never goes beyond a comfortable width. */
     public static class Clamp extends LinearLayout {
         private final int max;
 
@@ -143,7 +143,7 @@ public final class Ui {
         }
     }
 
-    /** Pagina rolavel com os grupos empilhados. */
+    /** Scrollable page with the groups stacked. */
     public static ScrollView page(Context c, View... items) {
         ScrollView s = new ScrollView(c);
         s.setFillViewport(true);
@@ -155,7 +155,7 @@ public final class Ui {
         return s;
     }
 
-    /** Estado vazio ou de carregamento. */
+    /** Empty or loading state. */
     public static View status(Context c, int icon, String title, String body) {
         LinearLayout l = column(c);
         l.setGravity(Gravity.CENTER);
@@ -170,7 +170,7 @@ public final class Ui {
         return l;
     }
 
-    /** Lista em cartao, com titulo opcional. */
+    /** Card list, with an optional title. */
     public static class Group extends LinearLayout {
         private final LinearLayout box;
 
@@ -207,7 +207,7 @@ public final class Ui {
         public void clear() { box.removeAllViews(); }
     }
 
-    /** Linha de lista: icone, titulo, subtitulo e um elemento a direita. */
+    /** List row: icon, title, subtitle and an element on the right. */
     public static LinearLayout row(Context c, int icon, String title, String sub, View suffix, View.OnClickListener l) {
         LinearLayout r = new LinearLayout(c);
         r.setGravity(Gravity.CENTER_VERTICAL);
@@ -293,7 +293,7 @@ public final class Ui {
         }
     }
 
-    /** Escolha da cor de destaque. */
+    /** Choice of the accent color. */
     public static View accents(Context c, Runnable changed) {
         LinearLayout grid = column(c);
         grid.setPadding(dp(8), dp(8), dp(8), dp(8));
@@ -322,7 +322,7 @@ public final class Ui {
         return grid;
     }
 
-    /** Barra de nivel (memoria, disco, progresso). */
+    /** Level bar (memory, disk, progress). */
     public static final class Level extends View {
         private float value;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
