@@ -70,15 +70,17 @@ O app abre numa interface gráfica para celular inspirada no GNOME. Na primeira 
 - **Visão geral:** toque ou deslize a barra inferior para ver janelas, busca e aplicativos. Arraste um cartão para cima para fechar o app.
 - **Configurações rápidas:** toque na barra superior.
 - **Bloqueio:** acontece quando a tela apaga.
-- **Aplicativos:** Arquivos, Terminal, Programas, Configurações, Editor de Texto, Cofre, Monitor e Calculadora.
+- **Aplicativos:** Arquivos, Terminal, Editor de Texto, Cofre, Monitor e Calculadora são pacotes `.spi` (`packages/app-*`), que dá para remover e reinstalar em Programas. Os atalhos ficam em `/usr/share/applications` e o código em `/usr/lib/apps`. Programas e Configurações ficam no APK.
+
+Aplicativos com janela só abrem se forem assinados com a chave do projeto, cuja parte pública fica gravada no APK.
 
 A interface roda com a identidade de quem fez login. Ações administrativas pedem a senha, como o `sudo`.
 
 No Terminal, `help` lista os comandos e `man security` resume o modelo de segurança.
 
-## Assinatura do APK
+## Chaves de assinatura
 
-Rode `tools/create_signing_key.sh` uma vez, antes da primeira Release. Sem a chave fixa, cada build tem outra assinatura, e o Android exige desinstalar o app (perdendo os dados) para atualizar.
+Rode `tools/create_signing_key.sh` antes da primeira Release. Ele cria a chave do APK e a dos pacotes. Sem a chave fixa do APK, cada build tem outra assinatura, e o Android exige desinstalar o app (perdendo os dados) para atualizar.
 
 ## Formato `.spi`
 
