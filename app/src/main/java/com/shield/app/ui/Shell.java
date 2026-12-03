@@ -863,7 +863,7 @@ public final class Shell extends FrameLayout {
             Context c = getContext();
             c.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     android.net.Uri.parse("package:" + c.getPackageName())));
-        }, 2200);
+        }, 3000);
     }
 
     public void showKeyboard(View v) {

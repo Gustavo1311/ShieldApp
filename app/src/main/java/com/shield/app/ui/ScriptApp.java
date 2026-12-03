@@ -1,5 +1,6 @@
 package com.shield.app.ui;
 
+import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -168,9 +169,7 @@ final class ScriptApp extends ShellApp {
 
     private static LinearLayout.LayoutParams params(Item parent, Item x) {
         if (!parent.type.equals("row")) return Ui.wide(x.type.equals("title") || x.type.equals("text") ? 8 : 10);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        p.setMargins(Ui.dp(4), 0, Ui.dp(4), 0);
-        return p;
+        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
     }
 
     private void fill(Item x) {
@@ -207,6 +206,10 @@ final class ScriptApp extends ShellApp {
             case "row":
                 x.box = new LinearLayout(c);
                 x.box.setGravity(Gravity.CENTER_VERTICAL);
+                GradientDrawable gap = new GradientDrawable();
+                gap.setSize(Ui.dp(10), 0);
+                x.box.setDividerDrawable(gap);
+                x.box.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
                 return x.box;
             case "space": {
                 View v = new View(c);

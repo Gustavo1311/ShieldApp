@@ -236,11 +236,13 @@ def permissions(*refuse):
 
 def refused(what):
     """A refused permission shows a message at the bottom center, then the phone settings."""
+    time.sleep(0.5)
+    open(f"{shots}/refused-{what}.png", "wb").write(adb("exec-out", "screencap", "-p"))
     n = find(f"Permissão recusada: {what}. Abrindo as configurações do celular…", 6)
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
-    need(abs((x1 + x2) / 2 - 540) < 12 and y1 > 1800, f"message is not at the bottom center: {n.get('bounds')}")
-    shot("permission-refused")
-    time.sleep(3)
+    floor = 1200 if what == "localização" else 1800  # above the keyboard of the Terminal
+    need(abs((x1 + x2) / 2 - 540) < 12 and y1 > floor, f"message is not at the bottom center: {n.get('bounds')}")
+    time.sleep(4)
     need(b"com.android.settings" in adb("shell", "dumpsys activity activities | grep -i resumedactivity"), "phone settings did not open")
     shot("phone-settings")
 
