@@ -121,6 +121,15 @@ def app(name):
     tap(name)
 
 
+def scroll(t):
+    time.sleep(1.5)
+    for _ in range(6):
+        if on_screen(t):
+            return
+        swipe(540, 1700, 540, 900)
+    find(t, 1)
+
+
 def center(t):
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", find(t).get("bounds")))
     return (x1 + x2) // 2, (y1 + y2) // 2
@@ -405,12 +414,15 @@ step("terminal na mesma sessao")
 
 # ---------- instalador ----------
 app("Programas")
+scroll("hello-shield")
 tap("hello-shield")
 tap("Remover")
 find("Remover hello-shield?")
 tap("Remover")
 confirm_password()
-find("Disponíveis")
+time.sleep(3)
+scroll("Disponíveis")
+scroll("hello-shield")
 tap("hello-shield")
 tap("Instalar")
 find("Assinatura confiável")
@@ -434,6 +446,7 @@ shot("programa-em-outra-pasta")
 step("instalador pergunta a pasta e o programa abre dela")
 
 app("Programas")
+scroll("shield-utils")
 tap("shield-utils")
 find("Permissões")
 tap("Sensores")
@@ -520,7 +533,8 @@ find("Cofre trancado")
 step("dados e barra preservados, cofre trancado apos reiniciar")
 
 app("Programas")
-find("Disponíveis")
+scroll("Disponíveis")
+scroll("Calculadora")
 tap("Calculadora")
 tap("Instalar")
 tap("Continuar")
