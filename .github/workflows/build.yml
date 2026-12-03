@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     env:
       # cada build gera uma Release propria; o APK baixa o shieldos.zip desta Release
       ROOTFS_TAG: build-${{ github.run_number }}
@@ -35,8 +35,8 @@ jobs:
 
       - name: Testes do nucleo (host)
         run: |
-          sudo apt-get update -q > /dev/null
-          sudo apt-get install -y zlib1g-dev ffmpeg > /dev/null
+          sudo apt-get install -y zlib1g-dev > /dev/null
+          pip install -q --break-system-packages imageio-ffmpeg
           cmake -S host -B build/host -DCMAKE_BUILD_TYPE=RelWithDebInfo
           cmake --build build/host -j"$(nproc)"
           ctest --test-dir build/host --output-on-failure

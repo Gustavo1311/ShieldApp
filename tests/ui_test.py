@@ -2,6 +2,7 @@
 """Percorre a interface do Shield OS num emulador Android e salva capturas.
 Uso: ui_test.py <app-debug.apk> <shieldos.zip> <pasta_capturas> <app-release.apk>"""
 import os, re, subprocess, sys, time, urllib.request, zipfile
+import imageio_ffmpeg
 import xml.etree.ElementTree as ET
 
 apk, rootfs, shots, release = sys.argv[1:5]
@@ -314,7 +315,7 @@ step("bloqueio recusa senha errada e aceita a certa")
 
 # ---------- fotos, videos e musicas ----------
 def make(*a):
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *a], check=True)
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", *a], check=True)
 
 
 def playing():
@@ -465,9 +466,8 @@ time.sleep(4)
 vids = [f for f in saved() if f.endswith(".mp4")]
 need(len(vids) == 1, f"video nao foi salvo: {saved()}")
 adb("pull", f"{PHOTOS}/{vids[0]}", "/tmp/gravado.mp4", check=True)
-probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type:format=duration", "-of", "csv=p=0", "/tmp/gravado.mp4"], capture_output=True, text=True).stdout
-print("video gravado:", probe.split())
-need("video" in probe and "audio" in probe, "video sem imagem ou som")
+probe = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-i", "/tmp/gravado.mp4"], capture_output=True, text=True).stderr
+need("Video:" in probe and "Audio:" in probe, "video sem imagem ou som: " + probe[-600:])
 
 
 def camera_open():
