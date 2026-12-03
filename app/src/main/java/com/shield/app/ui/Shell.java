@@ -101,6 +101,7 @@ public final class Shell extends FrameLayout {
         platform = p;
         setWillNotDraw(false);
         setFocusableInTouchMode(true);
+        setDefaultFocusHighlightEnabled(false);  // senao um teclado fisico clareia a tela inteira
         barHeight = Ui.dp(36);
         baseEntries();
 
