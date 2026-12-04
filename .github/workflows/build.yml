@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Java 17
         uses: actions/setup-java@v4
@@ -66,7 +68,7 @@ jobs:
       - name: Prepare files
         run: |
           mkdir -p dist
-          cp app/build/rootfs/shieldos.zip app/build/rootfs/packages/*.spi dist/
+          cp app/build/rootfs/shieldos.zip app/build/rootfs/packages/* dist/
           cp app/build/outputs/apk/release/app-release.apk "dist/ShieldApp-$ROOTFS_TAG.apk"
           cat app/build/generated/rootfsInfo/rootfs.info
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "dist/ShieldApp-$ROOTFS_TAG.apk" | grep SHA-256
@@ -110,4 +112,4 @@ jobs:
           gh release create "$ROOTFS_TAG" dist/* \
             --title "Shield App ($ROOTFS_TAG)" \
             --latest \
-            --notes "Install ShieldApp-$ROOTFS_TAG.apk. On first launch the app downloads shieldos.zip from this Release and checks the SHA-256 stored in the APK: $(sha256sum dist/shieldos.zip | cut -d' ' -f1). The .spi files are the developer tools, downloaded inside Shield OS with: sudo spi install shield-tools"
+            --notes "Install ShieldApp-$ROOTFS_TAG.apk. On first launch the app downloads shieldos.zip from this Release and checks the SHA-256 stored in the APK: $(sha256sum dist/shieldos.zip | cut -d' ' -f1). The .spi files are the packages Shield OS downloads with: spi install <name>"

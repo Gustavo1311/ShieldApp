@@ -128,10 +128,10 @@ public final class InstallerApp extends ShellApp {
     }
 
     private void install() {
-        List<String> a = new ArrayList<>(Arrays.asList("spi", "install", "--prefix", prefix()));
+        List<String> a = new ArrayList<>(Arrays.asList("install", "--prefix", prefix()));
         if (p[INSTALLED].equals(p[VERSION])) a.add("--reinstall");
         a.add(file);
-        shell.admin(T.t("Para instalar o programa."), r -> {
+        shell.spi(T.t("Para instalar o programa."), r -> {
             if (r.status == Session.EACCES) return;  // canceled or wrong password: stays on the choice
             Page end = page(T.t("Instalador"));
             if (!r.ok()) {

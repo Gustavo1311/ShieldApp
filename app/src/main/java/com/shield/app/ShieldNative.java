@@ -13,17 +13,23 @@ public final class ShieldNative {
     }
 
     public interface Listener {
-        void onScreenChanged();
+        void onScreenChanged(int tab);
     }
 
     private static volatile Listener listener;
     private static volatile boolean booted;
-    private static final TerminalEmulator emulator = new TerminalEmulator(80, 24);
+    /** Tabs the Terminal can have: each one is a console of the kernel (KTTYS). */
+    public static final int TABS = 8;
+    private static final TerminalEmulator[] emulators = new TerminalEmulator[TABS];
+
+    static {
+        for (int i = 0; i < TABS; i++) emulators[i] = new TerminalEmulator(80, 24);
+    }
 
     private ShieldNative() {}
 
-    public static TerminalEmulator emulator() {
-        return emulator;
+    public static TerminalEmulator emulator(int tab) {
+        return emulators[tab];
     }
 
     public static void setListener(Listener l) {
@@ -47,12 +53,12 @@ public final class ShieldNative {
         return nativeWait();
     }
 
-    public static void input(byte[] data) {
-        if (booted && data.length > 0) nativeInput(data);
+    public static void input(int tab, byte[] data) {
+        if (booted && data.length > 0) nativeInput(tab, data);
     }
 
-    public static void resize(int cols, int rows) {
-        if (booted) nativeResize(cols, rows);
+    public static void resize(int tab, int cols, int rows) {
+        if (booted) nativeResize(tab, cols, rows);
     }
 
     public static void shutdown(int mode) {
@@ -61,10 +67,10 @@ public final class ShieldNative {
 
     // ---- called by the kernel (JNI) ----
     @SuppressWarnings("unused")
-    static void onOutput(byte[] data) {
-        emulator.append(data);
+    static void onOutput(int tab, byte[] data) {
+        emulators[tab].append(data);
         Listener l = listener;
-        if (l != null) l.onScreenChanged();
+        if (l != null) l.onScreenChanged(tab);
     }
 
     /** Request from the interface. Use com.shield.app.ui.Session, which guarantees the right thread. */
@@ -76,7 +82,7 @@ public final class ShieldNative {
 
     private static native int nativeBoot(String rootfs, String data);
     private static native int nativeWait();
-    private static native void nativeInput(byte[] data);
-    private static native void nativeResize(int cols, int rows);
+    private static native void nativeInput(int tab, byte[] data);
+    private static native void nativeResize(int tab, int cols, int rows);
     private static native void nativeShutdown(int mode);
 }

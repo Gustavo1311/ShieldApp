@@ -149,7 +149,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
                 a.shell.appKey(key);
                 Hal.setOfficial(key, new Hal.Official() {
                     @Override
-                    public byte[] download(String name) throws IOException { return RootfsInstaller.fetchPackage(app, base, name); }
+                    public byte[] download(String name, int build) throws IOException { return RootfsInstaller.fetchPackage(app, base, name, build); }
 
                     @Override
                     public void openWindow(String path) { onUi(m -> m.shell.openProgram(path)); }

@@ -61,7 +61,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     if (!n || !h) return JNI_ERR;
     g_native = (jclass)e->NewGlobalRef(n);
     g_hal = (jclass)e->NewGlobalRef(h);
-    m_onOutput = e->GetStaticMethodID(g_native, "onOutput", "([B)V");
+    m_onOutput = e->GetStaticMethodID(g_native, "onOutput", "(I[B)V");
     m_battery = e->GetStaticMethodID(g_hal, "battery", "()[I");
     m_sensor = e->GetStaticMethodID(g_hal, "sensor", "(I)[F");
     m_location = e->GetStaticMethodID(g_hal, "location", "()[D");
@@ -70,7 +70,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     m_random = e->GetStaticMethodID(g_hal, "random", "(I)[B");
     m_fetch = e->GetStaticMethodID(g_hal, "fetch", "(Ljava/lang/String;)[B");
     m_secret = e->GetStaticMethodID(g_hal, "deviceSecret", "()[B");
-    m_package = e->GetStaticMethodID(g_hal, "officialPackage", "(Ljava/lang/String;)[B");
+    m_package = e->GetStaticMethodID(g_hal, "officialPackage", "(Ljava/lang/String;I)[B");
     m_tool = e->GetStaticMethodID(g_hal, "tool", "([B[B)[B");
     m_appKey = e->GetStaticMethodID(g_hal, "appKey", "()Ljava/lang/String;");
     m_open = e->GetStaticMethodID(g_hal, "openWindow", "(Ljava/lang/String;)V");
@@ -93,15 +93,15 @@ extern "C" JNIEXPORT jint JNICALL Java_com_shield_app_ShieldNative_nativeBoot(JN
 
 extern "C" JNIEXPORT jint JNICALL Java_com_shield_app_ShieldNative_nativeWait(JNIEnv *, jclass) { return kernel_wait(); }
 
-extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_nativeInput(JNIEnv *e, jclass, jbyteArray data) {
+extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_nativeInput(JNIEnv *e, jclass, jint tty, jbyteArray data) {
     jsize n = e->GetArrayLength(data);
     jbyte *b = e->GetByteArrayElements(data, nullptr);
-    console_input((const char *)b, (size_t)n);
+    tty_input(tty, (const char *)b, (size_t)n);
     e->ReleaseByteArrayElements(data, b, JNI_ABORT);
 }
 
-extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_nativeResize(JNIEnv *, jclass, jint cols, jint rows) {
-    console_set_size(cols, rows);
+extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_nativeResize(JNIEnv *, jclass, jint tty, jint cols, jint rows) {
+    tty_set_size(tty, cols, rows);
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_nativeShutdown(JNIEnv *, jclass, jint mode) {
@@ -148,13 +148,13 @@ extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_windowEvent(J
 
 // ---------------- HAL ----------------
 
-extern "C" void hal_console_output(const char *data, size_t n) {
+extern "C" void hal_console_output(int tty, const char *data, size_t n) {
     JNIEnv *e = env();
     if (!e) return;
     jbyteArray arr = e->NewByteArray((jsize)n);
     if (!arr) return;
     e->SetByteArrayRegion(arr, 0, (jsize)n, (const jbyte *)data);
-    e->CallStaticVoidMethod(g_native, m_onOutput, arr);
+    e->CallStaticVoidMethod(g_native, m_onOutput, (jint)tty, arr);
     check_exc(e);
     e->DeleteLocalRef(arr);
 }
@@ -259,7 +259,15 @@ static int fetch_with(jmethodID m, const char *arg, char **out, size_t *len) {
 
 extern "C" int hal_net_fetch(const char *url, char **out, size_t *len) { return fetch_with(m_fetch, url, out, len); }
 
-extern "C" int hal_pkg_fetch(const char *name, char **out, size_t *len) { return fetch_with(m_package, name, out, len); }
+extern "C" int hal_pkg_fetch(const char *name, int build, char **out, size_t *len) {
+    JNIEnv *e = env();
+    if (!e) return -ENODEV;
+    jstring s = e->NewStringUTF(name);
+    jbyteArray a = (jbyteArray)e->CallStaticObjectMethod(g_hal, m_package, s, (jint)build);
+    int r = take(e, a, out, len);
+    e->DeleteLocalRef(s);
+    return r;
+}
 
 extern "C" int hal_tool_run(const char *dex, size_t n, const char *req, size_t rn, char **out, size_t *len) {
     JNIEnv *e = env();

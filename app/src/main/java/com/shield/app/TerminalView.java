@@ -38,6 +38,7 @@ public final class TerminalView extends View {
     private float textSize;
     private float charW, charH, ascent;
     private int scrollBack;  // visible history lines (0 = current screen)
+    private int tab;
     private boolean ctrlArmed;
     private Callbacks callbacks;
     private final GestureDetector gestures;
@@ -69,7 +70,7 @@ public final class TerminalView extends View {
                 int lines = (int) (scrollAccum / charH);
                 if (lines != 0) {
                     scrollAccum -= lines * charH;
-                    int max = ShieldNative.emulator().historySize();
+                    int max = ShieldNative.emulator(tab).historySize();
                     scrollBack = Math.max(0, Math.min(max, scrollBack - lines));
                     invalidate();
                 }
@@ -87,6 +88,14 @@ public final class TerminalView extends View {
 
     public void setCallbacks(Callbacks c) {
         callbacks = c;
+    }
+
+    /** Shows another tab. */
+    public void setTab(int n) {
+        tab = n;
+        scrollBack = 0;
+        updateSize(getWidth(), getHeight());
+        invalidate();
     }
 
     public void setCtrlArmed(boolean armed) {
@@ -134,7 +143,7 @@ public final class TerminalView extends View {
         if (w <= 0 || h <= 0 || charW <= 0) return;
         int cols = Math.max(20, (int) (w / charW));
         int rows = Math.max(5, (int) (h / charH));
-        ShieldNative.emulator().resize(cols, rows);
+        ShieldNative.emulator(tab).resize(cols, rows);
         if (callbacks != null) callbacks.onTerminalResized(cols, rows);
     }
 
@@ -147,7 +156,7 @@ public final class TerminalView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        TerminalEmulator em = ShieldNative.emulator();
+        TerminalEmulator em = ShieldNative.emulator(tab);
         canvas.drawColor(PALETTE[0]);
         synchronized (em) {
             int rows = em.rows(), cols = em.cols();
@@ -201,11 +210,11 @@ public final class TerminalView extends View {
             ctrlArmed = false;
             if (callbacks != null) callbacks.onCtrlConsumed();
             if (c >= 'a' && c <= 'z') {
-                ShieldNative.input(new byte[] {(byte) (c - 'a' + 1)});
+                ShieldNative.input(tab, new byte[] {(byte) (c - 'a' + 1)});
                 return;
             }
         }
-        ShieldNative.input(s.replace('\n', '\r').getBytes(StandardCharsets.UTF_8));
+        ShieldNative.input(tab, s.replace('\n', '\r').getBytes(StandardCharsets.UTF_8));
     }
 
     @Override
@@ -245,7 +254,7 @@ public final class TerminalView extends View {
 
             @Override
             public boolean deleteSurroundingText(int before, int after) {
-                for (int i = 0; i < Math.max(1, before); i++) ShieldNative.input(new byte[] {0x7f});
+                for (int i = 0; i < Math.max(1, before); i++) ShieldNative.input(tab, new byte[] {0x7f});
                 return true;
             }
 
@@ -281,13 +290,13 @@ public final class TerminalView extends View {
             case KeyEvent.KEYCODE_PAGE_DOWN: seq = "\u001b[6~"; break;
         }
         if (seq != null) {
-            ShieldNative.input(seq.getBytes(StandardCharsets.UTF_8));
+            ShieldNative.input(tab, seq.getBytes(StandardCharsets.UTF_8));
             return true;
         }
         int uc = e.getUnicodeChar(e.getMetaState() & ~KeyEvent.META_CTRL_MASK);
         if (uc != 0) {
             if (e.isCtrlPressed() && Character.isLetter(uc)) {
-                ShieldNative.input(new byte[] {(byte) (Character.toLowerCase(uc) - 'a' + 1)});
+                ShieldNative.input(tab, new byte[] {(byte) (Character.toLowerCase(uc) - 'a' + 1)});
             } else {
                 send(new String(Character.toChars(uc)));
             }

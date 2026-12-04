@@ -80,13 +80,13 @@ final class RootfsInstaller {
         }
     }
 
-    /** Extra package from the same Release as the system. */
-    static byte[] fetchPackage(Context ctx, File base, String name) throws IOException {
-        File local = new File(base, "packages/" + name + ".spi");  // automated tests run before the Release exists
+    /** Package of the Release of a build, or the list of packages of the newest Release when build is 0. */
+    static byte[] fetchPackage(Context ctx, File base, String name, int build) throws IOException {
+        File local = new File(base, "packages/" + name + (build == 0 ? ".idx" : ".spi"));  // automated tests run before the Release exists
         boolean debug = (ctx.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         if (debug && local.exists()) return java.nio.file.Files.readAllBytes(local.toPath());
         String url = readInfo(ctx).url;
-        HttpURLConnection c = connect(url.substring(0, url.lastIndexOf('/') + 1) + name + ".spi");
+        HttpURLConnection c = connect(url.substring(0, url.indexOf("/download/")) + (build == 0 ? "/latest/download/" + name + ".idx" : "/download/build-" + build + "/" + name + ".spi"));
         try (InputStream in = c.getInputStream()) {
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[65536];

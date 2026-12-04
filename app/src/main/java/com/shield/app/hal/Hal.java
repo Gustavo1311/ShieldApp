@@ -212,7 +212,7 @@ public final class Hal {
 
     // ---------------- official packages and tools ----------------
     public interface Official {
-        byte[] download(String name) throws java.io.IOException;
+        byte[] download(String name, int build) throws java.io.IOException;
         void openWindow(String path);
     }
 
@@ -228,10 +228,10 @@ public final class Hal {
 
     public static void openWindow(String path) { official.openWindow(path); }
 
-    /** Package published with this build. The installer checks its signature. */
-    public static byte[] officialPackage(String name) {
+    /** Package of a build, or the newest list of packages when build is 0. The installer checks the signature. */
+    public static byte[] officialPackage(String name, int build) {
         try {
-            return official.download(name);
+            return official.download(name, build);
         } catch (java.io.IOException e) {
             return null;
         }

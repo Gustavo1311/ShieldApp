@@ -239,13 +239,16 @@ public final class Shell extends FrameLayout {
                 .button(T.t("Remover"), Ui.DESTRUCTIVE, () -> Session.call(f -> {
                     // what came with the system always asks for the password
                     boolean factory = ("\n" + f.text() + "\n").contains("\n" + pkg + "\n");
-                    closeThen(pkg.startsWith("app-") ? pkg.substring(4) : pkg, () ->
-                            admin(factory ? T.t("Este programa faz parte do sistema.") : T.t("Para remover o programa."), factory, "", r -> {
-                                if (r.ok()) toast(T.t("Programa removido"));
-                                else if (r.status != Session.EACCES) toast(r.error());
-                                refreshApps();
-                                if (done != null) done.run();
-                            }, "spi", "remove", pkg));
+                    Session.Callback end = r -> {
+                        if (r.ok()) toast(T.t("Programa removido"));
+                        else if (r.status != Session.EACCES) toast(r.error());
+                        refreshApps();
+                        if (done != null) done.run();
+                    };
+                    closeThen(pkg.startsWith("app-") ? pkg.substring(4) : pkg, () -> {
+                        if (factory) admin(T.t("Este programa faz parte do sistema."), true, "", end, "spi", "remove", pkg);
+                        else spi(T.t("Para remover o programa."), end, "remove", pkg);
+                    });
                 }, "read", "/etc/spi/preinstall"))
                 .button(T.t("Cancelar"), Ui.FLAT, null);
     }
@@ -256,13 +259,13 @@ public final class Shell extends FrameLayout {
             for (String[] x : r.rows(9)) {
                 if (!x[0].equals("app-" + id) || x[7].equals("installed")) continue;
                 dialog(T.t("Instalar %s?", x[5]), T.t("Este aplicativo é necessário e não está instalado."), null)
-                        .button(T.t("Instalar"), Ui.SUGGESTED, () -> admin(T.t("Para instalar o aplicativo."), q -> {
+                        .button(T.t("Instalar"), Ui.SUGGESTED, () -> spi(T.t("Para instalar o aplicativo."), q -> {
                             if (!q.ok()) {
                                 if (q.status != Session.EACCES) toast(q.error());
                                 return;
                             }
                             refreshApps(() -> launch(id, arg));
-                        }, "spi", "install", x[0]))
+                        }, "install", x[0]))
                         .button(T.t("Cancelar"), Ui.FLAT, null);
                 return;
             }
@@ -434,7 +437,7 @@ public final class Shell extends FrameLayout {
         windows.clear();
         Media.forget();
         Session.call(r -> {
-            com.shield.app.ShieldNative.emulator().clear();
+            for (int i = 0; i < com.shield.app.ShieldNative.TABS; i++) com.shield.app.ShieldNative.emulator(i).clear();
             platform.restartUi();
         }, "logout");
     }
@@ -902,6 +905,25 @@ public final class Shell extends FrameLayout {
                 cb.done(r);
             }, argv), () -> cb.done(Session.DENIED));
         }, "adminok");
+    }
+
+    /** Runs spi as the person; the password is only asked when the package touches the system. */
+    public void spi(String why, Session.Callback cb, String... args) {
+        Object[] a = new Object[args.length + 3];
+        a[0] = "run";
+        a[1] = "";
+        a[2] = "spi";
+        System.arraycopy(args, 0, a, 3, args.length);
+        Session.call(r -> {
+            if (r.status != 3) {
+                cb.done(r);
+                return;
+            }
+            String[] v = new String[args.length + 1];
+            v[0] = "spi";
+            System.arraycopy(args, 0, v, 1, args.length);
+            admin(why, cb, v);
+        }, a);
     }
 
     private void runAdmin(String pass, String input, Session.Callback cb, String[] argv) {

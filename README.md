@@ -36,7 +36,8 @@ Android does not let an app boot its own kernel directly on the hardware. Shield
 | `app/src/main/cpp/jni/` | JNI bridge and Android implementation of the HAL |
 | `app/src/main/java/com/shield/app/` | Android app: interface, terminal, installer, Java HAL, Keystore |
 | `rootfs/` | Base tree of Shield OS (`/etc`, `/boot`, services) |
-| `packages/` | Sources of the `.spi` packages, including Shield Tools and Shield Compiler |
+| `packages/` | Sources of the `.spi` packages |
+| `shield-tools-src/` | Shield Tools and Shield Compiler, from the [ShieldTools](https://github.com/Gustavo1311/ShieldTools) repository (git submodule: clone with `--recurse-submodules`) |
 | `tools/` | `mkrootfs` (creates the zip) and `spi-build` (creates packages on a computer) |
 | `host/` | Shield OS for a Linux terminal, and the automated tests |
 
@@ -45,7 +46,7 @@ Android does not let an app boot its own kernel directly on the hardware. Shield
 The developer tools are not preinstalled. In the Shield OS Terminal:
 
 ```bash
-sudo spi install shield-tools     # downloads Shield Tools and Shield Compiler
+spi install shield-tools          # downloads Shield Tools and Shield Compiler
 shield-tools new counter          # creates a project from a template
 edit counter/main.shield          # write the code
 shield-tools run counter          # compiles it and opens it to test
@@ -143,6 +144,20 @@ In the Terminal, `help` lists the commands and `man security` summarizes the sec
 
 Run `tools/create_signing_key.sh` before the first Release. It creates the key of the APK and the one of the packages. Without the fixed APK key, each build has a different signature, and Android requires uninstalling the app (losing the data) to update it.
 
+## Packages
+
+Every package is published in the [Releases](https://github.com/Gustavo1311/ShieldApp/releases) of this repository, with a signed list (`packages.idx`).
+
+| Command | What it does |
+|---|---|
+| `spi list repo` | Every package of the repository, and the installed ones |
+| `spi search <term>` | Searches the repository |
+| `spi install <name>` | Downloads and installs |
+| `spi update` | Refreshes the list |
+| `spi upgrade` | Installs the newer versions |
+
+Any account can install without a password, as long as the package has a trusted signature, only writes to `/usr/bin`, `/usr/lib`, `/usr/share` or the person's own folder, runs no scripts and does not replace someone else's program. People can also install the isolated apps they create with Shield Tools. Everything else needs `sudo`. The program that does this is `/sbin/spi-user`, the only one the kernel runs as root for ordinary users.
+
 ## `.spi` format
 
 ```
@@ -168,7 +183,7 @@ To create a package inside Shield OS:
 spi keygen
 sudo spi trust ~/.spi/signing.pub
 spi build my-app
-sudo spi install my-app-1.0.0.spi
+spi install my-app-1.0.0.spi
 ```
 
 With `relocatable=yes` the package can go to another folder: `sudo spi install --prefix /opt/my-app my-app-1.0.0.spi`. Its scripts cannot depend on fixed paths in `/usr`.

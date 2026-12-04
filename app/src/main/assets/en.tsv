@@ -351,7 +351,6 @@ Apagar a conta %s?	Delete the account %s?
 Todos os arquivos e o cofre dela serão apagados para sempre.	All of its files and its vault will be erased forever.
 Para apagar a conta.	To delete the account.
 Conta apagada	Account deleted
-Só uma conta administradora instala e remove programas.	Only an administrator account can install and remove programs.
 Importando…	Importing…
 Importando %s arquivos…	Importing %s files…
 Salvo no celular, na pasta Shield OS	Saved to the phone, in the Shield OS folder
@@ -465,3 +464,7 @@ câmera	camera
 microfone	microphone
 O aplicativo não abriu	The app did not open
 O arquivo dele foi alterado ou não pode ser executado.	Its file was changed or cannot be run.
+Nova aba	New tab
+O limite é de %s abas	The limit is %s tabs
+Aba %s	Tab %s
+Fechar aba %s	Close tab %s
