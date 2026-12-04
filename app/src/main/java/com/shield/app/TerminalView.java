@@ -375,6 +375,13 @@ public final class TerminalView extends View {
 
     private int handle() { return (int) (22 * getResources().getDisplayMetrics().density); }
 
+    /** Middle of a handle, which stays inside the screen. */
+    private float handleX(Pos p, boolean end) {
+        float x = p.col * charW;
+        boolean right = end ? x + handle() <= getWidth() : x < handle();
+        return x + (right ? handle() : -handle()) / 2f;
+    }
+
     private void drawSelection(Canvas canvas, TerminalEmulator em) {
         Pos a = from, b = to;
         if (a == null || b == null || a.compareTo(b) >= 0) return;
@@ -388,9 +395,9 @@ public final class TerminalView extends View {
         float h = handle() / 2f;
         bgPaint.setColor(0xFFFFFFFF);
         for (Pos p : new Pos[] {a, b}) {
-            float x = p.col * charW, y = (p.row - top + 1) * charH, side = p == a ? -h : h;
-            canvas.drawCircle(x + side, y + h, h, bgPaint);
-            canvas.drawRect(Math.min(x, x + side), y, Math.max(x, x + side), y + h, bgPaint);
+            float x = p.col * charW, y = (p.row - top + 1) * charH, mid = handleX(p, p == b);
+            canvas.drawCircle(mid, y + h, h, bgPaint);
+            canvas.drawRect(Math.min(x, mid), y, Math.max(x, mid), y + h, bgPaint);
         }
     }
 
@@ -404,7 +411,7 @@ public final class TerminalView extends View {
             long top = ShieldNative.emulator(tab).top() - scrollBack;
             for (boolean end : new boolean[] {true, false}) {
                 Pos p = end ? to : from;
-                float dx = e.getX() - (p.col * charW + (end ? handle() : -handle()) / 2f), dy = e.getY() - ((p.row - top + 1) * charH + handle() / 2f);
+                float dx = e.getX() - handleX(p, end), dy = e.getY() - ((p.row - top + 1) * charH + handle() / 2f);
                 if (Math.hypot(dx, dy) < handle() * 1.1f) {
                     fixed = end ? from : to;
                     grabbed = true;

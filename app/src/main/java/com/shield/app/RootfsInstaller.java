@@ -85,7 +85,11 @@ final class RootfsInstaller {
     static byte[] fetchPackage(Context ctx, File base, String name, int build) throws IOException {
         File local = new File(base, "packages/" + name + (build == 0 ? ".idx" : ".spi"));  // automated tests run before the build is published
         boolean debug = (ctx.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
-        if (debug && local.exists()) return java.nio.file.Files.readAllBytes(local.toPath());
+        if (debug && local.exists()) {
+            byte[] b = java.nio.file.Files.readAllBytes(local.toPath());
+            ShieldNative.downloaded(b.length, b.length);
+            return b;
+        }
         String url = readInfo(ctx).url;
         // .../packages/build-N/shieldos.zip
         String top = url.substring(0, url.lastIndexOf('/', url.lastIndexOf('/') - 1));
