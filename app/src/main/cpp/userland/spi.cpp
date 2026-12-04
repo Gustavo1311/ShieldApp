@@ -861,6 +861,26 @@ int read_input(std::string &blob) {
 
 int spi_progress() { return working; }
 
+// Records of 6 fields. The first one: build of the list, build of this system and when the list was downloaded.
+void spi_repo(std::string &out) {
+    auto row = [&](const std::vector<std::string> &f) {
+        for (auto &x : f) out += x + '\0';
+    };
+    Repo r;
+    std::string blob, api;
+    int build;
+    kstat_t st;
+    system_api(api, build);
+    if (u::read_file(REPO, blob) < 0 || !parse_repo(blob, r) || sys_stat(REPO, &st) < 0) return row({"", "", "", "", "", ""});
+    row({std::to_string(r.build), std::to_string(build), std::to_string((long long)st.mtime), "", "", ""});
+    for (auto &kv : r.pkgs) {
+        spi::Manifest have;
+        bool in = load_installed_manifest(kv.first, have);
+        row({kv.first, local(kv.second, "title"), local(kv.second, "description"), kv.second.get("version"), in ? have.get("version") : "",
+             !in ? "available" : !newer(kv.second) ? "installed" : fits(kv.second) ? "new" : "blocked"});
+    }
+}
+
 int spi_trust_level(const spi::Package &pkg) {
     if (!pkg.is_signed) return -1;
     for (auto &k : trusted_keys())

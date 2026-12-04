@@ -9,3 +9,6 @@ int session_call(const std::vector<std::string> &args, std::string &out);
 
 // Package being installed: percentage | seconds left << 8, or -1. Any thread may ask.
 int spi_progress();
+
+// Packages of the official repository, with what is installed.
+void spi_repo(std::string &out);

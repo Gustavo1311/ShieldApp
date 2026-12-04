@@ -1,0 +1,9 @@
+name=app-updater
+version=1.0.@BUILD@
+title=Atualizações
+author=Shield OS Team
+license=MIT
+description=Atualiza o repositório, os aplicativos e o Shield App
+relocatable=yes
+title.en=Updates
+description.en=Updates the repository, the apps and Shield App

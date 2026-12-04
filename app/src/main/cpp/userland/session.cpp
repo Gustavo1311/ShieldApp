@@ -393,6 +393,10 @@ int session_call(const std::vector<std::string> &a, std::string &out) {
         list_packages(out);
         return 0;
     }
+    if (op == "repo") {
+        spi_repo(out);
+        return 0;
+    }
     if (op == "commands") {  // commands installed by packages
         std::string db;
         u::read_file("/var/lib/spi/owners.db", db);
