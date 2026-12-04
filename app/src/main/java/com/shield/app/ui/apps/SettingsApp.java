@@ -279,7 +279,7 @@ public final class SettingsApp extends ShellApp {
         Session.call(r -> {
             DeviceInfo i = new DeviceInfo(c);
             Ui.Group dev = new Ui.Group(c, T.t("Este aparelho"), T.t("Estes dados só aparecem aqui. Nada é gravado nem enviado."));
-            info(dev, R.drawable.ic_info, T.t("Aparelho"), Build.MANUFACTURER + " " + Build.MODEL, i::device);
+            info(dev, R.drawable.ic_info, T.t("Aparelho"), Build.MODEL, i::device);
             info(dev, R.drawable.ic_shield, T.t("Android e segurança"), "Android " + Build.VERSION.RELEASE, i::android);
             info(dev, R.drawable.ic_speed, T.t("Processador"), T.t("Modelo, núcleos e frequências"), i::cpu);
             info(dev, R.drawable.ic_palette, T.t("Gráficos"), T.t("Chip gráfico, OpenGL e Vulkan"), i::graphics);

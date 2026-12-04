@@ -597,8 +597,8 @@ step("camera: photo, front and back, video with sound, permission, privacy and l
 app("Configurações")
 scroll("Sobre")
 tap("Sobre")
-for name, some in [("Aparelho", "Fabricante"), ("Android e segurança", "Correção de segurança"), ("Processador", "Núcleos"), ("Gráficos", "OpenGL ES"),
-                   ("Memória e armazenamento", "Total"), ("Tela", "Resolução"), ("Bateria", "Temperatura"), ("Rede", "Endereços IP deste aparelho"),
+for name, some in [("Aparelho", "Marca"), ("Android e segurança", "Compilação"), ("Processador", "Núcleos"), ("Gráficos", "OpenGL ES"),
+                   ("Memória e armazenamento", "Total"), ("Tela", "Resolução"), ("Bateria", "Temperatura"), ("Rede", "Acesso à internet"),
                    ("Câmeras", "Foto"), ("Sensores e recursos", "NFC")]:
     scroll(name)
     if name == "Aparelho": shot("about")
