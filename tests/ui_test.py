@@ -1099,6 +1099,7 @@ for kind in ["Digital", "Reconhecimento facial"]:
     finger()
     find(kind)
 adb("shell", "input", "keyevent", "KEYCODE_HOME")
+time.sleep(3)  # opening again in the middle of the animation leaves the Android status bar over the app
 launch("--ez", "ui_test", "true")
 app("Configurações")
 while not on_screen("Contas"):
