@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Goes through the Shield OS interface on an Android emulator and saves screenshots.
 Usage: ui_test.py <app-debug.apk> <shieldos.zip> <screenshot folder> <app-release.apk>"""
-import os, re, subprocess, sys, time, urllib.request, zipfile
+import json, os, re, subprocess, sys, time, urllib.request, zipfile
 import imageio_ffmpeg
 import xml.etree.ElementTree as ET
 
@@ -593,6 +593,22 @@ find("Gravar vídeo")  # opened by Camera: goes back to it
 home()
 step("camera: photo, front and back, video with sound, permission, privacy and lock")
 
+# ---------- about ----------
+app("Configurações")
+scroll("Sobre")
+tap("Sobre")
+for name, some in [("Aparelho", "Marca"), ("Android e segurança", "Compilação"), ("Processador", "Núcleos"), ("Gráficos", "OpenGL ES"),
+                   ("Memória e armazenamento", "Total"), ("Tela", "Resolução"), ("Bateria", "Temperatura"), ("Rede", "Acesso à internet"),
+                   ("Câmeras", "Foto"), ("Sensores e recursos", "NFC")]:
+    scroll(name)
+    if name == "Aparelho": shot("about")
+    tap(name)
+    find(some)
+    shot("about-" + some.split()[0].lower())
+    key("KEYCODE_BACK")
+home()
+step("about: every category of the device")
+
 # ---------- bar ----------
 tap(MENU)
 hold("Calculadora")
@@ -696,7 +712,7 @@ find("feito")
 step("terminal in the same session")
 
 # ---------- Shield Tools ----------
-for f in ["shield-tools.spi", "shield-compiler.spi", "packages.idx"]:
+for f in ["shield-tools.spi", "shield-compiler.spi", "tor-x64.spi", "packages.idx"]:
     put(f"{os.path.dirname(rootfs)}/packages/{f}", f"{DATA}/packages/{f}")
 app("Terminal")
 term("clear")
@@ -777,6 +793,42 @@ key("KEYCODE_BACK")
 time.sleep(1)
 need(keyboard(), "the keyboard did not come back")
 step("Terminal: selection, copy, cut, paste, Tab, and the panel over the keyboard")
+
+
+# ---------- hdownload ----------
+def content(path):
+    return adb("exec-out", "cat", f"{DATA}/rootfs{path}")
+
+
+def hidden(line, path):
+    """The Tor network sometimes fails: repeating the command continues the download."""
+    for _ in range(3):
+        term("clear")
+        term(line, 8)
+        if exists(path, 150):
+            return
+    need(False, line)
+
+
+hidden("hdownload https://check.torproject.org/api/ip -o tor.json", "/home/ana/tor.json")
+shot("hdownload")
+tor = json.loads(content("/home/ana/tor.json"))
+need(exists("/usr/lib/tor/libtor.so.gz"), "Tor was not installed")
+term("clear")
+term("hdownload --direct https://check.torproject.org/api/ip -o direto.json", 5)
+need(exists("/home/ana/direto.json"), "direct download")
+direct = json.loads(content("/home/ana/direto.json"))
+need(tor["IsTor"] and not direct["IsTor"] and tor["IP"] != direct["IP"], f"the site sees the IP of the phone: {tor['IsTor']} {direct['IsTor']}")
+BIG = "https://github.com/Gustavo1311/ShieldApp/releases/download/build-54/ShieldApp-build-54.apk"
+hidden(f"hdownload {BIG} -o grande.apk", "/home/ana/grande.apk")
+shot("hdownload-large")
+need(content("/home/ana/grande.apk") == urllib.request.urlopen(BIG).read(), "the large file is different")
+time.sleep(3)
+need(not adb("shell", "pidof", PKG + ":tor").strip(), "Tor did not end with the download")
+term("clear")
+term("history")
+shot("history")  # no hdownload
+step("hdownload: through Tor, direct and a large file")
 # tabs
 tap("Nova aba")
 find("Aba 2")

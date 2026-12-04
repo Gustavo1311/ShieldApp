@@ -472,3 +472,118 @@ Fechar aba %s	Close tab %s
 Instalando %s…	Installing %s…
 restante: %s s	%s s left
 restante: %s min	%s min left
+Sim	Yes
+Não	No
+Marca	Brand
+Nome do produto	Product name
+Nome interno	Internal name
+Placa	Board
+Tipo	Type
+Celular	Phone
+Versão do modem	Modem version
+Ligado há	On for
+%s min	%s min
+%s h %s min	%s h %s min
+Rosto	Face
+Íris	Iris
+Versão	Version
+Compilação	Build
+Data da compilação	Build date
+Núcleo	Kernel
+Idioma do Android	Android language
+Fuso horário	Time zone
+Segurança	Security
+Correção de segurança	Security patch
+Bloqueio de tela	Screen lock
+Biometria	Biometrics
+Chip de segurança dedicado	Dedicated security chip
+Inicialização verificada	Verified boot
+Opções do desenvolvedor	Developer options
+Depuração USB	USB debugging
+Núcleos	Cores
+Arquiteturas	Architectures
+%s núcleos	%s cores
+Maior textura	Largest texture
+Memória	Memory
+Total	Total
+Em uso	In use
+Livre	Free
+Memória virtual	Virtual memory
+Tamanho da página	Page size
+Tamanho aproximado	Approximate size
+Densidade	Density
+Taxa de atualização	Refresh rate
+Taxas possíveis	Possible rates
+Cores ampliadas	Wide colors
+Tamanho da fonte	Font size
+Carga	Charge
+Estado	State
+Carregando	Charging
+Cheia	Full
+Usando a bateria	On battery
+Energia	Power
+Tomada	Wall charger
+Sem fio	Wireless
+Saúde	Health
+Boa	Good
+Quente demais	Too hot
+Esgotada	Worn out
+Fria demais	Too cold
+Tensão alta demais	Voltage too high
+Temperatura	Temperature
+Tensão	Voltage
+Tecnologia	Technology
+Capacidade estimada	Estimated capacity
+Corrente	Current
+Ciclos de carga	Charge cycles
+Conexão	Connection
+Sem conexão	Not connected
+Rede móvel	Mobile network
+Cabo	Cable
+Outra	Other
+Dados limitados	Metered
+Endereços IP deste aparelho	IP addresses of this device
+Roteador	Router
+DNS privado	Private DNS
+Velocidade estimada para baixar	Estimated download speed
+Velocidade estimada para enviar	Estimated upload speed
+Operadora	Carrier
+Chip	SIM
+País	Country
+Modo avião	Airplane mode
+Câmeras	Cameras
+Câmera %s	Camera %s
+Externa	External
+Frontal	Front
+Traseira	Back
+Abertura	Aperture
+Distância focal	Focal length
+Tamanho do sensor	Sensor size
+Zoom máximo	Maximum zoom
+Estabilização óptica	Optical stabilization
+Foto RAW	RAW photo
+Posição do sensor	Sensor position
+Controle pelos aplicativos	Control by apps
+Básico	Basic
+Limitado	Limited
+Completo	Full
+Infravermelho	Infrared
+Áudio de baixa latência	Low latency audio
+Sensores: %s	Sensors: %s
+Este aparelho	This device
+Estes dados só aparecem aqui. Nada é gravado nem enviado.	This data only appears here. Nothing is stored or sent.
+Android e segurança	Android and security
+Modelo, núcleos e frequências	Model, cores and frequencies
+Gráficos	Graphics
+Chip gráfico, OpenGL e Vulkan	Graphics chip, OpenGL and Vulkan
+Memória e armazenamento	Memory and storage
+Total, em uso e livre	Total, in use and free
+Tela	Screen
+Resolução, taxa de atualização e cores	Resolution, refresh rate and colors
+Carga, saúde e temperatura	Charge, health and temperature
+Conexão, endereços e operadora	Connection, addresses and carrier
+Resolução, lentes e recursos	Resolution, lenses and features
+Sensores e recursos	Sensors and features
+NFC, Bluetooth, GPS e outros	NFC, Bluetooth, GPS and others
+Lente %s	Lens %s
+O aparelho não deixa usar esta lente	The device does not let apps use this lens

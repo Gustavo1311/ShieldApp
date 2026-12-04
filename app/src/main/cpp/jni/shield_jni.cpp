@@ -8,6 +8,7 @@
 #include <cerrno>
 #include <string>
 #include <vector>
+#include <unistd.h>
 #include "session.h"
 #include "appwin.h"
 
@@ -24,7 +25,7 @@ extern "C" {
 
 static JavaVM *g_vm = nullptr;
 static jclass g_native = nullptr, g_hal = nullptr;
-static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open;
+static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open, m_torStart, m_torStop, m_download;
 static pthread_key_t g_key;
 
 static void detach_thread(void *) {
@@ -74,6 +75,9 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     m_tool = e->GetStaticMethodID(g_hal, "tool", "([B[B)[B");
     m_appKey = e->GetStaticMethodID(g_hal, "appKey", "()Ljava/lang/String;");
     m_open = e->GetStaticMethodID(g_hal, "openWindow", "(Ljava/lang/String;)V");
+    m_torStart = e->GetStaticMethodID(g_hal, "torStart", "([B)I");
+    m_torStop = e->GetStaticMethodID(g_hal, "torStop", "()V");
+    m_download = e->GetStaticMethodID(g_hal, "download", "(Ljava/lang/String;II)Ljava/lang/String;");
     if (check_exc(e)) return JNI_ERR;
     return JNI_VERSION_1_6;
 }
@@ -278,6 +282,54 @@ extern "C" int hal_pkg_fetch(const char *name, int build, void (*progress)(long 
     int r = take(e, a, out, len);
     e->DeleteLocalRef(s);
     return r;
+}
+
+static thread_local int (*t_step)(long, long) = nullptr;
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_shield_app_ShieldNative_step(JNIEnv *, jclass, jlong done, jlong total) {
+    return !t_step || t_step((long)done, (long)total) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" int hal_tor_start(const char *lib, size_t n, int (*step)(long done, long total)) {
+    JNIEnv *e = env();
+    if (!e) return -ENODEV;
+    jbyteArray a = e->NewByteArray((jsize)n);
+    if (!a) {
+        check_exc(e);
+        return -ENOMEM;
+    }
+    e->SetByteArrayRegion(a, 0, (jsize)n, (const jbyte *)lib);
+    t_step = step;
+    int r = e->CallStaticIntMethod(g_hal, m_torStart, a);
+    t_step = nullptr;
+    e->DeleteLocalRef(a);
+    return check_exc(e) ? -EIO : r;
+}
+
+extern "C" void hal_tor_stop(void) {
+    JNIEnv *e = env();
+    if (!e) return;
+    e->CallStaticVoidMethod(g_hal, m_torStop);
+    check_exc(e);
+}
+
+extern "C" int hal_download(const char *url, int fd, int tor, int (*step)(long done, long total), char *reply, size_t n) {
+    JNIEnv *e = env();
+    if (!e) {
+        close(fd);
+        return -ENODEV;
+    }
+    jstring u = e->NewStringUTF(url);
+    t_step = step;
+    jstring s = (jstring)e->CallStaticObjectMethod(g_hal, m_download, u, (jint)fd, (jint)tor);
+    t_step = nullptr;
+    e->DeleteLocalRef(u);
+    if (check_exc(e) || !s) return -EIO;
+    const char *c = e->GetStringUTFChars(s, nullptr);
+    snprintf(reply, n, "%s", c);
+    e->ReleaseStringUTFChars(s, c);
+    e->DeleteLocalRef(s);
+    return 0;
 }
 
 extern "C" int hal_tool_run(const char *dex, size_t n, const char *req, size_t rn, char **out, size_t *len) {

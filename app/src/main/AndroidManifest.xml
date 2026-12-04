@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- only used by the 'fetch' command, after the Shield OS firewall allows the destination -->
+    <!-- used by 'fetch', 'hdownload' and the packages, after the Shield OS firewall allows the destination -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- only to show the connection in Settings, About -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- unlocking with the fingerprint or face already registered on the phone -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
@@ -54,5 +56,11 @@
             android:name=".hal.MusicService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Tor, used by hdownload: the program comes in a package of Shield OS -->
+        <service
+            android:name="org.torproject.jni.TorService"
+            android:exported="false"
+            android:process=":tor" />
     </application>
 </manifest>
