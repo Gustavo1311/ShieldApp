@@ -234,11 +234,18 @@ def permissions(*refuse):
     need(len(asked) == 3, f"permissions asked: {asked}")
 
 
-def refused(what):
+def refused(what, act):
     """A refused permission shows a message at the bottom center, then the phone settings."""
-    # at the same time: the message is gone once the settings open
-    grab = subprocess.Popen(["adb", "exec-out", "screencap", "-p"], stdout=open(f"{shots}/refused-{what}.png", "wb"))
-    n = find(f"Permissão recusada: {what}. Abrindo as configurações do celular…", 6)
+    for _ in range(5):  # a slow emulator may read the screen only after the message is gone
+        act()
+        grab = subprocess.Popen(["adb", "exec-out", "screencap", "-p"], stdout=open(f"{shots}/refused-{what}.png", "wb"))
+        n = next((n for n in nodes() if match(n, f"Permissão recusada: {what}. Abrindo as configurações do celular…")), None)
+        if n is not None: break
+        grab.wait()
+        time.sleep(5)
+        key("KEYCODE_BACK")
+        time.sleep(3)
+    need(n is not None, "refused permission without a message")
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
     floor = 1200 if what == "localização" else 1800  # above the keyboard of the Terminal
     need(abs((x1 + x2) / 2 - 540) < 12 and y1 > floor, f"message is not at the bottom center: {n.get('bounds')}")
@@ -504,8 +511,8 @@ time.sleep(4)
 need(len(saved()) == 2, "the front camera did not take a photo")
 tap("Vídeo")
 time.sleep(3)
-tap("Gravar vídeo")
-refused("microfone")
+x, y = center("Gravar vídeo")
+refused("microfone", lambda: adb("shell", "input", "tap", str(x), str(y)))
 adb("shell", "pm", "grant", PKG, "android.permission.RECORD_AUDIO", check=True)
 key("KEYCODE_BACK")
 time.sleep(3)
@@ -812,8 +819,7 @@ tap("Localização")
 confirm_password()
 find("Localização ligada")
 app("Terminal")
-term("location", 0)
-refused("localização")
+refused("localização", lambda: term("location", 0.3))
 key("KEYCODE_BACK")
 time.sleep(2)
 app("Configurações")
