@@ -1,5 +1,6 @@
 package com.shield.app.ui.apps;
 
+import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
@@ -7,13 +8,18 @@ import android.widget.LinearLayout;
 
 import com.shield.app.R;
 import com.shield.app.hal.Biometric;
-import com.shield.app.hal.Hal;
+import com.shield.app.hal.DeviceInfo;
+import com.shield.app.ui.Media;
 import com.shield.app.ui.Session;
 import com.shield.app.ui.Shell;
 import com.shield.app.ui.ShellApp;
 import com.shield.app.ui.T;
 import com.shield.app.ui.Theme;
 import com.shield.app.ui.Ui;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
 
 public final class SettingsApp extends ShellApp {
     private String section;
@@ -271,13 +277,40 @@ public final class SettingsApp extends ShellApp {
         Page p = page(T.t("Sobre"));
         detail(p);
         Session.call(r -> {
-            Ui.Group dev = new Ui.Group(c, T.t("Aparelho"), null);
-            String[][] names = {{"model", T.t("Modelo")}, {"manufacturer", T.t("Fabricante")}, {"android", T.t("Android")}, {"abi", T.t("Processador")}};
-            for (String l : Hal.deviceInfo().split("\n"))
-                for (String[] n : names) if (l.startsWith(n[0] + "=")) dev.add(Ui.row(c, 0, n[1], l.substring(n[0].length() + 1), null, null));
+            DeviceInfo i = new DeviceInfo(c);
+            Ui.Group dev = new Ui.Group(c, T.t("Este aparelho"), T.t("Estes dados só aparecem aqui. Nada é gravado nem enviado."));
+            info(dev, R.drawable.ic_info, T.t("Aparelho"), Build.MANUFACTURER + " " + Build.MODEL, i::device);
+            info(dev, R.drawable.ic_shield, T.t("Android e segurança"), "Android " + Build.VERSION.RELEASE, i::android);
+            info(dev, R.drawable.ic_speed, T.t("Processador"), T.t("Modelo, núcleos e frequências"), i::cpu);
+            info(dev, R.drawable.ic_palette, T.t("Gráficos"), T.t("Chip gráfico, OpenGL e Vulkan"), i::graphics);
+            info(dev, R.drawable.ic_save, T.t("Memória e armazenamento"), T.t("Total, em uso e livre"), i::memory);
+            info(dev, R.drawable.ic_fullscreen, T.t("Tela"), T.t("Resolução, taxa de atualização e cores"), i::screen);
+            info(dev, R.drawable.ic_battery, T.t("Bateria"), T.t("Carga, saúde e temperatura"), i::battery);
+            info(dev, R.drawable.ic_net, T.t("Rede"), T.t("Conexão, endereços e operadora"), i::network);
+            info(dev, R.drawable.ic_camera, T.t("Câmeras"), T.t("Resolução, lentes e recursos"), i::cameras);
+            info(dev, R.drawable.ic_sensors, T.t("Sensores e recursos"), T.t("NFC, Bluetooth, GPS e outros"), i::sensors);
             p.body(Ui.page(c, Ui.status(c, R.drawable.ic_shield, "Shield OS", r.text().trim()), dev,
                     Ui.button(c, T.t("Desligar ou reiniciar"), Ui.FLAT, v -> shell.confirmPower()),
                     shell.isAdmin() ? Ui.button(c, T.t("Apagar tudo e reinstalar"), Ui.DESTRUCTIVE, v -> shell.confirmReset()) : null));
         }, "read", "/sys/kernel/version");
+    }
+
+    private void info(Ui.Group list, int icon, String title, String sub, Supplier<DeviceInfo.Rows> read) {
+        list.add(Ui.nextRow(c, icon, title, sub, v -> {
+            Page p = page(title);
+            push(p);
+            Media.async(() -> {
+                DeviceInfo.Rows rows = read.get();
+                Media.ui(() -> {
+                    List<View> groups = new ArrayList<>();
+                    Ui.Group g = null;
+                    for (String[] r : rows.all) {
+                        if (g == null || r.length == 1) groups.add(g = new Ui.Group(c, r.length == 1 ? r[0] : null, null));
+                        if (r.length == 2) g.add(Ui.row(c, 0, r[0], r[1], null, null));
+                    }
+                    p.body(Ui.page(c, groups.toArray(new View[0])));
+                });
+            });
+        }));
     }
 }

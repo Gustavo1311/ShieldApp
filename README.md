@@ -130,7 +130,7 @@ The app opens in a graphical interface for phones, inspired by GNOME. On first l
 - **Files:** separates Downloads, Media and Documents, extracts `.zip`, `.tar` and `.tar.gz` and compresses to `.zip`.
 - **Installer:** opening a `.spi` shows what it asks for and lets you choose the installation folder.
 - **Gallery:** photos and videos of Shield OS in albums, which are folders inside `Midia`. It imports from the phone and saves copies to it.
-- **Camera:** photos and videos with flash, zoom, tap to focus, timer and grid. The location is never recorded.
+- **Camera:** photos and videos with flash, zoom, tap to focus, timer and grid, with a button for each lens the phone lets apps use. The location is never recorded.
 - **Video and Music:** music keeps playing with the screen off.
 - **Apps:** Files, Terminal, Text Editor, Vault, Monitor, Calculator, Gallery, Camera, Video and Music are `.spi` packages (`packages/app-*`) that can be removed and reinstalled in Programs. Shortcuts live in `/usr/share/applications` and code in `/usr/lib/apps`. Programs, Settings and the Installer live in the APK.
 
@@ -139,6 +139,18 @@ Java apps only open if they are signed with the project key, whose public part i
 The interface runs with the identity of whoever logged in. Administrative actions ask for the password, like `sudo`.
 
 In the Terminal, `help` lists the commands and `man security` summarizes the security model. `extract` and `zip` handle compressed files, and `locale pt` or `locale en` changes the language.
+
+## Hidden downloads
+
+```
+hdownload <address> [-o file]     # through the Tor network
+hdownload --direct <address>      # faster, but the site sees your IP
+```
+
+On first use it installs the official Tor, built for Android by the Guardian Project, from a signed package (about 3 MB). Up to 4 connections download the same file through different paths, and repeating the command continues a download that was interrupted.
+
+- **Hidden:** the site sees an IP of the Tor network, and Tor also resolves the name of the site. The command does not go to the history, nor the address to the logs. If Tor fails, nothing is downloaded.
+- **Not hidden:** the internet provider notices that Tor is in use, and some sites block it.
 
 ## Signing keys
 
@@ -209,7 +221,7 @@ After installation, a package program that was modified does not run.
 - **Audit:** `/var/log/audit.log` is written only by the kernel. Not even root can change or delete the log.
 - **Vault:** uses ChaCha20-Poly1305. The key combines your password with a secret kept in the **Android Keystore**, so the vault does not open on another device. While open, the content stays in RAM only. It is locked when the session ends and on shutdown.
 - **Downloads by the app itself:** the system on first launch and after updates, and the official packages you install by name. They use HTTPS and only GitHub.
-- **Network:** the outgoing firewall blocks everything by default and only accepts HTTPS. The app does not trust certificates installed by the user.
+- **Network:** the outgoing firewall blocks everything by default and only accepts HTTPS. `hdownload` reaches any site the person types, except the ones blocked with `fw deny`. The app does not trust certificates installed by the user.
 - **Hardware:**
   - The privacy switches apply to every program.
   - Packages only use the network, sensors, GPS or vibration with explicit permission (`perms`).
@@ -223,6 +235,6 @@ After installation, a package program that was modified does not run.
 ## Known limitations
 
 - Shield OS runs inside the app. It does not replace Android or boot on the hardware, and the Android Linux kernel is still underneath.
-- Native programs are embedded in `libshieldos.so`. Android 10+ forbids running downloaded binaries (W^X rule), so `.spi` packages bring shell scripts, Shield language apps, settings and data.
+- Native programs are embedded in `libshieldos.so`. Android 10+ forbids running downloaded binaries (W^X rule), except for libraries like Tor, so `.spi` packages bring shell scripts, Shield language apps, settings and data.
 - The shell is its own and simpler than bash. It has `if`, `while`, `for`, pipes, redirections, `$(...)` and `$((...))`, but no functions or `case`.
 - Sensors, GPS and vibration only work on the phone. In the terminal version they appear as unavailable.

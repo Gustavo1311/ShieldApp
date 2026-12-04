@@ -1,9 +1,11 @@
 package com.shield.app.hal;
 
 import android.Manifest;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -15,19 +17,38 @@ import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.IBinder;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 
+import com.shield.app.ShieldNative;
+
+import org.torproject.jni.TorService;
+
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.GZIPInputStream;
 
 /**
  * Shield OS HAL: access to the Android hardware.
@@ -241,6 +262,79 @@ public final class Hal {
     public static byte[] tool(byte[] dex, byte[] request) throws ReflectiveOperationException {
         Class<?> c = new dalvik.system.InMemoryDexClassLoader(java.nio.ByteBuffer.wrap(dex), Object.class.getClassLoader()).loadClass("Main");
         return (byte[]) c.getMethod("run", byte[].class).invoke(null, (Object) request);
+    }
+
+    // ---------------- hdownload ----------------
+    private static final Object torLock = new Object();
+    private static int torUsers;
+    private static final ServiceConnection tor = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName n, IBinder b) {}
+        @Override public void onServiceDisconnected(ComponentName n) {}
+    };
+
+    /** Starts Tor (compressed program of the signed package, already checked) and waits for it. Answers its port. */
+    public static int torStart(byte[] gz) {
+        synchronized (torLock) {
+            if (torUsers++ == 0) {
+                try {
+                    File lib = TorService.library(ctx), part = new File(lib.getPath() + ".part");
+                    Files.createDirectories(lib.getParentFile().toPath());
+                    Files.deleteIfExists(TorService.log(ctx).toPath());
+                    try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(gz))) {
+                        Files.copy(in, part.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    // newer versions of Android only run code that nobody can change
+                    if (!part.setReadOnly() || !part.renameTo(lib) || !ctx.bindService(new Intent(ctx, TorService.class), tor, Context.BIND_AUTO_CREATE))
+                        throw new IOException("Tor");
+                } catch (IOException e) {
+                    torStop();
+                    return -5;  // EIO
+                }
+            }
+        }
+        Pattern port = Pattern.compile("Socks listener listening on port (\\d+)"), done = Pattern.compile("Bootstrapped (\\d+)%");
+        long moved = SystemClock.elapsedRealtime();
+        for (int last = -1; SystemClock.elapsedRealtime() - moved < 90000; SystemClock.sleep(200)) {
+            int p = 0, pct = 0;
+            try {
+                String log = new String(Files.readAllBytes(TorService.log(ctx).toPath()), StandardCharsets.UTF_8);
+                for (Matcher m = port.matcher(log); m.find(); ) p = Integer.parseInt(m.group(1));
+                for (Matcher m = done.matcher(log); m.find(); ) pct = Integer.parseInt(m.group(1));
+            } catch (IOException ignored) {
+                // Tor is still starting
+            }
+            if (pct != last) moved = SystemClock.elapsedRealtime();
+            last = pct;
+            if (!ShieldNative.step(pct, 100)) {
+                torStop();
+                return -4;  // EINTR
+            }
+            if (p > 0 && pct == 100) return p;
+        }
+        torStop();
+        return -110;  // ETIMEDOUT
+    }
+
+    public static void torStop() {
+        synchronized (torLock) {
+            if (--torUsers > 0) return;
+            torUsers = 0;
+            try {
+                ctx.unbindService(tor);  // Tor ends with the last download
+            } catch (IllegalArgumentException ignored) {
+                // it did not start
+            }
+        }
+    }
+
+    /** See Download.get. The kernel already checked the address. */
+    public static String download(String url, int fd, int socks) {
+        try (ParcelFileDescriptor f = ParcelFileDescriptor.adoptFd(fd); FileChannel in = new FileInputStream(f.getFileDescriptor()).getChannel();
+             FileChannel out = new FileOutputStream(f.getFileDescriptor()).getChannel()) {
+            return Download.get(url, in, out, socks, ShieldNative::step);
+        } catch (IOException e) {
+            return "disk";
+        }
     }
 
     // ---------------- device secret ----------------

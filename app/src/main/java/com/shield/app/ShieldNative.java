@@ -73,6 +73,9 @@ public final class ShieldNative {
         if (l != null) l.onScreenChanged(tab);
     }
 
+    /** Progress of Tor and of hdownload, called by the thread that asked for it. False cancels. */
+    public static native boolean step(long done, long total);
+
     /** Request from the interface. Use com.shield.app.ui.Session, which guarantees the right thread. */
     public static native byte[] nativeSession(byte[][] args);
 
