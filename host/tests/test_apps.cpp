@@ -140,6 +140,7 @@ int main(int argc, char **argv) {
     call({"admin", "segredo1", "", "privacy", "net", "off"});
     check(root_("spi install shield-tools") != 0, "network switch blocks the download");
     call({"admin", "", "", "privacy", "net", "on"});
+    check(host("cp " + base + "/old/packages/packages.idx " + root + "/var/lib/spi/repo"), "list saved before the system was updated");
     check(sh("spi install shield-tools") == 0 && call({"exists", "/usr/lib/apps/java"}) == 0, "tools are downloaded, and Java comes along");
     {
         // the bar only shows up in the Terminal

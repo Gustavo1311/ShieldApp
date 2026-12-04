@@ -629,6 +629,7 @@ bool parse_repo(const std::string &blob, Repo &r) {
     if (!spi::parse(blob, list, err) || !list.is_signed || spi::to_hex(list.pubkey, 32) != official_key()) return false;
     if (list.manifest.get("name") != "packages" || !spi::archive_unpack(list.payload, ents, err)) return false;
     r.build = atoi(list.manifest.get("version").c_str());
+    r.pkgs.clear();
     for (auto &e : ents) {
         spi::Manifest m;
         if (e.type == 'f' && spi::Manifest::parse(e.data, m, err) && (m.get("arch").empty() || m.get("arch") == u::arch())) r.pkgs[m.get("name")] = m;
@@ -671,14 +672,6 @@ int update_repo() {
     return r < 0 ? 1 : 0;
 }
 
-// saved list; without one, downloads it
-bool load_repo(Repo &r) {
-    std::string blob;
-    if (u::read_file(REPO, blob) == 0 && parse_repo(blob, r)) return true;
-    int st = u::is_root() ? update_repo() : u::run({"/sbin/spi-user", "update", "--quiet"});
-    return st == 0 && u::read_file(REPO, blob) == 0 && parse_repo(blob, r);
-}
-
 // build of this system and fingerprint of what apps with a window use from it
 void system_api(std::string &api, int &build) {
     std::string s;
@@ -686,6 +679,16 @@ void system_api(std::string &api, int &build) {
     auto f = u::split_ws(s);
     api = f.size() > 0 ? f[0] : "";
     build = f.size() > 1 ? atoi(f[1].c_str()) : 0;
+}
+
+// saved list; without one, or when the system was updated after it, downloads it
+bool load_repo(Repo &r) {
+    std::string blob, api;
+    int build;
+    system_api(api, build);
+    if (u::read_file(REPO, blob) == 0 && parse_repo(blob, r) && r.build >= build) return true;
+    int st = u::is_root() ? update_repo() : u::run({"/sbin/spi-user", "update", "--quiet"});
+    return st == 0 && u::read_file(REPO, blob) == 0 && parse_repo(blob, r);
 }
 
 bool fits(const spi::Manifest &m) {
@@ -738,9 +741,9 @@ int install_named(const std::string &name, bool quiet, bool reinstall, const std
     system_api(api, build);  // the packages of this build always work here
     const spi::Manifest *m = nullptr;
     // offline, what came with the system is enough: only asks for the list when there is nothing else
-    if ((u::read_file(REPO, blob) != 0 || !parse_repo(blob, repo)) && file.empty()) load_repo(repo);
+    if ((u::read_file(REPO, blob) != 0 || !parse_repo(blob, repo) || repo.build < build) && file.empty()) load_repo(repo);
     auto it = repo.pkgs.find(name);
-    if (it != repo.pkgs.end() && fits(it->second)) m = &it->second;
+    if (it != repo.pkgs.end() && repo.build >= build && fits(it->second)) m = &it->second;
     if (!file.empty()) {
         std::string ver = u::basename(file).substr(name.size() + 1);
         if (!m || spi::version_compare(m->get("version"), ver.substr(0, ver.size() - 4)) <= 0) return do_install(file, quiet, reinstall, prefix, true);
