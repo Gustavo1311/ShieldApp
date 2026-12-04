@@ -48,6 +48,7 @@ final class BootScreen extends ScrollView {
     void progress(String text, int pct) {
         head("Shield OS", text);
         Ui.Level l = new Ui.Level(getContext(), pct / 100f);
+        l.alert = false;
         if (pct >= 0) col.addView(l, Ui.wide(28));
     }
 

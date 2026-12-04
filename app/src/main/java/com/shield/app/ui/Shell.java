@@ -301,6 +301,7 @@ public final class Shell extends FrameLayout {
             b = in.getSystemWindowInsetBottom();
             ime = b > Ui.dp(120);
         }
+        typing = ime;
         boolean centered = false;
         if (Build.VERSION.SDK_INT >= 28) {
             DisplayCutout cut = in.getDisplayCutout();
@@ -714,7 +715,14 @@ public final class Shell extends FrameLayout {
 
     // ---------------- overlays ----------------
 
+    private boolean typing;   // the keyboard is open
+    private View typingInto;  // who gets it back when the panels close
+
     private FrameLayout overlay(int dim) {
+        if (typing) {  // the keyboard would cover the panel
+            if (overlays.isEmpty()) typingInto = findFocus();
+            hideKeyboard();
+        }
         FrameLayout f = new FrameLayout(getContext());
         f.setBackgroundColor(dim);
         f.setClickable(true);
@@ -731,6 +739,13 @@ public final class Shell extends FrameLayout {
         hideKeyboard();
         removeView(v);
         if (v.getTag() instanceof Runnable) ((Runnable) v.getTag()).run();
+        View back = typingInto;
+        if (back == null || !overlays.isEmpty()) return;
+        typingInto = null;
+        ShellApp was = active;
+        postDelayed(() -> {  // unless closing the panel opened something else
+            if (overlays.isEmpty() && lock == null && active == was && back.isShown()) showKeyboard(back);
+        }, 150);
     }
 
     private void dismissAll() {

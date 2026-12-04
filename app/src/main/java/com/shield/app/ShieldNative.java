@@ -80,6 +80,11 @@ public final class ShieldNative {
     public static native byte[] windowFrame(long id, int seen, int timeoutMs);
     public static native void windowEvent(long id, byte[] event);
 
+    /** Package being installed now: percentage | seconds left << 8, or -1 when there is none. */
+    public static native int installProgress();
+    /** Progress of a download, reported by the thread the kernel called. */
+    static native void downloaded(long done, long total);
+
     private static native int nativeBoot(String rootfs, String data);
     private static native int nativeWait();
     private static native void nativeInput(int tab, byte[] data);

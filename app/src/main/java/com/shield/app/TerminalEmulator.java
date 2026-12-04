@@ -13,6 +13,7 @@ public final class TerminalEmulator {
     public static final class Line {
         int[] cp;
         int[] st;
+        boolean wrap;  // the text continues on the next row
 
         Line(int cols) {
             cp = new int[cols];
@@ -21,14 +22,11 @@ public final class TerminalEmulator {
             java.util.Arrays.fill(st, style(DEFAULT_FG, DEFAULT_BG, false, false));
         }
 
-        void resize(int cols) {
-            int old = cp.length;
-            cp = java.util.Arrays.copyOf(cp, cols);
-            st = java.util.Arrays.copyOf(st, cols);
-            for (int i = old; i < cols; i++) {
-                cp[i] = ' ';
-                st[i] = style(DEFAULT_FG, DEFAULT_BG, false, false);
-            }
+        /** Length without the empty end. */
+        int used() {
+            int n = cp.length, blank = style(DEFAULT_FG, DEFAULT_BG, false, false);
+            while (n > 0 && (cp[n - 1] == ' ' || cp[n - 1] == 0) && st[n - 1] == blank) n--;
+            return n;
         }
     }
 
@@ -36,7 +34,10 @@ public final class TerminalEmulator {
     private Line[] screen;
     private final ArrayList<Line> history = new ArrayList<>();
     private static final int MAX_HISTORY = 3000;
+    private long dropped;  // rows that left the history: gives every row a number that does not change
     private int cx, cy, savedX, savedY;
+    private long editRow = -1;  // where the command being typed starts, reported by the shell (-1: none)
+    private int editCol;
     private int fg = DEFAULT_FG, bg = DEFAULT_BG;
     private boolean bold, inverse, cursorVisible = true;
     private boolean pendingWrap;
@@ -76,45 +77,93 @@ public final class TerminalEmulator {
         return idx >= 0 ? history.get(idx) : null;
     }
 
+    /** Number of the first row of the screen, for {@link #text(long, int, long, int)}. */
+    public synchronized long top() { return dropped + history.size(); }
+
+    public synchronized long editRow() { return editRow; }
+    public synchronized int editCol() { return editCol; }
+
+    /** Changes the size, rearranging the text: rows that were broken only for lack of room are joined again. */
     public synchronized void resize(int newCols, int newRows) {
         if (newCols < 4 || newRows < 2 || (newCols == cols && newRows == rows)) return;
-        for (Line l : screen) l.resize(newCols);
-        for (Line l : history) if (l.cp.length < newCols) l.resize(newCols);
-        if (newRows < rows) {
-            int drop = Math.max(0, cy - newRows + 1);
-            for (int i = 0; i < drop; i++) pushHistory(screen[i]);
-            Line[] ns = new Line[newRows];
-            for (int i = 0; i < newRows; i++) ns[i] = (i + drop < rows) ? screen[i + drop] : new Line(newCols);
-            screen = ns;
-            cy -= drop;
-        } else if (newRows > rows) {
-            Line[] ns = new Line[newRows];
-            System.arraycopy(screen, 0, ns, 0, rows);
-            for (int i = rows; i < newRows; i++) ns[i] = new Line(newCols);
-            screen = ns;
+        ArrayList<Line> all = new ArrayList<>(history);
+        int last = rows - 1, edit = editRow < dropped ? -1 : (int) (editRow - dropped);
+        while (last > cy && screen[last].used() == 0) last--;
+        for (int i = 0; i <= last; i++) all.add(screen[i]);
+        int cur = history.size() + cy, curX = cx + (pendingWrap ? 1 : 0);
+        ArrayList<Line> out = new ArrayList<>();
+        int ny = 0, nx = 0, ey = -1, ex = 0;
+        for (int i = 0; i < all.size(); ) {
+            int end = i, len = 0;
+            while (end < all.size() - 1 && all.get(end).wrap) end++;
+            for (int k = i; k <= end; k++) len += k < end ? all.get(k).cp.length : all.get(k).used();
+            int at = -1, ed = -1, base = 0;
+            for (int k = i; k <= end; k++) {
+                if (k == cur) at = base + curX;
+                if (k == edit) ed = base + editCol;
+                base += all.get(k).cp.length;
+            }
+            int need = Math.max(len, at), first = out.size(), k = i, x = 0;
+            // the cursor may be right after a full row
+            int n = Math.max(1, (need + newCols - 1) / newCols) + (at > 0 && at == need && at % newCols == 0 && !pendingWrap ? 1 : 0);
+            for (int j = 0, done = 0; j < n; j++) {
+                Line l = new Line(newCols);
+                for (int c = 0; c < newCols && done < len; c++, done++, x++) {
+                    while (x >= all.get(k).cp.length) {
+                        x = 0;
+                        k++;
+                    }
+                    l.cp[c] = all.get(k).cp[x];
+                    l.st[c] = all.get(k).st[x];
+                }
+                l.wrap = j < n - 1;
+                out.add(l);
+            }
+            if (at >= 0) {
+                ny = first + Math.min(at / newCols, n - 1);
+                nx = at - (ny - first) * newCols;
+            }
+            if (ed >= 0) {
+                ey = first + ed / newCols;
+                ex = ed % newCols;
+            }
+            i = end + 1;
         }
+        pendingWrap = nx == newCols;
+        int top = Math.min(ny, Math.max(0, out.size() - newRows));
+        history.clear();
+        screen = new Line[newRows];
         cols = newCols;
         rows = newRows;
-        cx = Math.min(cx, cols - 1);
-        cy = Math.min(cy, rows - 1);
+        for (int i = 0; i < top; i++) pushHistory(out.get(i));
+        for (int i = 0; i < newRows; i++) screen[i] = top + i < out.size() ? out.get(top + i) : new Line(newCols);
+        cx = Math.min(nx, cols - 1);
+        cy = ny - top;
+        editRow = ey < 0 ? -1 : this.top() - top + ey;
+        editCol = ex;
+        savedX = Math.min(savedX, cols - 1);
+        savedY = Math.min(savedY, rows - 1);
+    }
+
+    /** Text between two positions; the last one is not included. */
+    public synchronized String text(long r1, int c1, long r2, int c2) {
+        StringBuilder sb = new StringBuilder();
+        for (long r = Math.max(r1, dropped); r <= r2; r++) {
+            Line l = line((int) (r - top()));
+            if (l == null) break;
+            int from = r == r1 ? c1 : 0, to = Math.min(r == r2 ? c2 : cols, l.wrap ? l.cp.length : l.used());
+            for (int x = from; x < to; x++) sb.appendCodePoint(l.cp[x] == 0 ? ' ' : l.cp[x]);
+            if (r < r2 && !l.wrap) sb.append('\n');
+        }
+        return sb.toString();
     }
 
     /** All the text (history + screen), for copying. */
-    public synchronized String text() {
-        StringBuilder sb = new StringBuilder();
-        for (Line l : history) appendLine(sb, l);
-        for (Line l : screen) appendLine(sb, l);
-        return sb.toString().replaceAll("\\s+$", "") + "\n";
-    }
-
-    private static void appendLine(StringBuilder sb, Line l) {
-        StringBuilder t = new StringBuilder();
-        for (int c : l.cp) t.appendCodePoint(c == 0 ? ' ' : c);
-        sb.append(t.toString().replaceAll("\\s+$", "")).append('\n');
-    }
+    public synchronized String text() { return text(dropped, 0, top() + rows - 1, cols).replaceAll("\\s+$", "") + "\n"; }
 
     /** Erases the screen and the history: another account will use the terminal. */
     public synchronized void clear() {
+        dropped += history.size();
         history.clear();
         reset();
     }
@@ -170,13 +219,17 @@ public final class TerminalEmulator {
         if (c < 0x20) return;
         if (pendingWrap) {
             pendingWrap = false;
+            screen[cy].wrap = true;
             cx = 0;
             lineFeed();
         }
         Line l = screen[cy];
         l.cp[cx] = c;
         l.st[cx] = inverse ? style(bg, fg, bold, false) : style(fg, bg, bold, false);
-        if (cx == cols - 1) pendingWrap = true;
+        if (cx == cols - 1) {
+            pendingWrap = true;
+            l.wrap = false;
+        }
         else cx++;
     }
 
@@ -198,7 +251,10 @@ public final class TerminalEmulator {
 
     private void pushHistory(Line l) {
         history.add(l);
-        if (history.size() > MAX_HISTORY) history.remove(0);
+        if (history.size() > MAX_HISTORY) {
+            history.remove(0);
+            dropped++;
+        }
     }
 
     private void reset() {
@@ -207,6 +263,7 @@ public final class TerminalEmulator {
         fg = DEFAULT_FG;
         bg = DEFAULT_BG;
         bold = inverse = false;
+        editRow = -1;
     }
 
     private static int arg(String[] a, int i, int def) {
@@ -221,7 +278,7 @@ public final class TerminalEmulator {
     private void doCsi(char f, String params) {
         boolean priv = params.startsWith("?");
         String[] a = (priv ? params.substring(1) : params).split(";", -1);
-        pendingWrap = false;
+        if (f != 'm' && f != 'h' && f != 'l') pendingWrap = false;  // colors do not move the cursor
         switch (f) {
             case 'A': cy = Math.max(0, cy - Math.max(1, arg(a, 0, 1))); break;
             case 'B': cy = Math.min(rows - 1, cy + Math.max(1, arg(a, 0, 1))); break;
@@ -238,7 +295,10 @@ public final class TerminalEmulator {
                 int m = arg(a, 0, 0);
                 if (m == 2 || m == 3) {
                     for (int i = 0; i < rows; i++) screen[i] = new Line(cols);
-                    if (m == 3) history.clear();
+                    if (m == 3) {
+                        dropped += history.size();
+                        history.clear();
+                    }
                 } else if (m == 0) {
                     clearLine(cy, cx, cols);
                     for (int i = cy + 1; i < rows; i++) screen[i] = new Line(cols);
@@ -258,8 +318,14 @@ public final class TerminalEmulator {
             case 'm': sgr(a); break;
             case 's': savedX = cx; savedY = cy; break;
             case 'u': cx = savedX; cy = savedY; break;
-            case 'h': if (priv && arg(a, 0, 0) == 25) cursorVisible = true; break;
-            case 'l': if (priv && arg(a, 0, 0) == 25) cursorVisible = false; break;
+            case 'h':
+            case 'l':
+                if (priv && arg(a, 0, 0) == 25) cursorVisible = f == 'h';
+                if (priv && arg(a, 0, 0) == 7701) {  // sent by the shell of Shield OS
+                    editRow = f == 'h' ? top() + cy : -1;
+                    editCol = cx + (pendingWrap ? 1 : 0);
+                }
+                break;
         }
     }
 
@@ -269,6 +335,7 @@ public final class TerminalEmulator {
 
     private void clearLine(int row, int from, int to) {
         Line l = screen[row];
+        if (to >= cols) l.wrap = false;
         for (int i = Math.max(0, from); i < Math.min(cols, to); i++) {
             l.cp[i] = ' ';
             l.st[i] = style(fg, bg, false, false);

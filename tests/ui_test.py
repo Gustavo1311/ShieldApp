@@ -6,7 +6,7 @@ import imageio_ffmpeg
 import xml.etree.ElementTree as ET
 
 apk, rootfs, shots, release = sys.argv[1:5]
-OLD = "https://github.com/Gustavo1311/ShieldApp/releases/download/build-44/ShieldApp-build-44.apk"
+LATEST = "https://github.com/Gustavo1311/ShieldApp/releases/latest"  # leads to the published version
 PKG = "com.shield.app"
 os.makedirs(shots, exist_ok=True)
 count = 0
@@ -179,6 +179,24 @@ def finger(n=1):
     time.sleep(1.5)
 
 
+def popup(*names):
+    """Options of the floating menu, which is another window. With one name, taps it."""
+    time.sleep(1)
+    adb("shell", "rm -f /sdcard/w.xml; uiautomator dump --windows /sdcard/w.xml")
+    raw = adb("exec-out", "cat", "/sdcard/w.xml").decode("utf-8", "replace")
+    found = {n.get("text") or n.get("content-desc"): n for n in ET.fromstring(raw).iter("node")}
+    if len(names) == 1:
+        need(names[0] in found, f"'{names[0]}' is not in the menu: {list(found)}")
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", found[names[0]].get("bounds")))
+        adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+        time.sleep(1)
+    return found
+
+
+def keyboard():
+    return b"mInputShown=true" in adb("shell", "dumpsys", "input_method")
+
+
 BAR = "Barra superior"
 
 
@@ -275,7 +293,8 @@ adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
 adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")  # Android notice on the first full screen
 
 # ---------- update from the published version ----------
-urllib.request.urlretrieve(OLD, "/tmp/old.apk")
+old = urllib.request.urlopen(LATEST).url.rsplit("/", 1)[1]
+urllib.request.urlretrieve(f"{LATEST[:-7]}/download/{old}/ShieldApp-{old}.apk", "/tmp/old.apk")
 adb("install", "/tmp/old.apk", check=True)
 launch()
 find("Idioma / Language", 60)
@@ -325,7 +344,7 @@ tap("Abrir")
 find("Cofre aberto", 60)
 if logs():
     raise SystemExit("FAILED: crashed in the update")
-step("updates over build-44, keeping account, bar, files and vault")
+step(f"updates over {old}, keeping account, bar, files and vault")
 adb("shell", "am", "force-stop", PKG)
 adb("uninstall", PKG, check=True)
 time.sleep(20)  # Android is still ending the old task and would kill the new process
@@ -700,6 +719,64 @@ shot("cleared")
 W, TOP, END = 1080, 300, 1400  # text area, below the title bar and above the keyboard
 same = [adb("exec-out", "screencap")[16 + 4 * W * TOP:16 + 4 * W * END], before[16 + 4 * W * TOP:16 + 4 * W * END]]
 need(same[0] == same[1], "old text came back after clear")
+# selection, copy and paste
+def press(col, row):
+    n = [n for n in nodes() if n.get("content-desc") == "Terminal" and n.get("class") == "android.view.View"][0]
+    x, y = map(int, re.findall(r"\d+", n.get("bounds"))[:2])
+    x, y = x + int(col * 20.5), y + int((row + 0.5) * 40)
+    adb("shell", "input", "swipe", *map(str, (x, y, x, y, 900)))
+
+
+term("clear")
+term("echo copiado")
+press(3, 1)
+menu = popup()
+need("Copiar" in menu and "Colar" not in menu and "Fonte maior" not in menu, f"long press on the text: {list(menu)}")
+shot("selection")
+popup("Copiar")
+adb("shell", "input", "text", "'echo%sum%s>%s'")
+press(45, 2)
+shot("paste")
+popup("Colar")
+key("KEYCODE_ENTER")
+need(exists("/home/ana/copiado"), "copy and paste")
+adb("shell", "input", "text", "'echo%sum>cortado'")
+press(23, 3)
+menu = popup()
+need(all(x in menu for x in ["Recortar", "Copiar", "Colar", "Selecionar tudo"]), f"long press on the command: {list(menu)}")
+shot("selection-command")
+popup("Recortar")
+adb("shell", "input", "text", "'um>novo'")
+key("KEYCODE_ENTER")
+need(exists("/home/ana/novo") and not exists("/home/ana/cortado", 2), "cut")
+adb("shell", "input", "text", "cd%sdocu")
+tap("Tab")
+term(" && echo um > aqui; cd")
+need(exists("/home/ana/Documentos/aqui"), "Tab did not complete the folder")
+term("clear")
+term("spi")
+shot("spi-help")
+for size in ["Fonte menor"] * 3:
+    tap("Opções do terminal")
+    tap(size)
+shot("smaller-font")  # the same text, without the rows that were broken
+term("clear")
+term("spi list repo", 3)
+shot("spi-list-smaller-font")
+for size in ["Fonte maior"] * 3:
+    tap("Opções do terminal")
+    tap(size)
+# the keyboard gives room to the panel and comes back
+time.sleep(1)
+need(keyboard(), "the keyboard is not open")
+tap(BAR)
+find("Tema escuro: ligado")
+need(not keyboard(), "the keyboard covers the panel")
+shot("panel-with-keyboard")
+key("KEYCODE_BACK")
+time.sleep(1)
+need(keyboard(), "the keyboard did not come back")
+step("Terminal: selection, copy, cut, paste, Tab, and the panel over the keyboard")
 # tabs
 tap("Nova aba")
 find("Aba 2")
@@ -745,6 +822,10 @@ write("New task", "leite")
 tap("Add")
 find("leite")
 write("New task", "pao")
+hold("pao")
+menu = popup()
+need(any("Paste" in x or "Colar" in x for x in menu if x) and any("Cut" in x or "Recortar" in x for x in menu if x), f"menu of the text fields: {list(menu)}")
+shot("text-field-menu")
 find("pao")
 shot("todo-list")
 tap("Add")

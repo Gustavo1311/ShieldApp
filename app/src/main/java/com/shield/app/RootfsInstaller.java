@@ -24,7 +24,7 @@ import java.util.zip.ZipInputStream;
 
 /**
  * Installs Shield OS in the private area of the app.
- * On first use it downloads shieldos.zip from the GitHub Releases page, checks the
+ * On first use it downloads shieldos.zip from the "packages" branch on GitHub, checks the
  * size and the SHA-256 against the values stored in the APK (assets/rootfs.info),
  * extracts it and checks the SHA-256 of each file against /boot/SHA256SUMS.
  */
@@ -72,6 +72,7 @@ final class RootfsInstaller {
             c.setReadTimeout(30000);
             c.setInstanceFollowRedirects(false);
             c.setRequestProperty("User-Agent", "ShieldApp/1.0");
+            c.setRequestProperty("Accept-Encoding", "identity");  // otherwise the size is unknown
             int code = c.getResponseCode();
             if (code == 200) return c;
             c.disconnect();
@@ -80,20 +81,24 @@ final class RootfsInstaller {
         }
     }
 
-    /** Package of the Release of a build, or the list of packages of the newest Release when build is 0. */
+    /** Package published with a build, or the newest list of packages when build is 0. */
     static byte[] fetchPackage(Context ctx, File base, String name, int build) throws IOException {
-        File local = new File(base, "packages/" + name + (build == 0 ? ".idx" : ".spi"));  // automated tests run before the Release exists
+        File local = new File(base, "packages/" + name + (build == 0 ? ".idx" : ".spi"));  // automated tests run before the build is published
         boolean debug = (ctx.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         if (debug && local.exists()) return java.nio.file.Files.readAllBytes(local.toPath());
         String url = readInfo(ctx).url;
-        HttpURLConnection c = connect(url.substring(0, url.indexOf("/download/")) + (build == 0 ? "/latest/download/" + name + ".idx" : "/download/build-" + build + "/" + name + ".spi"));
+        // .../packages/build-N/shieldos.zip
+        String top = url.substring(0, url.lastIndexOf('/', url.lastIndexOf('/') - 1));
+        HttpURLConnection c = connect(top + (build == 0 ? "/" + name + ".idx" : "/build-" + build + "/" + name + ".spi"));
+        long total = c.getContentLengthLong();
         try (InputStream in = c.getInputStream()) {
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-            byte[] buf = new byte[65536];
+            byte[] buf = new byte[8192];
             int r;
             while ((r = in.read(buf)) > 0) {
                 out.write(buf, 0, r);
                 if (out.size() > 8 * 1024 * 1024) throw new IOException(T.t("arquivo maior que o esperado"));
+                ShieldNative.downloaded(out.size(), total);
             }
             return out.toByteArray();
         } finally {

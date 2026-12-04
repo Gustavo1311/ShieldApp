@@ -3,6 +3,7 @@ package com.shield.app.ui.apps;
 import android.view.View;
 
 import com.shield.app.R;
+import com.shield.app.ShieldNative;
 import com.shield.app.ui.Session;
 import com.shield.app.ui.Shell;
 import com.shield.app.ui.ShellApp;
@@ -131,12 +132,36 @@ public final class InstallerApp extends ShellApp {
         List<String> a = new ArrayList<>(Arrays.asList("install", "--prefix", prefix()));
         if (p[INSTALLED].equals(p[VERSION])) a.add("--reinstall");
         a.add(file);
+        Page end = page(T.t("Instalador"));
+        android.widget.TextView text = Ui.text(c, "0%", 15, Theme.dim());
+        text.setGravity(android.view.Gravity.CENTER);
+        Ui.Level bar = new Ui.Level(c, 0);
+        bar.alert = false;
+        end.body(Ui.page(c, Ui.status(c, R.drawable.ic_package, T.t("Instalando %s…", label()), ""), bar, text));
+        boolean[] busy = {true};
+        end.onBack = () -> busy[0];
+        push(end);
+        Runnable watch = new Runnable() {
+            @Override
+            public void run() {
+                if (!busy[0]) return;
+                int now = ShieldNative.installProgress(), left = now >> 8;
+                if (now >= 0) {
+                    bar.set((now & 255) / 100f);
+                    text.setText((now & 255) + "%" + (left == 0 ? "" : "  ·  " + (left < 60 ? T.t("resta %s s", left) : T.t("resta %s min", (left + 59) / 60))));
+                }
+                bar.postDelayed(this, 50);
+            }
+        };
+        bar.post(watch);
         shell.spi(T.t("Para instalar o programa."), r -> {
-            if (r.status == Session.EACCES) return;  // canceled or wrong password: stays on the choice
-            Page end = page(T.t("Instalador"));
+            busy[0] = false;
+            if (r.status == Session.EACCES) {  // canceled or wrong password: back to the choice
+                pop();
+                return;
+            }
             if (!r.ok()) {
                 end.body(Ui.page(c, Ui.status(c, R.drawable.ic_close, T.t("Não é possível instalar"), r.error())));
-                push(end);
                 return;
             }
             end.onBack = () -> {
@@ -149,7 +174,6 @@ public final class InstallerApp extends ShellApp {
                         if (!shell.openPackage(p[NAME])) shell.toast(T.t("Este programa não tem nada para abrir"));
                     }),
                     Ui.button(c, T.t("Fechar"), Ui.FLAT, v -> shell.close(this)))));
-            push(end);
         }, a.toArray(new String[0]));
     }
 }

@@ -259,11 +259,22 @@ static int fetch_with(jmethodID m, const char *arg, char **out, size_t *len) {
 
 extern "C" int hal_net_fetch(const char *url, char **out, size_t *len) { return fetch_with(m_fetch, url, out, len); }
 
-extern "C" int hal_pkg_fetch(const char *name, int build, char **out, size_t *len) {
+// the download runs in the thread that asked for it
+static thread_local void (*t_progress)(long, long) = nullptr;
+
+extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_downloaded(JNIEnv *, jclass, jlong done, jlong total) {
+    if (t_progress) t_progress((long)done, (long)total);
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_shield_app_ShieldNative_installProgress(JNIEnv *, jclass) { return spi_progress(); }
+
+extern "C" int hal_pkg_fetch(const char *name, int build, void (*progress)(long done, long total), char **out, size_t *len) {
     JNIEnv *e = env();
     if (!e) return -ENODEV;
     jstring s = e->NewStringUTF(name);
+    t_progress = progress;
     jbyteArray a = (jbyteArray)e->CallStaticObjectMethod(g_hal, m_package, s, (jint)build);
+    t_progress = nullptr;
     int r = take(e, a, out, len);
     e->DeleteLocalRef(s);
     return r;

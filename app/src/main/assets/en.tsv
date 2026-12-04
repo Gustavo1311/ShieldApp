@@ -291,6 +291,7 @@ Encerrar	End
 Opções do terminal	Terminal options
 O terminal não abriu: %s	The terminal did not open: %s
 Colar	Paste
+Selecionar tudo	Select all
 Copiar todo o texto	Copy all text
 Fonte maior	Larger font
 Fonte menor	Smaller font
@@ -468,3 +469,6 @@ Nova aba	New tab
 O limite é de %s abas	The limit is %s tabs
 Aba %s	Tab %s
 Fechar aba %s	Close tab %s
+Instalando %s…	Installing %s…
+resta %s s	%s s left
+resta %s min	%s min left

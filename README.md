@@ -2,7 +2,7 @@
 
 **Shield App** is an Android app that runs **Shield OS**, an operating system written from scratch in **C, C++ and Java**, focused on **privacy and security**.
 
-Shield OS comes **preinstalled in a zip file** (`shieldos.zip`). The zip is not inside the APK: on first launch the app downloads it from the **Releases** page of this repository and checks the SHA-256 stored in the APK, refusing any other file. The system has a Linux-like file tree and uses the Android hardware through an abstraction layer (HAL). Packages use its own format, **`.spi`** (Shield Package Installer).
+Shield OS comes **preinstalled in a zip file** (`shieldos.zip`). The zip is not inside the APK: on first launch the app downloads it from the [`packages`](https://github.com/Gustavo1311/ShieldApp/tree/packages) branch of this repository and checks the SHA-256 stored in the APK, refusing any other file. The system has a Linux-like file tree and uses the Android hardware through an abstraction layer (HAL). Packages use its own format, **`.spi`** (Shield Package Installer).
 
 The interface is available in Portuguese and English.
 
@@ -96,11 +96,11 @@ Apps run isolated in a virtual machine inside Shield OS. They only reach their o
    git push -u origin main
    ```
 2. The workflow `.github/workflows/build.yml` runs the kernel tests, builds the APK and tests the interface on an emulator.
-3. Each build on `main` creates a **Release** (`build-N`) with `ShieldApp-build-N.apk`, `shieldos.zip` and the developer tools. Install the APK: it downloads the zip of that same Release.
+3. Each build on `main` creates a **Release** (`build-N`) with `ShieldApp-build-N.apk`. The system and the packages go to the folder `build-N` of the `packages` branch, where that APK downloads them from.
 
 ### In Android Studio
 
-Open the project folder. The `packRootfs` task creates `shieldos.zip` in `app/build/rootfs/` and stores its URL and SHA-256 in the APK. The computer needs `cmake` and a C/C++ compiler. For a local build to work, publish that zip in a Release and pass `-ProotfsTag=<tag>` (and `-ProotfsRepo=user/repo` for another repository).
+Open the project folder. The `packRootfs` task creates `shieldos.zip` in `app/build/rootfs/` and stores its URL and SHA-256 in the APK. The computer needs `cmake` and a C/C++ compiler. For a local build to work, publish that zip in the folder `<tag>` of the `packages` branch and pass `-ProotfsTag=<tag>` (and `-ProotfsRepo=user/repo` for another repository).
 
 ### Tests and terminal version (Linux)
 
@@ -146,7 +146,7 @@ Run `tools/create_signing_key.sh` before the first Release. It creates the key o
 
 ## Packages
 
-Every package is published in the [Releases](https://github.com/Gustavo1311/ShieldApp/releases) of this repository, with a signed list (`packages.idx`).
+Every package is published in the [`packages`](https://github.com/Gustavo1311/ShieldApp/tree/packages) branch of this repository, with a signed list (`packages.idx`).
 
 | Command | What it does |
 |---|---|

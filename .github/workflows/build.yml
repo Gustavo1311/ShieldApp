@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 70
     env:
-      # each build creates its own Release; the APK downloads the shieldos.zip of that Release
+      # each build has its own folder in the "packages" branch; the APK downloads the shieldos.zip from there
       ROOTFS_TAG: build-${{ github.run_number }}
     steps:
       - name: Checkout
@@ -67,8 +67,8 @@ jobs:
 
       - name: Prepare files
         run: |
-          mkdir -p dist
-          cp app/build/rootfs/shieldos.zip app/build/rootfs/packages/* dist/
+          mkdir -p dist system
+          cp app/build/rootfs/shieldos.zip app/build/rootfs/packages/* system/
           cp app/build/outputs/apk/release/app-release.apk "dist/ShieldApp-$ROOTFS_TAG.apk"
           cat app/build/generated/rootfsInfo/rootfs.info
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "dist/ShieldApp-$ROOTFS_TAG.apk" | grep SHA-256
@@ -104,7 +104,26 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-      - name: Create Release (zip downloaded by the app + APK)
+      - name: Publish the system and the packages (downloaded by the app)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth 1 origin packages && git worktree add -B packages "$RUNNER_TEMP/packages" FETCH_HEAD \
+            || git worktree add --orphan -b packages "$RUNNER_TEMP/packages"
+          cd "$RUNNER_TEMP/packages"
+          mkdir -p "$ROOTFS_TAG"
+          cp "$GITHUB_WORKSPACE"/system/* "$ROOTFS_TAG/"
+          mv "$ROOTFS_TAG/packages.idx" .
+          echo "Shield OS system and packages, downloaded by Shield App. Every APK needs the folder of its build: do not delete them." > README.md
+          git add -A
+          git commit -qm "Packages of $ROOTFS_TAG"
+          git push origin packages
+          # the app must never be published before what it downloads
+          url="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/packages/$ROOTFS_TAG/shieldos.zip"
+          curl -fsSL --retry 10 --retry-all-errors --retry-delay 6 "$url" | cmp - "$GITHUB_WORKSPACE/system/shieldos.zip"
+
+      - name: Create Release (only the APK; GitHub adds the source code)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -112,4 +131,4 @@ jobs:
           gh release create "$ROOTFS_TAG" dist/* \
             --title "Shield App ($ROOTFS_TAG)" \
             --latest \
-            --notes "Install ShieldApp-$ROOTFS_TAG.apk. On first launch the app downloads shieldos.zip from this Release and checks the SHA-256 stored in the APK: $(sha256sum dist/shieldos.zip | cut -d' ' -f1). The .spi files are the packages Shield OS downloads with: spi install <name>"
+            --notes "Install ShieldApp-$ROOTFS_TAG.apk. On first launch the app downloads the system and checks the SHA-256 stored in the APK: $(sha256sum system/shieldos.zip | cut -d' ' -f1)."

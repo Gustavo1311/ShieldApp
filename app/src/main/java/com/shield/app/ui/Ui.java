@@ -325,6 +325,7 @@ public final class Ui {
     /** Level bar (memory, disk, progress). */
     public static final class Level extends View {
         private float value;
+        public boolean alert = true;  // red when almost full
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         public Level(Context c, float v) {
@@ -346,7 +347,7 @@ public final class Ui {
             float h = getHeight(), w = getWidth();
             p.setColor(Theme.button());
             c.drawRoundRect(0, 0, w, h, h / 2, h / 2, p);
-            p.setColor(value > 0.9f ? 0xFFE62D42 : Theme.accent);
+            p.setColor(alert && value > 0.9f ? 0xFFE62D42 : Theme.accent);
             if (value > 0) c.drawRoundRect(0, 0, Math.max(h, w * Math.min(1, value)), h, h / 2, h / 2, p);
         }
     }
