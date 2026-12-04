@@ -835,6 +835,7 @@ public final class Shell extends FrameLayout {
     public void toast(String s) {
         TextView t = Ui.text(getContext(), s, 15, Color.WHITE);
         t.setBackground(Ui.round(0xF02E2E32, 22));
+        t.setGravity(Gravity.CENTER);
         t.setPadding(Ui.dp(20), Ui.dp(12), Ui.dp(20), Ui.dp(12));
         t.setElevation(Ui.dp(10));
         LayoutParams p = new LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
