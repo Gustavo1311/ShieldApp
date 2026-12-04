@@ -8,6 +8,7 @@
 #include <cerrno>
 #include <string>
 #include <vector>
+#include <unistd.h>
 #include "session.h"
 #include "appwin.h"
 
