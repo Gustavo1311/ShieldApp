@@ -1,21 +1,30 @@
 package com.shield.app.ui;
 
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.media.AudioManager;
 import android.os.Build;
+import android.provider.Settings;
 import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.PixelCopy;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import com.shield.app.R;
@@ -24,12 +33,16 @@ import com.shield.app.ui.apps.InstallerApp;
 import com.shield.app.ui.apps.SettingsApp;
 import com.shield.app.ui.apps.SoftwareApp;
 
+import java.io.ByteArrayOutputStream;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntConsumer;
 
 /** Shield OS graphical environment: windows, top bar, overview and lock. */
 public final class Shell extends FrameLayout {
@@ -146,6 +159,7 @@ public final class Shell extends FrameLayout {
         addView(handle);
         place();
         tick();
+        applyLight();
     }
 
     private void baseEntries() {
@@ -1015,35 +1029,36 @@ public final class Shell extends FrameLayout {
                 confirmPower();
             }));
             card.addView(top, Ui.wide(0));
-            LinearLayout line = null;
-            for (int i = 0; i <= PRIVACY.length; i++) {
-                if (i % 2 == 0) {
-                    line = new LinearLayout(c);
-                    card.addView(line, Ui.wide(10));
+            boolean net = r.text().contains("net=on");
+            boolean bt = Settings.Global.getInt(c.getContentResolver(), Settings.Global.BLUETOOTH_ON, 0) != 0;
+            LinearLayout line = new LinearLayout(c);
+            line.addView(quickTile(c, R.drawable.ic_net, T.t("Rede"), net, () -> {
+                dismiss(layer);
+                setPrivacy("net", !net, () -> {});
+            }), new LinearLayout.LayoutParams(0, Ui.dp(56), 1));
+            LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0, Ui.dp(56), 1);
+            right.setMarginStart(Ui.dp(10));
+            line.addView(quickTile(c, R.drawable.ic_bluetooth, "Bluetooth", bt, () -> {  // Android does not let apps turn it on
+                dismiss(layer);
+                try {
+                    c.startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
+                } catch (ActivityNotFoundException e) {
+                    toast(T.t("Este celular não tem essa tela."));
                 }
-                View tile;
-                if (i < PRIVACY.length) {
-                    String key = PRIVACY[i][0];
-                    boolean on = r.text().contains(key + "=on");
-                    tile = quickTile(c, PRIVACY_ICONS[i], T.t(PRIVACY[i][1]), on, () -> {
-                        dismiss(layer);
-                        setPrivacy(key, !on, () -> {});
-                    });
-                } else {
-                    tile = quickTile(c, R.drawable.ic_moon, T.t("Tema escuro"), Theme.dark, () -> {
-                        dismiss(layer);
-                        Theme.dark = !Theme.dark;
-                        restyle();
-                    });
-                }
-                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(56), 1);
-                p.setMarginStart(i % 2 == 0 ? 0 : Ui.dp(5));
-                p.setMarginEnd(i % 2 == 0 ? Ui.dp(5) : 0);
-                line.addView(tile, p);
-            }
-            LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(0, 1, 1);
-            gap.setMarginStart(Ui.dp(5));
-            line.addView(new View(c), gap);
+            }), right);
+            card.addView(line, Ui.wide(10));
+            View shot = quickTile(c, R.drawable.ic_fullscreen, T.t("Captura de tela"), false, () -> {
+                dismiss(layer);
+                postDelayed(this::screenshot, 300);  // without the panel
+            });
+            shot.setContentDescription(T.t("Captura de tela"));
+            shot.setMinimumHeight(Ui.dp(56));
+            card.addView(shot, Ui.wide(10));
+            AudioManager audio = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+            int max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            card.addView(slider(c, R.drawable.ic_sun, T.t("Brilho"), Math.round(brightness() * 100), 100, this::brightness), Ui.wide(14));
+            card.addView(slider(c, R.drawable.ic_volume, T.t("Som"), audio.getStreamVolume(AudioManager.STREAM_MUSIC), max,
+                    v -> audio.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0)), Ui.wide(6));
             ScrollView sc = new ScrollView(c);
             sc.addView(card);
             LayoutParams p = new LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
@@ -1067,5 +1082,74 @@ public final class Shell extends FrameLayout {
         l.setContentDescription(name + (on ? T.t(": ligado") : T.t(": desligado")));
         l.setOnClickListener(v -> tap.run());
         return l;
+    }
+
+    private static View slider(Context c, int icon, String name, int at, int max, IntConsumer change) {
+        LinearLayout l = new LinearLayout(c);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.setPadding(Ui.dp(16), 0, 0, 0);
+        l.addView(Ui.icon(c, icon, Color.WHITE, 20));
+        SeekBar s = new SeekBar(c);
+        s.setMax(max);
+        s.setProgress(at);
+        s.setContentDescription(name);
+        s.setProgressTintList(ColorStateList.valueOf(Theme.accent));
+        s.setThumbTintList(ColorStateList.valueOf(Color.WHITE));
+        s.setProgressBackgroundTintList(ColorStateList.valueOf(0x80FFFFFF));
+        s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar b, int v, boolean user) {
+                if (user) change.accept(v);
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar b) {}
+            @Override public void onStopTrackingTouch(SeekBar b) {}
+        });
+        l.addView(s, new LinearLayout.LayoutParams(0, Ui.dp(44), 1));
+        return l;
+    }
+
+    // ---------------- brightness and screenshots ----------------
+
+    private static float light = -1;  // chosen here; -1 follows the phone
+
+    private float brightness() {
+        if (light >= 0) return light;
+        return Settings.System.getInt(getContext().getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128) / 255f;
+    }
+
+    private void brightness(int percent) {
+        light = Math.max(1, percent) / 100f;
+        applyLight();
+    }
+
+    /** Only affects this window: Android goes back to its own brightness outside Shield App. */
+    private void applyLight() {
+        if (light < 0) return;
+        android.view.Window w = ((Activity) getContext()).getWindow();
+        WindowManager.LayoutParams p = w.getAttributes();
+        p.screenBrightness = light;
+        w.setAttributes(p);
+    }
+
+    /** Android blocks screenshots of this app, so Shield OS takes its own and keeps it with the photos. */
+    private void screenshot() {
+        if (lock != null || !loggedIn || getWidth() == 0) return;
+        Bitmap b = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
+        int[] at = new int[2];
+        getLocationInWindow(at);
+        Rect area = new Rect(at[0], at[1], at[0] + getWidth(), at[1] + getHeight());
+        PixelCopy.request(((Activity) getContext()).getWindow(), area, b, r -> {
+            if (r != PixelCopy.SUCCESS) draw(new Canvas(b));
+            String dir = home() + "/Midia/Capturas";
+            String file = dir + "/" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(new Date()) + ".png";
+            new Thread(() -> {
+                ByteArrayOutputStream o = new ByteArrayOutputStream();
+                b.compress(Bitmap.CompressFormat.PNG, 100, o);
+                Session.now("run", "", "mkdir", "-p", dir);
+                Session.Result w = Session.now("write", file, o.toByteArray());
+                post(() -> toast(w.ok() ? T.t("Captura salva em Galeria") : w.error()));
+            }, "screenshot").start();
+        }, getHandler());
     }
 }
