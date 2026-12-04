@@ -62,5 +62,15 @@
             android:name="org.torproject.jni.TorService"
             android:exported="false"
             android:process=":tor" />
+
+        <!-- programs made in Java: isolated processes, without files, network or permissions -->
+        <service android:name=".hal.JavaService$S0" android:exported="false" android:isolatedProcess="true" android:process=":java0" />
+        <service android:name=".hal.JavaService$S1" android:exported="false" android:isolatedProcess="true" android:process=":java1" />
+        <service android:name=".hal.JavaService$S2" android:exported="false" android:isolatedProcess="true" android:process=":java2" />
+        <service android:name=".hal.JavaService$S3" android:exported="false" android:isolatedProcess="true" android:process=":java3" />
+        <service android:name=".hal.JavaService$S4" android:exported="false" android:isolatedProcess="true" android:process=":java4" />
+        <service android:name=".hal.JavaService$S5" android:exported="false" android:isolatedProcess="true" android:process=":java5" />
+        <service android:name=".hal.JavaService$S6" android:exported="false" android:isolatedProcess="true" android:process=":java6" />
+        <service android:name=".hal.JavaService$S7" android:exported="false" android:isolatedProcess="true" android:process=":java7" />
     </application>
 </manifest>

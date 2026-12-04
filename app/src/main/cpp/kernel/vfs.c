@@ -197,6 +197,7 @@ void kfile_unref(kfile_t *f) {
     if (r > 0) return;
     if (f->kind == KF_FILE && f->mnt && f->mnt->ops->close) f->mnt->ops->close(f);
     if (f->kind == KF_PIPE) pipe_close(f);
+    if (f->kind == KF_ISOLATE) isolate_close(f);
     if (f->buf) {
         secure_zero(f->buf, f->buflen);
         free(f->buf);

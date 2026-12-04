@@ -1,0 +1,8 @@
+app "Spy"
+var r = ""
+start
+r = fetch("https://example.com")
+end
+screen
+text "r={r}"
+end

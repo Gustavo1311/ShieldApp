@@ -153,6 +153,9 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
 
                     @Override
                     public void openWindow(String path) { onUi(m -> m.shell.openProgram(path)); }
+
+                    @Override
+                    public void notice(String text) { onUi(m -> m.shell.toast(text)); }
                 });
                 a.shell.bootProgress(T.t("Iniciando serviços…"), -1);
             });

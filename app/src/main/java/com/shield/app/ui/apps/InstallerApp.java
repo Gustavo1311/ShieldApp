@@ -66,7 +66,8 @@ public final class InstallerApp extends ShellApp {
                 .add(Ui.row(c, R.drawable.ic_info, T.t("Versão %s", p[VERSION]), p[INSTALLED].isEmpty() ? p[AUTHOR] : T.t("Versão instalada: %s", p[INSTALLED]), null, null))
                 .add(Ui.row(c, R.drawable.ic_shield, trust, p[TRUST].equals("1") ? T.t("O conteúdo não foi alterado") : T.t("O sistema recusa pacotes assim por padrão"), null, null));
         if (!p[PERMS].isEmpty()) {
-            String[][] names = {{"net", T.t("Rede")}, {"location", T.t("Localização")}, {"sensors", T.t("Sensores")}, {"vibrator", T.t("Vibração")}};
+            String[][] names = {{"net", T.t("Rede")}, {"location", T.t("Localização")}, {"sensors", T.t("Sensores")}, {"vibrator", T.t("Vibração")},
+                    {"files", T.t("Seus arquivos")}, {"background", T.t("Funcionar com a janela fechada")}};
             List<String> ask = new ArrayList<>();
             for (String[] n : names) if (Arrays.asList(p[PERMS].split("[, ]+")).contains(n[0])) ask.add(n[1]);
             g.add(Ui.row(c, R.drawable.ic_lock, T.t("Pede acesso a: %s", String.join(", ", ask)), T.t("Nada é liberado sem você ligar em Programas"), null, null));

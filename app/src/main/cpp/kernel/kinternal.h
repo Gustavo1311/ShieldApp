@@ -55,7 +55,7 @@ struct mount {
     void *priv;
 };
 
-enum { KF_FILE = 1, KF_PIPE, KF_CONSOLE };
+enum { KF_FILE = 1, KF_PIPE, KF_CONSOLE, KF_ISOLATE };
 
 struct kfile {
     int kind;
@@ -193,6 +193,11 @@ int pipe_create(kfile_t **r, kfile_t **w);
 ssize_t pipe_read(kfile_t *f, void *buf, size_t n);
 ssize_t pipe_write(kfile_t *f, const void *buf, size_t n);
 void pipe_close(kfile_t *f);
+
+/* isolate.c */
+ssize_t isolate_read(kfile_t *f, void *buf, size_t n);
+ssize_t isolate_write(kfile_t *f, const void *buf, size_t n);
+void isolate_close(kfile_t *f);
 
 /* console.c */
 void console_init(void);

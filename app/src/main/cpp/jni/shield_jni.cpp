@@ -25,7 +25,7 @@ extern "C" {
 
 static JavaVM *g_vm = nullptr;
 static jclass g_native = nullptr, g_hal = nullptr;
-static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open, m_torStart, m_torStop, m_download;
+static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_random, m_fetch, m_secret, m_package, m_isoStart, m_isoStop, m_notice, m_appKey, m_open, m_torStart, m_torStop, m_download;
 static pthread_key_t g_key;
 
 static void detach_thread(void *) {
@@ -69,10 +69,12 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     m_vibrate = e->GetStaticMethodID(g_hal, "vibrate", "(I)Z");
     m_deviceInfo = e->GetStaticMethodID(g_hal, "deviceInfo", "()Ljava/lang/String;");
     m_random = e->GetStaticMethodID(g_hal, "random", "(I)[B");
-    m_fetch = e->GetStaticMethodID(g_hal, "fetch", "(Ljava/lang/String;)[B");
+    m_fetch = e->GetStaticMethodID(g_hal, "fetch", "(Ljava/lang/String;Ljava/lang/String;[B)[B");
     m_secret = e->GetStaticMethodID(g_hal, "deviceSecret", "()[B");
     m_package = e->GetStaticMethodID(g_hal, "officialPackage", "(Ljava/lang/String;I)[B");
-    m_tool = e->GetStaticMethodID(g_hal, "tool", "([B[B)[B");
+    m_isoStart = e->GetStaticMethodID(g_hal, "isolateStart", "()J");
+    m_isoStop = e->GetStaticMethodID(g_hal, "isolateStop", "(I)V");
+    m_notice = e->GetStaticMethodID(g_hal, "notice", "([B)V");
     m_appKey = e->GetStaticMethodID(g_hal, "appKey", "()Ljava/lang/String;");
     m_open = e->GetStaticMethodID(g_hal, "openWindow", "(Ljava/lang/String;)V");
     m_torStart = e->GetStaticMethodID(g_hal, "torStart", "([B)I");
@@ -141,6 +143,13 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_shield_app_ShieldNative_windowF
     if (!appwin::wait_frame(id, seen, ms, f)) return nullptr;
     jbyteArray r = e->NewByteArray((jsize)f.size());
     if (r) e->SetByteArrayRegion(r, 0, (jsize)f.size(), (const jbyte *)f.data());
+    return r;
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_shield_app_ShieldNative_windowPicture(JNIEnv *e, jclass, jlong id, jint n) {
+    std::string d = appwin::picture(id, n);
+    jbyteArray r = e->NewByteArray((jsize)d.size());
+    if (r) e->SetByteArrayRegion(r, 0, (jsize)d.size(), (const jbyte *)d.data());
     return r;
 }
 
@@ -252,16 +261,22 @@ static int take(JNIEnv *e, jbyteArray a, char **out, size_t *len) {
     return *out ? 0 : -ENOMEM;
 }
 
-static int fetch_with(jmethodID m, const char *arg, char **out, size_t *len) {
+extern "C" int hal_net_fetch(const char *url, const char *type, const char *body, size_t n, char **out, size_t *len) {
     JNIEnv *e = env();
     if (!e) return -ENODEV;
-    jstring u = e->NewStringUTF(arg);
-    jbyteArray a = (jbyteArray)e->CallStaticObjectMethod(g_hal, m, u);
+    jstring u = e->NewStringUTF(url), t = type ? e->NewStringUTF(type) : nullptr;
+    jbyteArray b = e->NewByteArray((jsize)n);
+    if (!b || !u) {
+        check_exc(e);
+        return -ENOMEM;
+    }
+    if (n) e->SetByteArrayRegion(b, 0, (jsize)n, (const jbyte *)body);
+    jbyteArray a = (jbyteArray)e->CallStaticObjectMethod(g_hal, m_fetch, u, t, b);
     e->DeleteLocalRef(u);
+    e->DeleteLocalRef(b);
+    if (t) e->DeleteLocalRef(t);
     return take(e, a, out, len);
 }
-
-extern "C" int hal_net_fetch(const char *url, char **out, size_t *len) { return fetch_with(m_fetch, url, out, len); }
 
 // the download runs in the thread that asked for it
 static thread_local void (*t_progress)(long, long) = nullptr;
@@ -332,21 +347,37 @@ extern "C" int hal_download(const char *url, int fd, int tor, int (*step)(long d
     return 0;
 }
 
-extern "C" int hal_tool_run(const char *dex, size_t n, const char *req, size_t rn, char **out, size_t *len) {
+extern "C" int hal_isolate_start(int *slot) {
     JNIEnv *e = env();
     if (!e) return -ENODEV;
-    jbyteArray d = e->NewByteArray((jsize)n), q = e->NewByteArray((jsize)rn);
-    if (!d || !q) {
-        check_exc(e);
-        return -ENOMEM;
-    }
-    e->SetByteArrayRegion(d, 0, (jsize)n, (const jbyte *)dex);
-    e->SetByteArrayRegion(q, 0, (jsize)rn, (const jbyte *)req);
-    jbyteArray a = (jbyteArray)e->CallStaticObjectMethod(g_hal, m_tool, d, q);
-    int r = take(e, a, out, len);
-    e->DeleteLocalRef(d);
-    e->DeleteLocalRef(q);
-    return r;
+    jlong r = e->CallStaticLongMethod(g_hal, m_isoStart);
+    if (check_exc(e)) return -EIO;
+    if (r < 0) return (int)r;
+    *slot = (int)(r >> 32);
+    return (int)(r & 0x7fffffff);
+}
+
+extern "C" void hal_isolate_stop(int slot) {
+    JNIEnv *e = env();
+    if (!e) return;
+    e->CallStaticVoidMethod(g_hal, m_isoStop, (jint)slot);
+    check_exc(e);
+}
+
+static jbyteArray bytes(JNIEnv *e, const char *d, size_t n) {
+    jbyteArray a = e->NewByteArray((jsize)n);
+    if (a) e->SetByteArrayRegion(a, 0, (jsize)n, (const jbyte *)d);
+    else check_exc(e);
+    return a;
+}
+
+extern "C" int hal_notice(const char *text) {
+    JNIEnv *e = env();
+    jbyteArray a = e ? bytes(e, text, strlen(text)) : nullptr;
+    if (!a) return -ENODEV;
+    e->CallStaticVoidMethod(g_hal, m_notice, a);
+    e->DeleteLocalRef(a);
+    return check_exc(e) ? -EIO : 0;
 }
 
 extern "C" int hal_app_key(char hex[65]) {

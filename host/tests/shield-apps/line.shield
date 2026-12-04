@@ -1,0 +1,5 @@
+app "T"
+var l = [1]
+screen
+text l[5]
+end

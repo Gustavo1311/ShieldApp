@@ -32,12 +32,13 @@ Android does not let an app boot its own kernel directly on the hardware. Shield
 |---|---|
 | `app/src/main/cpp/kernel/` | Kernel in C: VFS, processes, console, permissions, security, boot |
 | `app/src/main/cpp/kernel/crypto/` | SHA-256/512, HMAC, PBKDF2, ChaCha20-Poly1305 and Ed25519, written from scratch |
-| `app/src/main/cpp/userland/` | Userland in C++: shell, commands, `spi`, vault, editor, app virtual machine |
+| `app/src/main/cpp/userland/` | Userland in C++: shell, commands, `spi`, vault, editor, and what runs the programs |
 | `app/src/main/cpp/jni/` | JNI bridge and Android implementation of the HAL |
 | `app/src/main/java/com/shield/app/` | Android app: interface, terminal, installer, Java HAL, Keystore |
 | `rootfs/` | Base tree of Shield OS (`/etc`, `/boot`, services) |
 | `packages/` | Sources of the `.spi` packages |
-| `shield-tools-src/` | Shield Tools and Shield Compiler, from the [ShieldTools](https://github.com/Gustavo1311/ShieldTools) repository (git submodule: clone with `--recurse-submodules`) |
+| `packages/java/` | Java compiler for the phone, and the `shield` library for programs |
+| `shield-tools-src/` | Shield Tools, from the [ShieldTools](https://github.com/Gustavo1311/ShieldTools) repository (git submodule: clone with `--recurse-submodules`) |
 | `tools/` | `mkrootfs` (creates the zip) and `spi-build` (creates packages on a computer) |
 | `host/` | Shield OS for a Linux terminal, and the automated tests |
 
@@ -46,45 +47,45 @@ Android does not let an app boot its own kernel directly on the hardware. Shield
 The developer tools are not preinstalled. In the Shield OS Terminal:
 
 ```bash
-spi install shield-tools          # downloads Shield Tools and Shield Compiler
-shield-tools new counter          # creates a project from a template
-edit counter/main.shield          # write the code
-shield-tools run counter          # compiles it and opens it to test
-shield-tools install counter      # installs it; the app appears in the menu
-shield-compiler counter           # only compiles and creates the .spi
+spi install shield-tools      # downloads the tools, and Java with them
+shield new counter            # creates a project: app, game, Terminal command or service
+cd counter
+edit src/Main.java            # write the code
+shield build                  # compiles and creates the .spi
+shield build --run            # compiles and opens it to test
+shield build --install        # compiles and installs it
 ```
 
-Apps are written in a small language made to be easy:
+Everything is written in Java and compiled inside the phone:
 
-```
-app "Counter"
+```java
+import shield.*;
 
-saved var total = 0
+public class Main extends App {
+    int total = Store.get("total", 0);
 
-screen
-    text "Total: {total}"
-    button "Add"
-        total = total + 1
-    end
-end
-```
-
-It also has text fields, switches, lists, several screens, functions, timers, vibration, location and internet. `man shield-tools` explains all of it, with examples.
-
-When something is wrong, the compiler shows every mistake, where it is, what it means and how to fix it:
-
-```
-Error in main.shield, line 8, column 17
-
-  8 |         total = totl + 1
-    |                 ^^^^
-
-"totl" does not exist.
-Meaning: the code uses a name that was not created yet.
-How to fix: did you mean "total"? If not, create it first with: var totl = 0
+    protected void draw(Screen s) {
+        s.title("Total: " + total);
+        s.button("Add", () -> Store.set("total", ++total));
+    }
+}
 ```
 
-Apps run isolated in a virtual machine inside Shield OS. They only reach their own data and the permissions the compiler found in the code, which the kernel checks. To use an app on another phone, trust the author's key there with `sudo spi trust signing.pub`.
+The `shield` library also has text fields, lists, several screens, drawing with touch, files, internet, sensors, location and notices. `man shield` and `man java` explain all of it, with examples.
+
+When something is wrong, the compiler shows every mistake, where it is and how to fix it:
+
+```
+Error in src/Main.java, line 8, column 45
+
+  8 | s.button("Add", () -> Store.set("total", ++totl));
+    |                                            ^^^^
+
+totl cannot be resolved to a variable.
+How to fix: Check the capital letters. To create it: int name = 0;
+```
+
+Programs run in an isolated Android process, without files, internet or permissions. They only reach what the Shield OS kernel answers: their own data, and what the person allowed in Programs. Android classes, `java.io.File` and `Socket` do not work. To use a program on another phone, trust the author's key there with `sudo spi trust signing.pub`.
 
 ## Build
 

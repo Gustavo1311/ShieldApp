@@ -18,6 +18,7 @@ namespace {
 
 int terms[KTTYS];  // shell of each tab of the Terminal
 std::map<int64_t, int> programs;  // open windows of programs made with Shield Tools
+std::map<std::string, int> services;  // programs that work without a window; 0 = it already finished
 
 // "title.en" in the manifest when the system is in English
 std::string local(const spi::Manifest &m, const std::string &key) {
@@ -147,8 +148,55 @@ void program_stop(int64_t win) {
     programs.erase(it);
 }
 
+std::string program_dir(const std::string &id) {
+    std::string pre;
+    u::read_file("/var/lib/spi/installed/app-" + id + ".prefix", pre);
+    return u::trim(pre).empty() ? "/usr" : u::trim(pre);
+}
+
+void service_stop(int pid) {
+    int st;
+    if (!pid || sys_waitpid(pid, &st, 1) != 0) return;
+    sys_kill(pid, K_SIGKILL);
+    for (int i = 0; i < 50 && sys_waitpid(pid, &st, 1) == 0; i++) sys_sleep_ms(20);
+}
+
+// starts the services the person allowed, and ends the ones that lost the permission or were removed
+void services_check() {
+    std::set<std::string> want;
+    std::vector<kdirent_t> ents;
+    u::list_dir("/usr/share/applications", ents);
+    for (auto &e : ents) {
+        std::string n = e.name, raw, perms;
+        if (!u::ends_with(n, ".app") || u::read_file("/usr/share/applications/" + n, raw) < 0 || ("\n" + raw).find("\nservice=yes\n") == std::string::npos) continue;
+        n.resize(n.size() - 4);
+        if (!spi::valid_pkg_name(n)) continue;
+        u::read_file("/etc/spi/perms/app-" + n, perms);
+        auto p = u::split_ws(perms);
+        if (std::find(p.begin(), p.end(), "background") != p.end()) want.insert(n);
+    }
+    for (auto it = services.begin(); it != services.end();) {
+        int st;
+        if (it->second && sys_waitpid(it->second, &st, 1) != 0) it->second = 0;
+        if (want.count(it->first)) ++it;
+        else {
+            service_stop(it->second);
+            it = services.erase(it);
+        }
+    }
+    for (auto &n : want) {
+        if (services.count(n)) continue;
+        std::string path = program_dir(n) + "/lib/apps/" + n + ".run";
+        if (!u::exists(path)) path = program_dir(n) + "/bin/" + n;
+        int pid = u::spawn({n, "--service"}, -1, -1, -1, -1, 0, path);
+        services[n] = pid > 0 ? pid : 0;
+    }
+}
+
 void logout() {
     if (!ksession_active()) return;
+    for (auto &s : services) service_stop(s.second);
+    services.clear();
     for (int i = 0; i < KTTYS; i++) term_stop(i);
     while (!programs.empty()) program_stop(programs.begin()->first);
     vault_lock_user(sys_getuid(), true);
@@ -221,6 +269,7 @@ int login(const std::string &user, const std::string &pass, const std::string &t
     if (r < 0) return r;
     for (int i = 0; i < 3; i++) sys_open("/dev/null", K_O_RDWR, 0);  // stdin, stdout, stderr
     sys_audit("login.ok", "gui");
+    services_check();
     return 0;
 }
 
@@ -364,7 +413,9 @@ int session_call(const std::vector<std::string> &a, std::string &out) {
         } else if (!sys_auth_valid(sys_getuid())) {
             return -EACCES;
         }
-        return capture(std::vector<std::string>(a.begin() + std::min<size_t>(3, a.size()), a.end()), 0, arg(2), out);
+        int r = capture(std::vector<std::string>(a.begin() + std::min<size_t>(3, a.size()), a.end()), 0, arg(2), out);
+        services_check();  // a permission may have changed
+        return r;
     }
     if (op == "ps") {
         static proc_info_t pl[128];
@@ -428,6 +479,7 @@ int session_call(const std::vector<std::string> &a, std::string &out) {
         return 0;
     }
     if (op == "apps") {  // shortcuts of apps with a window
+        services_check();  // something may have been installed or removed
         std::vector<kdirent_t> ents;
         u::list_dir("/usr/share/applications", ents);
         for (auto &e : ents) {
@@ -462,17 +514,16 @@ int session_call(const std::vector<std::string> &a, std::string &out) {
         return 0;
     }
     if (op == "win_open") {  // win_open <app or file>: starts a program and returns its window
-        std::string path = arg(1), pre;
+        std::string path = arg(1);
         if (path.empty()) return -EINVAL;
         if (path[0] != '/') {
             if (!spi::valid_pkg_name(path)) return -EINVAL;
-            u::read_file("/var/lib/spi/installed/app-" + path + ".prefix", pre);
-            path = (u::trim(pre).empty() ? "/usr" : u::trim(pre)) + "/lib/apps/" + path + ".run";
+            path = program_dir(path) + "/lib/apps/" + path + ".run";
         }
         std::string head;
         int r = u::read_file(path, head);
         if (r < 0) return r;
-        if (!u::starts_with(head, "#!native appvm\n")) return -ENOEXEC;
+        if (!u::starts_with(head, "#!native appvm\n") && !u::starts_with(head, "#!native javavm\n")) return -ENOEXEC;
         int64_t win = appwin::create();
         int pid = u::spawn({u::basename(path), std::to_string(win)}, -1, -1, -1, -1, 0, path);
         if (pid < 0) {

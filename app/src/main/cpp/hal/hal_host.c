@@ -10,7 +10,10 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <errno.h>
+#include <signal.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <sys/utsname.h>
 
 extern char g_host_data_dir[];
@@ -98,8 +101,8 @@ int hal_random(uint8_t *buf, size_t n) {
     return r == (ssize_t)n ? 0 : -1;
 }
 
-int hal_net_fetch(const char *url, char **out, size_t *len) {
-    (void)url; (void)out; (void)len;
+int hal_net_fetch(const char *url, const char *type, const char *body, size_t n, char **out, size_t *len) {
+    (void)url; (void)type; (void)body; (void)n; (void)out; (void)len;
     return -ENOSYS;
 }
 
@@ -115,13 +118,6 @@ static int slurp(const char *path, char **out, size_t *len) {
     (*out)[*len] = 0;
     fclose(f);
     return 0;
-}
-
-static int spill(const char *path, const char *data, size_t n) {
-    FILE *f = fopen(path, "wb");
-    if (!f) return -EIO;
-    fwrite(data, 1, n, f);
-    return fclose(f) ? -EIO : 0;
 }
 
 /* on the host the "release page" is a folder */
@@ -177,16 +173,36 @@ int hal_download(const char *url, int fd, int tor, int (*step)(long done, long t
     return 0;
 }
 
-/* on the host tools are .jar files run by the installed Java */
-int hal_tool_run(const char *dex, size_t n, const char *req, size_t rn, char **out, size_t *len) {
-    char jar[4200], in[4200], res[4200], cmd[16000];
-    snprintf(jar, sizeof jar, "%s/tool.jar", g_host_data_dir);
-    snprintf(in, sizeof in, "%s/tool.in", g_host_data_dir);
-    snprintf(res, sizeof res, "%s/tool.out", g_host_data_dir);
-    if (spill(jar, dex, n) < 0 || spill(in, req, rn) < 0) return -EIO;
-    snprintf(cmd, sizeof cmd, "java -cp '%s' Main < '%s' > '%s'", jar, in, res);
-    if (system(cmd) != 0) return -EIO;
-    return slurp(res, out, len);
+/* on the host the isolated process is the installed Java; see host/tests/HostIsolate.java */
+int hal_isolate_start(int *slot) {
+    const char *cp = getenv("SHIELD_ISOLATE");
+    int s[2], pid;
+    if (!cp) return -ENODEV;
+    if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, s) < 0) return -errno;
+    pid = fork();
+    if (pid == 0) {
+        dup2(s[1], 0);
+        dup2(s[1], 1);
+        execlp("java", "java", "-Xss8m", "-cp", cp, "HostIsolate", (char *)NULL);
+        _exit(127);
+    }
+    close(s[1]);
+    if (pid < 0) {
+        close(s[0]);
+        return -EAGAIN;
+    }
+    *slot = pid;
+    return s[0];
+}
+
+void hal_isolate_stop(int slot) {
+    kill(slot, SIGKILL);
+    waitpid(slot, NULL, 0);
+}
+
+int hal_notice(const char *text) {
+    fprintf(stderr, "notice: %s\n", text);
+    return 0;
 }
 
 int hal_open_window(const char *path) {

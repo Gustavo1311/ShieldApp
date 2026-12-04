@@ -238,7 +238,7 @@ std::string installed_key(const std::string &name) {
     std::string k = record(name, "key"), base;
     if (!k.empty()) return k;
     u::read_file("/etc/spi/preinstall", base);
-    bool system = name == "shield-tools" || name == "shield-compiler" || ("\n" + base + "\n").find("\n" + name + "\n") != std::string::npos;
+    bool system = name == "shield-tools" || name == "shield-compiler" || name == "java" || ("\n" + base + "\n").find("\n" + name + "\n") != std::string::npos;
     return system ? official_key() : "";
 }
 
@@ -268,8 +268,9 @@ const char *sensitive(const spi::Package &pkg, const std::vector<spi::Entry> &en
             if (e.path != "usr" && !u::starts_with(e.path, "usr/")) return u::tr("ele muda partes do sistema");
             continue;
         }
-        if (!trusted) {  // own apps: only the isolated programs that Shield Compiler creates
-            bool run = e.path == "usr/lib/apps/" + id + ".run" && u::starts_with(e.data, "#!native appvm\n");
+        if (!trusted) {  // own apps: only the isolated programs that "shield build" creates
+            bool java = u::starts_with(e.data, "#!native javavm\n");
+            bool run = (e.path == "usr/lib/apps/" + id + ".run" && (java || u::starts_with(e.data, "#!native appvm\n"))) || (e.path == "usr/bin/" + id && java);
             bool icon = e.path == "usr/share/applications/" + id + ".app" && ("\n" + e.data).find("\ntype=program\n") != std::string::npos;
             if (!u::starts_with(name, "app-") || (!run && !icon)) return u::tr("ele não é um aplicativo isolado do Shield Tools");
         }

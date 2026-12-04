@@ -1,0 +1,7 @@
+app "T"
+function f(x)
+return f(x + 1)
+end
+screen
+text f(1)
+end

@@ -177,7 +177,7 @@ int main(int argc, char **argv) {
                 // package with code: includes the compiled code and signs it together with the shortcut
                 // "app-x" has a window and a shortcut; any other name is a tool for the Terminal
                 bool app = n.compare(0, 4, "app-") == 0;
-                std::string dex, id = app ? n.substr(4) : n, desk = app ? "" : "tool:" + n;
+                std::string dex, zip, id = app ? n.substr(4) : n, desk = app ? "" : "tool:" + n;
                 if (dexdir.empty() || !hostfs::read_file(dexdir + "/" + n + ".dex", dex)) {
                     fprintf(stderr, "mkrootfs: %s skipped (no compiled code)\n", n.c_str());
                     continue;
@@ -188,13 +188,20 @@ int main(int argc, char **argv) {
                     fprintf(stderr, "mkrootfs: %s has no shortcut\n", n.c_str());
                     return 1;
                 }
+                if (!app && !hostfs::read_file(dexdir + "/" + n + ".zip", zip)) {
+                    fprintf(stderr, "mkrootfs: %s has no resources\n", n.c_str());
+                    return 1;
+                }
                 uint8_t msg[64], sig[64];
                 sha256(desk.data(), desk.size(), msg);
-                sha256(dex.data(), dex.size(), msg + 32);
+                sha256((dex + zip).data(), dex.size() + zip.size(), msg + 32);
                 ed25519_sign(sig, msg, 64, sk);
                 entries.push_back({'f', 0644u, "usr/lib/apps/" + id + ".dex", dex});
                 entries.push_back({'f', 0644u, "usr/lib/apps/" + id + ".sig", spi::to_hex(sig, 64) + "\n"});
-                if (!app) entries.push_back({'f', 0755u, "usr/lib/apps/" + id, "#!native devtool\n"});
+                if (!app) {
+                    entries.push_back({'f', 0644u, "usr/lib/apps/" + id + ".zip", zip});
+                    entries.push_back({'f', 0755u, "usr/lib/apps/" + id, "#!native devtool\n"});
+                }
             }
             std::string blob = spi::build(raw, spi::archive_pack(entries), sk);
             if (!hostfs::write_file(pub + "/" + m.get("name") + ".spi", blob)) return 1;

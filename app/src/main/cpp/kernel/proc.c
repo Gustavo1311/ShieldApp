@@ -90,14 +90,17 @@ int env_unset(kproc_t *p, const char *name) {
 /* ---------- descriptors ---------- */
 
 int fd_install(kproc_t *p, kfile_t *f) {
+    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;  /* a process may have more than one thread */
     int i;
+    pthread_mutex_lock(&lock);
     for (i = 0; i < MAX_FDS; i++) {
         if (!p->fds[i]) {
             p->fds[i] = f;
-            return i;
+            break;
         }
     }
-    return -EMFILE;
+    pthread_mutex_unlock(&lock);
+    return i < MAX_FDS ? i : -EMFILE;
 }
 
 kfile_t *fd_get(kproc_t *p, int fd) {

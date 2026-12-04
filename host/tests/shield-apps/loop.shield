@@ -1,0 +1,10 @@
+app "T"
+var n = 0
+screen
+text "n={n}"
+button "go"
+while true
+n = n + 1
+end
+end
+end

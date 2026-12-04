@@ -173,6 +173,7 @@ int sys_keyring_get(int uid, const char *name, void *out, size_t max);
 int sys_keyring_clear(const char *name);
 int sys_keyring_clear_uid(int uid, const char *name); /* root */
 int sys_net_fetch(const char *url, char **out, size_t *len); /* free with free() */
+int sys_net_send(const char *url, const char *type, const char *body, size_t n, char **out, size_t *len); /* POST */
 /* official package of a build, or the newest list when build is 0; root only; free() */
 /* progress (optional) is called by the calling thread during the download */
 int sys_pkg_fetch(const char *name, int build, void (*progress)(long done, long total), char **out, size_t *len);
@@ -182,7 +183,11 @@ int sys_tor_start(const char *lib, size_t n, int (*step)(long done, long total))
 void sys_tor_stop(void);
 /* fd: read and write; tor: port of Tor, or 0 to connect directly; reply: see hal/Download.java */
 int sys_download(const char *url, int fd, int tor, int (*step)(long done, long total), char *reply, size_t n);
-int sys_tool_run(const char *dex, size_t n, const char *req, size_t rn, char **out, size_t *len); /* free() */
+int sys_isolate_start(void);               /* new isolated process; returns the descriptor of its channel */
+void *sys_thread_self(void);               /* lets other threads of a program act as it; they end before it does */
+void sys_thread_enter(void *proc);
+int sys_has_perm(const char *perm);
+int sys_notice(const char *text);          /* short message over the graphical interface */
 int sys_app_key(char hex[65]);             /* public key that signs apps and tools, from the APK */
 int sys_open_window(const char *path);     /* asks the graphical interface to open a program */
 int sys_exe(char *path, size_t n, char *pkg, size_t pn); /* program file and package of this process */

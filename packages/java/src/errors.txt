@@ -1,0 +1,71 @@
+# number of the problem in the Eclipse compiler | message in Portuguese | how to fix in Portuguese | how to fix in English
+2|o tipo "{0}" não existe|Confira as letras maiúsculas. Se for de outro pacote, falta um "import" no começo do arquivo.|Check the capital letters. If it belongs to another package, an "import" is missing at the top of the file.
+3|o tipo "{0}" não pode ser usado aqui||
+15|não dá para comparar {0} com {1}|Para comparar textos use: a.equals(b)|To compare texts use: a.equals(b)
+16|os dois lados do "?" têm tipos diferentes: {0} e {1}||
+17|esperava {1}, mas recebeu {0}|Converta o valor. Exemplos: Integer.parseInt(texto), String.valueOf(numero), (int) decimal|Convert the value. Examples: Integer.parseInt(text), String.valueOf(number), (int) decimal
+19|esperava {1}, mas recebeu {0}||
+50|"{0}" não existe|Confira se o nome está escrito igual ao lugar onde foi criado.|Check that the name is written exactly as where it was created.
+51|a variável "{0}" ainda não tem valor|Dê um valor quando criar, por exemplo: = 0|Give it a value when you create it, for example: = 0
+55|já existe uma variável chamada "{0}"|Escolha outro nome, ou tire o tipo da frente para só mudar o valor.|Choose another name, or remove the type before it to only change the value.
+56|já existe um parâmetro chamado "{0}"||
+57|a variável final "{0}" já tem valor||
+58|a variável final "{0}" não pode mudar|Tire a palavra "final" de onde ela é criada.|Remove the word "final" from where it is created.
+70|o campo "{0}" não existe||
+71|o campo "{1}.{0}" é privado||
+74|"{0}" pertence a um objeto, e este método é static|Crie o objeto primeiro, ou coloque "static" no campo.|Create the object first, or make the field "static".
+80|o campo final "{0}.{1}" não pode mudar||
+81|o campo final "{0}" ficou sem valor||
+83|a variável "{0}" não existe|Confira as letras maiúsculas. Para criar: int nome = 0;|Check the capital letters. To create it: int name = 0;
+100|"{0}" não tem o método {1}({2})|Confira o nome do método e o que vai entre os parênteses.|Check the name of the method and what goes in the parentheses.
+101|o método {1}({2}) de "{0}" é privado||
+102|há mais de um método {1}({2}) que serve em "{0}"||
+105|um método void não devolve valor|Troque "void" pelo tipo do valor, ou use só: return;|Replace "void" with the type of the value, or use only: return;
+108|este método precisa devolver um valor do tipo {0}|Termine todos os caminhos com: return valor;|End every path with: return value;
+110|este método tem o nome da classe|Para um construtor, tire o tipo antes do nome.|For a constructor, remove the type before the name.
+111|falta o tipo do método|Escreva "void" antes do nome se ele não devolve nada.|Write "void" before the name if it returns nothing.
+114|o tipo {0} não tem métodos, então {1}({2}) não funciona||
+115|o método {1}({2}) de "{0}" não aceita ({3})|Confira a quantidade e os tipos dos valores entre os parênteses.|Check how many values are in the parentheses, and their types.
+130|o construtor {0}({1}) não existe|Confira os valores entre os parênteses.|Check the values in the parentheses.
+131|o construtor {0}({1}) é privado||
+140|a classe precisa de um construtor que chame {0}({1})||
+143|o construtor precisa começar chamando super({1})||
+160|o sinal {0} não funciona com {1}||
+161|esta linha nunca é executada|Veja se há um "return", "break" ou laço sem fim antes dela.|Look for a "return", "break" or endless loop before it.
+165|o catch de {0} nunca é usado, porque outro acima já pega esse erro||
+167|{0} nunca acontece dentro deste try||
+168|{0} precisa ser tratado|Coloque dentro de try { } catch, ou escreva "throws Exception" depois dos parênteses do método.|Put it inside try { } catch, or write "throws Exception" after the parentheses of the method.
+170|este case está repetido||
+172|"break" só funciona dentro de um laço ou switch||
+173|"continue" só funciona dentro de um laço||
+200|"{0}" não pode ser usado em um método static||
+201|o método {1}({2}) pertence a um objeto, e este método é static|Crie o objeto primeiro, ou coloque "static" em {1}.|Create the object first, or make {1} "static".
+204|"{0}" está no lugar errado; aqui vai {1}||
+205|"{0}" está no lugar errado|Confira a linha e a anterior: parênteses, chaves e ponto e vírgula.|Check this line and the previous one: parentheses, braces and semicolons.
+209|a palavra "{0}" está no lugar errado; aqui vai {1}||
+210|a palavra "{0}" está no lugar errado|Confira a linha anterior: parênteses, chaves e ponto e vírgula.|Check the previous line: parentheses, braces and semicolons.
+220|uma chave ou parêntese não tem par|Conte os que abrem e os que fecham.|Count the ones that open and the ones that close.
+222|esta expressão sozinha não faz nada||
+223|o lado esquerdo do "=" precisa ser uma variável||
+224|falta um ponto e vírgula||
+230|falta {1} antes de "{0}"||
+231|falta {1} depois de "{0}"||
+232|"{0}" está sobrando||
+233|estas palavras estão sobrando||
+236|este trecho está fora do lugar|Comandos ficam dentro de um método, entre { e }.|Statements go inside a method, between { and }.
+237|aqui vai {0}||
+238|o compilador não entendeu este trecho|Confira parênteses, chaves e ponto e vírgula.|Check parentheses, braces and semicolons.
+239|o arquivo acabou antes da hora|Falta fechar uma chave } ou um parêntese ).|A brace } or a parenthesis ) is missing.
+240|falta "{0}"||
+241|falta "{0}" para fechar o bloco||
+242|falta "{0}"||
+250|o arquivo acabou antes da hora||
+253|o caractere entre aspas simples é inválido|Para textos, use aspas duplas.|For texts, use double quotes.
+259|o texto não foi fechado com aspas|Coloque " no fim do texto.|Put " at the end of the text.
+323|a classe "{1}" já existe||
+325|a classe pública "{1}" precisa ficar em um arquivo com o nome dela|Crie o arquivo {1}.java, ou tire a palavra "public".|Create the file {1}.java, or remove the word "public".
+328|o pacote é "{1}", mas o arquivo está na pasta de "{0}"||
+390|o import "{0}" não existe|Programas do Shield OS usam as classes do Java e "import shield.*;". As do Android não existem aqui.|Shield OS programs use the Java classes and "import shield.*;". Android classes do not exist here.
+400|a classe "{3}" precisa ter o método {0}({1})|Escreva o método na classe.|Write the method in the class.
+409|este método precisa ser público ou protegido, como o original|Coloque "public" ou "protected" antes dele.|Put "public" or "protected" before it.
+634|o método {0}({1}) tem @Override, mas o original não existe|Confira o nome e os parâmetros.|Check the name and the parameters.

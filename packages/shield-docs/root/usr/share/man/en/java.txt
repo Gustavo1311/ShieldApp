@@ -1,0 +1,75 @@
+JAVA ON SHIELD OS
+
+Programs use the common Java classes (texts, lists, dates, math, threads, org.json) and the
+shield library, with: import shield.*;
+
+Every program runs isolated. That is why File, Socket, ProcessBuilder and the Android classes do
+not work: use Files and Net. Java up to version 16 works (var, record, switch with ->, """texts""").
+
+APP
+  import shield.*;
+
+  public class Main extends App {
+      int total = 0;
+
+      protected void draw(Screen s) {
+          s.title("Total: " + total);
+          s.button("Add", () -> total++);
+      }
+  }
+
+  draw is called again after every tap. It only says how the screen looks now.
+
+  Screen: title(text)  text(text)  item(text)  item(text, action)  button(text, action)
+          input(hint, value, v -> value = v)  area(...) with many lines
+          toggle(text, on, v -> on = v)  progress(0 to 100)  space()
+          row(() -> { side by side })  image(image)  canvas(...)  name(title of the window)
+
+  App:    start()                        called once, before the first screen
+          open(s -> { s.text("hi"); })   opens another screen      back()  goes back
+          message("saved")               short message
+          every(1000, () -> time++)      repeats every second
+          after(500, action)             once, later
+          background(() -> {             slow work, without freezing the screen
+              String t = Net.get("https://site.com/");
+              run(() -> text = t);       back to the screen
+          });
+
+DRAWING AND GAMES
+  s.canvas(100, 140, c -> {              width and height that you choose
+      c.background(0x000000);
+      c.color(0xFF0000);
+      c.circle(x, y, 5);
+  }, t -> { x = t.x; y = t.y; });        touch: t.x  t.y  t.down  t.up
+
+  Canvas: color  background  rect(x, y, w, h)  circle(x, y, radius)  line(x1, y1, x2, y2, thickness)
+          shape(x1, y1, x2, y2, x3, y3)  text(x, y, size, text)  image(image, x, y, w, h)
+  Image:  Image photo = Image.load("photo.png");   file from the assets folder. Load it in start().
+
+TERMINAL COMMAND
+  public class Main {
+      public static void main(String[] args) {
+          System.out.println("Hello, " + args[0]);
+      }
+  }
+  To open a file the person wrote in the command: Files.read(Files.here(args[0]))
+  (needs the permission files)
+
+SERVICE
+  Another class with main, named in shield.txt (service=Service). It starts when you turn on
+  "Work with the window closed" in Programs, and every time you log in.
+
+KEEP DATA
+  Store.set("total", total);             int total = Store.get("total", 0);
+  Files.write("notes.txt", text);        private file, no permission needed
+  Files.read("~/Documents/a.txt")        your own file, with the permission files
+  Files: read bytes write append list exists isFolder size delete makeFolder move asset
+
+INTERNET AND PHONE
+  Net.get(address)    Net.bytes(address)    Net.post(address, "application/json", data)
+  Phone.vibrate(200)  Phone.location()  Phone.sensor("accel")  Phone.battery()
+  Phone.notice("done")  Phone.user()  Phone.language()
+
+  When something is not allowed or fails, a ShieldException happens, with the explanation.
+
+See also: man shield

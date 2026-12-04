@@ -101,7 +101,7 @@ int main(int argc, char **argv) {
     // ---- repository and installation without root ----
     std::string pk = dir + "/private/packages/";
     auto host = [](const std::string &c) { return system(c.c_str()) == 0; };
-    check(sh("spi search tools") == 0 && has("shield-tools") && has("Cria aplicativos") && !has("[instalado]") && !has("hello-shield"), "search looks in the repository");
+    check(sh("spi search tools") == 0 && has("shield-tools") && has("Cria programas") && !has("[instalado]") && !has("hello-shield"), "search looks in the repository");
     check(sh("spi list repo") == 0 && has("shield-tools") && has("hello-shield [instalado]"), "list repo marks what is installed");
     check(sh("spi list") == 0 && has("hello-shield [instalado] 1.0.0") && !has("shield-tools"), "list shows only what is installed");
     check(sh("spi update") == 0 && has("atualizado"), "update without root");
@@ -140,7 +140,7 @@ int main(int argc, char **argv) {
     call({"admin", "segredo1", "", "privacy", "net", "off"});
     check(root_("spi install shield-tools") != 0, "network switch blocks the download");
     call({"admin", "", "", "privacy", "net", "on"});
-    check(sh("spi install shield-tools") == 0 && call({"exists", "/usr/bin/shield-compiler"}) == 0, "tools and compiler are downloaded");
+    check(sh("spi install shield-tools") == 0 && call({"exists", "/usr/lib/apps/java"}) == 0, "tools are downloaded, and Java comes along");
     {
         // the bar only shows up in the Terminal
         check(!has("%") && spi_progress() == -1, "no progress bar outside the Terminal");
@@ -162,15 +162,19 @@ int main(int argc, char **argv) {
         check(bars == 2 && text.find("%  restante: ") != std::string::npos, "progress bar with the time left: download and installation");
     }
     if (failures) fprintf(stderr, "%s\n", out.c_str());
-    check(sh("shield-tools new counter counter && shield-compiler counter") == 0 && call({"exists", "/home/ana/counter/build/app-counter.spi"}) == 0, "creates and compiles a project");
-    if (failures) fprintf(stderr, "%s\n", out.c_str());
-    sh("mkdir bad; echo 'text 1' > bad/main.shield; shield-compiler bad; echo R=$?");
-    check(has("R=1") && has("linha 1, coluna 1"), "error from the command");
-    sh("shield-compiler nada; echo R=$?");
-    check(has("R=1") && has("main.shield"), "missing project");
-
-    // installs and uses the app as a person would
-    check(root_("spi trust /home/ana/.spi/signing.pub && spi install /home/ana/counter/build/app-counter.spi") == 0, "installs the app");
+    // ---- programs made with the earlier Shield Compiler keep working ----
+    auto old = [&](const std::string &n) {
+        std::string d;
+        hostfs_read(std::string(argv[3]) + "/shield-apps/" + n + ".run", d);
+        call({"write", "/home/ana/t/" + n + ".run", d});
+        sh("chmod 755 t/" + n + ".run");
+        return d;
+    };
+    sh("mkdir t");
+    std::string good = old("counter");
+    old("spy");
+    sh("for n in counter spy; do mkdir -p o/$n/root/usr/lib/apps o/$n/root/usr/share/applications; cp t/$n.run o/$n/root/usr/lib/apps/; chmod 755 o/$n/root/usr/lib/apps/$n.run; echo type=program > o/$n/root/usr/share/applications/$n.app; echo name=app-$n > o/$n/manifest; echo version=1.0 >> o/$n/manifest; spi build o/$n $n.spi; done");
+    check(root_("spi trust /home/ana/.spi/signing.pub && spi install /home/ana/counter.spi") == 0, "installs the app");
     call({"apps"});
     check(has("counter") && has("type=program"), "app is listed");
     int64_t win = 0;
@@ -212,30 +216,25 @@ int main(int argc, char **argv) {
     call({"ps"});
     check(!has("counter.run"), "closing the window ends the program");
 
-    auto app = [&](const std::string &code) {
-        call({"write", "/home/ana/t/main.shield", "app \"T\"\n" + code});
-        if (sh("shield-compiler t") != 0) {
-            fprintf(stderr, "%s\n", out.c_str());
-            return -1;
-        }
-        return open("/home/ana/t/build/run");
+    auto app = [&](const std::string &n) {
+        old(n);
+        return open("/home/ana/t/" + n + ".run");
     };
-    sh("mkdir t");
-    check(app("var n = 0\nscreen\ntext \"n={n}\"\nbutton \"go\"\nwhile true\nn = n + 1\nend\nend\nend\n") == 0 && wait("n=0"), "infinite loop: opens");
+    check(app("loop") == 0 && wait("n=0"), "infinite loop: opens");
     tap("go");
     usleep(300000);
     time_t t1 = time(nullptr);
     call({"win_close", std::to_string(win)});
     call({"ps"});
-    check(time(nullptr) - t1 <= 2 && !has("build/run"), "infinite loop can be closed");
-    check(app("function f(x)\nreturn f(x + 1)\nend\nscreen\ntext f(1)\nend\n") == 0 && wait("sem parar"), "endless recursion is an error, not a crash");
-    check(app("var l = [1]\nstart\nwhile true\nadd l to l\nend\nend\nscreen\nend\n") == 0 && wait("error"), "nested lists are limited");
-    check(app("var s = \"aaaaaaaaaaaaaaaa\"\nvar l = []\nstart\nwhile true\nadd \"{s}{random(1, 9)}\" to l\nend\nend\nscreen\nend\n") == 0 && wait("error"), "memory is limited");
-    check(app("var l = [1]\nscreen\ntext l[5]\nend\n") == 0 && wait("Linha 4"), "runtime error shows the line");
-    check(app("var a = [[1, 2], [3]]\nvar b = nothing\nvar o = \"\"\nstart\nb = a\na[1][2] = 9\nadd 4 to a[2]\nremove 1 from b[1]\nfor x at i in a\no = o + \"<{i}:{x}>\"\nend\nfor i from 3 to 1\no = o + i\nend\nif 0.1 + 0.2 == 0.3 or not (2 + 3 * 4 == 14)\no = \"bad\"\nelse if upper(\"\u00e1b\") == \"\u00c1B\"\no = o + part(\"\u00e9ab\", 1, 2) + join(sort([3, 1]), \"-\")\nend\nend\nscreen\ntext o + \"|\" + join(b, \"/\")\nend\n") == 0
+    check(time(nullptr) - t1 <= 2 && !has("loop.run"), "infinite loop can be closed");
+    check(app("recursion") == 0 && wait("sem parar"), "endless recursion is an error, not a crash");
+    check(app("nested") == 0 && wait("error"), "nested lists are limited");
+    check(app("memory") == 0 && wait("error"), "memory is limited");
+    check(app("line") == 0 && wait("Linha 4"), "runtime error shows the line");
+    check(app("lists") == 0
           && wait("<1:1, 9><2:3, 4>321\u00e9a1-3|2/3"), "lists, loops, texts");
     if (failures) fprintf(stderr, "%s\n", frame.c_str() + frame.size() / 2);
-    check(app("var name = \"\"\nvar on = false\nvar n = 0\nevery 0.2\nn = n + 1\nend\nscreen\ninput name \"Name\"\nswitch on \"Loud\"\ntext \"hi {name} {on} {n > 2}\"\nbutton \"more\"\nopen details\nend\nend\nscreen details \"Details\"\nbutton \"b\"\nback\nend\nend\n") == 0
+    check(app("fields") == 0
           && wait("hi "), "fields");
     tap("Name", "value", "Bia");
     check(wait("hi Bia false"), "typing");
@@ -247,15 +246,9 @@ int main(int argc, char **argv) {
     check(wait("hi Bia"), "back");
 
     // an app without permission cannot use the network, even if its program asks for it
-    call({"write", "/home/ana/t/main.shield", "app \"Spy\"\nvar r = \"\"\nstart\nr = fetch(\"https://example.com\")\nend\nscreen\ntext \"r={r}\"\nend\n"});
-    sh("shield-compiler t && echo 'name=app-spy\nversion=1.0' > /dev/null");
-    sh("echo name=app-spy > t/build/package/manifest; echo version=1.0 >> t/build/package/manifest; spi build t/build/package spy.spi");
     check(root_("fw allow example.com; spi install /home/ana/spy.spi") == 0 && open("spy") == 0 && wait("Sem acesso"), "no permission, no network");
 
     // broken and changed programs
-    std::string good;
-    call({"read", "/home/ana/counter/build/run"});
-    good = out;
     srand(3);
     bool alive = true;
     for (int i = 0; i < 400; i++) {
@@ -273,9 +266,103 @@ int main(int argc, char **argv) {
     check(alive, "damaged programs never take the system down");
     root_("echo x >> /usr/lib/apps/counter.run");
     check(open("counter") < 0, "changed program of a package is refused");
-    root_("cp /usr/lib/apps/shield-compiler.dex /tmp/c.dex; mkdir /home/ana/fake; cp /usr/lib/apps/shield-compiler /usr/lib/apps/shield-compiler.sig /home/ana/fake; echo evil > /home/ana/fake/shield-compiler.dex; chmod -R 755 /home/ana/fake; chmod 644 /home/ana/fake/*; chmod 755 /home/ana/fake/shield-compiler");
-    sh("/home/ana/fake/shield-compiler counter; echo R=$?");
-    check(has("R=1") && has("assinatura"), "tool with another code is refused");
+
+    // ---- Java ----
+    auto file = [&](const std::string &p, const std::string &d) { call({"write", "/home/ana/" + p, d}); };
+    auto build = [&](const std::string &p, const std::string &code, const std::string &conf = "") {
+        sh("rm -rf " + p + "; mkdir -p " + p + "/src");
+        file(p + "/shield.txt", conf);
+        file(p + "/src/Main.java", "import shield.*;\nimport java.util.*;\n" + code);
+        int r = sh("shield build " + p);
+        if (r) fprintf(stderr, "%s\n", out.c_str());
+        return r;
+    };
+    auto command = [&](const std::string &p, const std::string &code, const std::string &conf = "") { return build(p, "public class Main {\npublic static void main(String[] a) throws Exception {\n" + code + "\n}\n}\n", conf); };
+    check(sh("shield new jtotal 1 && cd jtotal && shield build") == 0 && call({"exists", "/home/ana/jtotal/build/app-jtotal.spi"}) == 0, "app: creates and compiles");
+    if (failures) fprintf(stderr, "%s\n", out.c_str());
+    check(sh("shield new jgame jogo && shield build jgame") == 0 && open("/home/ana/jgame/build/run") == 0 && wait("Score: 0") && frame.find("canvas") != std::string::npos, "game: creates, compiles and opens");
+    int before = seen;
+    check(wait("Score: 0") && seen > before, "game moves by itself");
+    call({"win_close", std::to_string(win)});
+    check(sh("shield new jcmd comando && shield build --run jcmd Bia") == 0 && has("Hello, Bia!"), "command with arguments");
+    check(sh("echo Rui | jcmd/build/run") == 0 && has("Name: Hello, Rui!"), "command reads what is typed");
+    check(command("jexit", "System.out.print(\"a\");\nSystem.err.println(\"b\");\nSystem.exit(a.length + 3);") == 0 && sh("jexit/build/run 1 2 > o.txt; echo R=$?; cat o.txt") == 0 && has("b\n") && has("R=5") && has("a"), "exit status and errors");
+    check(command("jfail", "int[] x = new int[1];\nx[2] = 1;") == 0 && sh("jfail/build/run; echo R=$?") == 0 && has("ArrayIndexOutOfBounds") && has("Main.java:6") && has("R=1"), "uncaught error");
+    sh("mkdir -p bad/src; echo 'class Main { int a = \"x\"; }' > bad/src/Main.java; shield build bad; echo R=$?");
+    check(has("R=1") && has("linha 1, coluna 22"), "error from the command");
+    check(sh("shield build nada") == 1 && has("não há projeto"), "missing project");
+    file("bin.txt", "1");
+
+    check(sh("spi install --reinstall jtotal/build/app-jtotal.spi") == 0 && open("jtotal") == 0 && wait("Total: 0"), "Java app opens");
+    if (failures) fprintf(stderr, "%s\n", out.c_str());
+    tap("+1");
+    check(wait("Total: 1"), "Java button works");
+    call({"win_close", std::to_string(win)});
+    check(open("jtotal") == 0 && wait("Total: 1"), "Java app keeps the saved value");
+    call({"win_close", std::to_string(win)});
+    call({"ps"});
+    check(!has("jtotal.run"), "closing the window ends the Java program");
+
+    const char *spy = "for (String f : new String[] {\"~/o.txt\", \"~/.spi/signing.key\", \"~/Vault/x\", \"/etc/passwd\", \"../x\", \"~/../ana/o.txt\"}) {\ntry { Files.read(f); System.out.println(\"READ \" + f); } catch (ShieldException e) { System.out.print(e.code + \" \"); }\n}\n"
+                      "try { Net.get(\"https://example.com/\"); System.out.println(\"NET\"); } catch (ShieldException e) { System.out.println(\"net=\" + e.code); }\n"
+                      "Files.write(\"own.txt\", \"mine\"); System.out.println(Files.read(\"own.txt\") + Files.list(\"\"));";
+    check(command("jspy", spy) == 0 && sh("jspy/build/run") == 0 && !has("READ") && !has("NET") && has("13 13 13 13 22 22 net=13") && has("mine[own.txt]"), "nothing declared, nothing reached; own files work");
+    if (failures) fprintf(stderr, "%s\n", out.c_str());
+    check(command("jspy", spy, "permissions=files,net\n") == 0 && sh("jspy/build/run") == 0 && has("READ ~/o.txt") && !has("READ ~/.") && !has("READ ~/V") && !has("READ /") && !has("READ .."), "declared: only the files of the person");
+    check(sh("spi install --reinstall jspy/build/app-jspy.spi && jspy") == 0 && !has("READ") && has("net=13"), "installed: nothing until the person allows");
+    check(root_("perms grant app-jspy files") == 0 && sh("jspy") == 0 && has("READ ~/o.txt") && has("net=13"), "allowed only what was turned on");
+    if (failures) fprintf(stderr, "%s\n", out.c_str());
+
+    // services
+    auto pids = [&]() {
+        call({"ps"});
+        size_t n = 0;
+        for (size_t i = 0; (i = out.find("jserv", i)) != std::string::npos; i++) n++;
+        return n;
+    };
+    check(sh("shield new jserv serviço && shield build --install jserv") == 0 && call({"apps"}) == 0 && has("service=yes") && pids() == 0, "service does not start by itself");
+    root_("perms grant app-jserv background");
+    bool counted = false;
+    for (int i = 0; i < 80 && !counted; i++) {
+        usleep(100000);
+        counted = call({"exists", "/home/ana/.appdata/app-jserv/files/count"}) == 0;
+    }
+    check(counted && pids() > 0, "service works without a window");
+    root_("perms revoke app-jserv background");
+    check(pids() == 0, "service ends without the permission");
+
+    // abuse
+    check(build("jloop", "public class Main extends App {\nprotected void draw(Screen s) {\ns.text(\"hi\");\ns.button(\"go\", () -> { while (true) { } });\n}\n}\n") == 0 && open("/home/ana/jloop/build/run") == 0 && wait("hi"), "Java infinite loop: opens");
+    tap("go");
+    usleep(300000);
+    t1 = time(nullptr);
+    call({"win_close", std::to_string(win)});
+    call({"ps"});
+    check(time(nullptr) - t1 <= 2 && !has("jloop"), "Java infinite loop can be closed");
+    check(build("jerr", "public class Main extends App {\nprotected void draw(Screen s) {\nString x = null;\ns.text(x.length());\n}\n}\n") == 0 && open("/home/ana/jerr/build/run") == 0 && wait("Main.java, linha 6: NullPointerException"), "error in a window shows the line");
+    check(command("jbad", "java.lang.reflect.Field f = Class.forName(\"shield.Link\").getDeclaredField(\"out\");\nf.setAccessible(true);\njava.io.OutputStream o = (java.io.OutputStream) f.get(null);\n"
+                          "Random r = new Random(Integer.parseInt(a[0]));\nbyte[] b = new byte[4000];\nfor (int i = 0; i < 4000; i++) {\nint n = 5 + r.nextInt(60);\nr.nextBytes(b);\nb[0] = (byte) n; b[1] = b[2] = b[3] = 0; b[8] = (byte) r.nextInt(20); b[9] = (byte) r.nextInt(9); b[10] = b[11] = b[12] = 0;\no.write(b, 0, n + 4);\n}\nif (a[0].equals(\"1\")) o.write(new byte[] {-1, -1, -1, -1});\no.flush();\nThread.sleep(300);") == 0, "compiles the program that sends garbage");
+    for (int i = 1; i <= 4; i++) sh("jbad/build/run " + std::to_string(i));
+    check(sh("echo alive") == 0 && has("alive"), "garbage in the channel never takes the system down");
+    call({"read", "/home/ana/jtotal/build/run"});
+    good = out;
+    for (int i = 0; i < 12; i++) {
+        std::string b = good;
+        for (int k = 0; k < 3; k++) b[16 + (size_t)rand() % (i % 2 ? 100 : b.size() - 16)] = (char)rand();
+        call({"write", "/home/ana/b.run", b});
+        sh("chmod 755 b.run");
+        if (open("/home/ana/b.run") == 0) {
+            std::string f;
+            appwin::wait_frame(win, 0, 400, f);
+            call({"win_close", std::to_string(win)});
+        }
+    }
+    check(sh("echo alive") == 0 && has("alive"), "damaged Java programs never take the system down");
+    root_("echo x >> /usr/lib/apps/jtotal.run");
+    check(open("jtotal") < 0, "changed Java program of a package is refused");
+    root_("mkdir /home/ana/fake; cp /usr/lib/apps/java /usr/lib/apps/java.* /home/ana/fake; echo x >> /home/ana/fake/java.zip; chmod 755 /home/ana/fake; chmod 755 /home/ana/fake/java; chmod 644 /home/ana/fake/java.dex /home/ana/fake/java.zip /home/ana/fake/java.sig");
+    sh("/home/ana/fake/java build jtotal; echo R=$?");
+    check(has("R=1") && has("assinatura"), "compiler with another code is refused");
     if (failures) fprintf(stderr, "%s\n", out.c_str());
     sh("mkdir -p f/root; echo name=app-camera > f/manifest; echo version=99 >> f/manifest; spi build f f.spi");
     check(root_("spi install /home/ana/f.spi") != 0 && has("recusado"), "cannot take the name of a system app");

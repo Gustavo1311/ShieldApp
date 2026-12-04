@@ -1,0 +1,54 @@
+SHIELD - MAKE JAVA PROGRAMS FOR SHIELD OS
+
+  spi install shield-tools      downloads the tools, and Java with them
+  shield new counter            creates a project (app, game, command or service)
+  cd counter
+  edit src/Main.java            write the code
+  shield build                  compiles and creates the .spi
+  shield build --run            compiles and opens it to test
+  shield build --install        compiles and installs it
+  shield log                    what the app wrote with System.out
+
+  From another folder, put the name of the project at the end: shield build --run counter
+  In a command, what comes after the project goes to it: shield build --run hi Ana
+
+  The first compilation takes longer: Android prepares the compiler.
+
+THE PROJECT
+  src/           the code. The program starts in the class Main
+  assets/        images and other files that go along (up to 4 MB in total)
+  shield.txt     name and permissions
+  build/         the result. You can delete it
+
+SHIELD.TXT
+  name=Counter              name shown in the menu
+  version=1.0               increase it with every change
+  about=Counts one by one
+  icon=calculator
+  color=green               blue teal green yellow orange red pink purple gray or #3584E4
+  permissions=net,files     only what it uses
+  service=Service           class that works with the window closed
+  main=Main                 only if there is more than one place to start
+
+  Icons: activity archive battery calculator camera check copy download edit file flash folder
+  grid home info language location lock media mic moon music net package palette play plus
+  power repeat restart save search sensors settings shield shuffle speed sun terminal text
+  timer trash user users vibrator video
+
+PERMISSIONS
+  net          internet (also allow the site: sudo fw allow site.com)
+  files        files of the personal folder, except the vault and hidden folders
+  location     location
+  sensors      sensors
+  vibrator     vibration
+  background   service with the window closed, while Shield App is open
+
+  After installing, nothing is allowed until you turn it on in Programs.
+
+TAKE IT TO ANOTHER PHONE
+  Take the .spi from the build folder and your public key, ~/.spi/signing.pub. On the other phone:
+  sudo spi trust signing.pub
+  spi install app-counter.spi
+
+.shield apps, from the earlier language, still open. To change one of them, make it again in Java.
+See also: man java

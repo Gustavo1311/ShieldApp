@@ -1,0 +1,9 @@
+app "T"
+var l = [1]
+start
+while true
+add l to l
+end
+end
+screen
+end

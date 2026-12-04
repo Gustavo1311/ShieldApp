@@ -12,7 +12,8 @@ import java.util.Arrays;
 
 /** Local store: installs, removes and controls permissions of .spi packages. */
 public final class SoftwareApp extends ShellApp {
-    private static final String[][] PERMS = /* translate */ {{"net", "Rede"}, {"location", "Localização"}, {"sensors", "Sensores"}, {"vibrator", "Vibração"}};
+    private static final String[][] PERMS = /* translate */ {{"net", "Rede"}, {"location", "Localização"}, {"sensors", "Sensores"}, {"vibrator", "Vibração"},
+            {"files", "Seus arquivos"}, {"background", "Funcionar com a janela fechada"}};
     private Page root;
 
     public SoftwareApp(Shell s) { super(s); }

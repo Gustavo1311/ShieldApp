@@ -18,7 +18,9 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
+import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
+import android.os.RemoteException;
 import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -197,8 +199,8 @@ public final class Hal {
     }
 
     // ---------------- network ----------------
-    /** Only called after the kernel firewall allowed the URL. */
-    public static byte[] fetch(String url) {
+    /** Only called after the kernel firewall allowed the URL. type: of what is sent, or null to only read. */
+    public static byte[] fetch(String url, String type, byte[] body) {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
@@ -207,6 +209,12 @@ public final class Hal {
             c.setInstanceFollowRedirects(false); // a redirect cannot get around the firewall
             c.setRequestProperty("User-Agent", "ShieldOS/1.0"); // no device data
             c.setRequestProperty("Accept", "*/*");
+            if (type != null) {
+                c.setDoOutput(true);
+                c.setFixedLengthStreamingMode(body.length);
+                c.setRequestProperty("Content-Type", type);
+                c.getOutputStream().write(body);
+            }
             int code = c.getResponseCode();
             InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -235,6 +243,7 @@ public final class Hal {
     public interface Official {
         byte[] download(String name, int build) throws java.io.IOException;
         void openWindow(String path);
+        void notice(String text);
     }
 
     private static volatile Official official;
@@ -258,10 +267,91 @@ public final class Hal {
         }
     }
 
-    /** Runs a tool whose signature was already checked. It only sees Java itself, never the app or Android. */
-    public static byte[] tool(byte[] dex, byte[] request) throws ReflectiveOperationException {
-        Class<?> c = new dalvik.system.InMemoryDexClassLoader(java.nio.ByteBuffer.wrap(dex), Object.class.getClassLoader()).loadClass("Main");
-        return (byte[]) c.getMethod("run", byte[].class).invoke(null, (Object) request);
+    public static void notice(byte[] text) { official.notice(new String(text, StandardCharsets.UTF_8)); }
+
+    // ---------------- isolated programs ----------------
+
+    private static final class Slot implements ServiceConnection, IBinder.DeathRecipient {
+        IBinder binder;
+        boolean busy;
+        CountDownLatch open;
+
+        @Override
+        public void onServiceConnected(ComponentName n, IBinder b) {
+            synchronized (slots) {
+                if (binder != null) return;  // Android started it again after it ended
+                binder = b;
+            }
+            try {
+                b.linkToDeath(this, 0);
+            } catch (RemoteException e) {
+                binderDied();
+            }
+            open.countDown();
+        }
+
+        @Override public void onServiceDisconnected(ComponentName n) {}
+
+        /** Only now the process can be used for another program. */
+        @Override
+        public void binderDied() {
+            synchronized (slots) {
+                dead = true;
+                if (stopped) busy = false;
+            }
+        }
+
+        boolean dead, stopped;
+    }
+
+    private static final Slot[] slots = new Slot[JavaService.ALL.length];
+
+    /** Starts an isolated process. Answers its number and the descriptor of its channel, or a negative error. */
+    public static long isolateStart() throws IOException, InterruptedException, RemoteException {
+        Slot s = null;
+        int i = 0;
+        synchronized (slots) {
+            while (i < slots.length && slots[i] != null && slots[i].busy) i++;
+            if (i == slots.length) return -11;  // EAGAIN
+            slots[i] = s = new Slot();
+            s.busy = true;
+            s.open = new CountDownLatch(1);
+        }
+        if (!ctx.bindService(new Intent(ctx, JavaService.ALL[i]), s, Context.BIND_AUTO_CREATE) || !s.open.await(20, TimeUnit.SECONDS)) {
+            isolateStop(i);
+            return -5;  // EIO
+        }
+        ParcelFileDescriptor[] p = ParcelFileDescriptor.createSocketPair();
+        Parcel d = Parcel.obtain();
+        try {
+            p[1].writeToParcel(d, 0);
+            s.binder.transact(JavaService.RUN, d, null, IBinder.FLAG_ONEWAY);
+        } finally {
+            d.recycle();
+            p[1].close();
+        }
+        return (long) i << 32 | p[0].detachFd();
+    }
+
+    public static void isolateStop(int i) {
+        Slot s = slots[i];
+        try {
+            ctx.unbindService(s);
+        } catch (IllegalArgumentException e) {
+            // it was never bound
+        }
+        synchronized (slots) {
+            s.stopped = true;
+            if (s.dead || s.binder == null) s.busy = false;
+            if (!s.busy) return;
+        }
+        Parcel d = Parcel.obtain();
+        try {
+            s.binder.transact(JavaService.END, d, null, IBinder.FLAG_ONEWAY);
+        } catch (RemoteException e) {
+            // already ended
+        }
+        d.recycle();
     }
 
     // ---------------- hdownload ----------------

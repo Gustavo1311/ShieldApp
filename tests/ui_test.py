@@ -286,6 +286,15 @@ def exists(path, timeout=40):
     return False
 
 
+def put_packages():
+    for f in ["shield-tools.spi", "java.spi", "hello-shield.spi", "tor-x64.spi", "packages.idx"]:
+        put(f"{os.path.dirname(rootfs)}/packages/{f}", f"{DATA}/packages/{f}")
+
+
+def content(path):
+    return adb("exec-out", "cat", f"{DATA}/rootfs{path}")
+
+
 adb("root")
 adb("wait-for-device")
 time.sleep(2)
@@ -321,6 +330,14 @@ write("Repita a senha", "cofre-123")
 key("KEYCODE_ESCAPE")
 tap("Criar cofre")
 find("Cofre trancado", 60)
+app("Terminal")
+time.sleep(3)
+term("spi install shield-tools", 30)
+OLD = exists("/usr/bin/shield-compiler", 60)  # versions up to build-59 made programs in another language
+if OLD:
+    term("shield-tools new velho counter")
+    term("shield-tools install velho", 8)
+    need(exists("/usr/lib/apps/velho.run"), "program of the older version was not installed")
 adb("shell", "am", "force-stop", PKG)
 adb("install", "-r", release, check=True)
 put(rootfs, f"{DATA}/shieldos.zip")
@@ -330,9 +347,21 @@ find("Barra: Programas")
 if on_screen("Barra: Terminal"):
     raise SystemExit("FAILED: the customized bar was lost in the update")
 tap(MENU)
-for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Programas", "Configurações", "Galeria", "Câmera", "Vídeo", "Música"]:
+for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Programas", "Configurações", "Galeria", "Câmera", "Vídeo", "Música", "Atualizações"]:
     find(a)
 need(not on_screen("sysinfo") and not on_screen("hello-shield"), "command-line tools are still in the menu")
+if OLD:
+    scroll("velho")
+    tap("velho")
+    find("Total: 0")
+    tap("+1")
+    find("Total: 1")
+    shot("older-program")
+    app("Terminal")
+    time.sleep(3)
+    put_packages()
+    term("spi install --reinstall shield-tools", 15)
+    need(exists("/usr/bin/shield") and exists("/usr/lib/apps/java"), "the new tools were not installed over the old ones")
 tap("Arquivos")
 find("Download")
 find("antiga")
@@ -378,9 +407,65 @@ swipe(540, 900, 540, 1700)
 find(MENU)
 step("initial setup in Portuguese; pulling the menu goes back to the home screen")
 
-tap("Barra superior")
-find("Tema escuro: ligado")
+tap(BAR)
+find("Rede: ligado")
+for x in ["Bluetooth: desligado", "Captura de tela", "Brilho", "Som", "Abrir configurações", "Desligar"]:
+    if x.startswith("Bluetooth"): need(on_screen(x) or on_screen("Bluetooth: ligado"), "no Bluetooth in the panel")
+    else: find(x)
+need(not any(re.match("(Tema escuro|Localização|Câmera|Microfone|Sensores|Vibração)(:|$)", n.get("content-desc") or n.get("text") or "") for n in nodes()), "old switches in the panel")
 shot("quick-settings")
+
+
+def slide(name, part):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", find(name).get("bounds")))
+    adb("shell", "input", "tap", str(int(x1 + (x2 - x1) * part)), str((y1 + y2) // 2))
+    time.sleep(1)
+
+
+def volume():
+    t = adb("shell", "cmd media_session volume --stream 3 --get").decode()
+    return int(re.search(r"volume is (\d+)", t)[1])
+
+
+slide("Som", 0.9)
+high = volume()
+slide("Som", 0.2)
+need(volume() < high, "the sound bar does not change the volume")
+dark = lambda: b"screenBrightness=0.1" in adb("shell", "dumpsys window windows") or b"sbrt=0.1" in adb("shell", "dumpsys window windows")
+slide("Brilho", 0.15)
+shot("quick-settings-bars")
+need(dark(), "the brightness bar does not change the window")
+slide("Brilho", 0.9)
+tap("Captura de tela")
+for _ in range(20):
+    png = adb("shell", f"ls {DATA}/rootfs/home/ana/Midia/Capturas").decode().split()
+    if png: break
+    time.sleep(1)
+need(png, "no screenshot was saved")
+time.sleep(2)
+image = content("/home/ana/Midia/Capturas/" + png[0])
+open(f"{shots}/shield-screenshot.png", "wb").write(image)
+need(image[:4] == b"\x89PNG" and len(image) > 20000, "the screenshot is empty")
+adb("shell", f"rm -rf {DATA}/rootfs/home/ana/Midia")  # the gallery is tested empty
+tap(BAR)
+tap("Rede: ligado")
+confirm_password()
+time.sleep(2)
+tap(BAR)
+tap("Rede: desligado")
+confirm_password()
+time.sleep(2)
+tap(BAR)
+find("Rede: ligado")
+tap("Bluetooth: ligado" if on_screen("Bluetooth: ligado") else "Bluetooth: desligado")
+time.sleep(4)
+need(b"com.android.settings" in adb("shell", "dumpsys activity activities | grep -i resumedactivity"), "the Bluetooth screen did not open")
+key("KEYCODE_BACK")
+time.sleep(2)
+if on_screen("Senha") or on_screen("Deslize para cima para desbloquear"): unlock("segredo1")
+find(MENU)
+step("quick panel: network, screenshot, Bluetooth, brightness and sound")
+tap(BAR)
 tap("Bloquear")
 swipe(500, 1500, 500, 600)
 write("Senha", "errada99")
@@ -712,8 +797,7 @@ find("feito")
 step("terminal in the same session")
 
 # ---------- Shield Tools ----------
-for f in ["shield-tools.spi", "shield-compiler.spi", "tor-x64.spi", "packages.idx"]:
-    put(f"{os.path.dirname(rootfs)}/packages/{f}", f"{DATA}/packages/{f}")
+put_packages()
 app("Terminal")
 term("clear")
 term("hello-shield > ola.txt")
@@ -721,7 +805,7 @@ need(exists("/home/ana/ola.txt"), "command-line tools stopped working in the Ter
 term("spi search tools", 4)
 shot("spi-search")
 term("spi install shield-tools", 6)  # no password: it does not touch the system
-need(exists("/usr/bin/shield-tools") and exists("/usr/bin/shield-compiler"), "tools were not downloaded")
+need(exists("/usr/bin/shield") and exists("/usr/lib/apps/java"), "tools were not downloaded with Java")
 shot("tools-downloaded")
 term("clear")
 term("spi update", 4)
@@ -786,7 +870,7 @@ for size in ["Fonte maior"] * 3:
 time.sleep(1)
 need(keyboard(), "the keyboard is not open")
 tap(BAR)
-find("Tema escuro: ligado")
+find("Captura de tela")
 need(not keyboard(), "the keyboard covers the panel")
 shot("panel-with-keyboard")
 key("KEYCODE_BACK")
@@ -796,10 +880,6 @@ step("Terminal: selection, copy, cut, paste, Tab, and the panel over the keyboar
 
 
 # ---------- hdownload ----------
-def content(path):
-    return adb("exec-out", "cat", f"{DATA}/rootfs{path}")
-
-
 def hidden(line, path):
     """The Tor network sometimes fails: repeating the command continues the download."""
     for _ in range(3):
@@ -844,32 +924,64 @@ need(not on_screen("Aba 2") and on_screen("Terminal"), "exit did not close only 
 tap("Nova aba")
 tap("Fechar aba 2")
 need(not on_screen("Aba 2") and on_screen("Terminal"), "closing a tab")
-term("shield-tools new contador counter")
-code = f"{DATA}/rootfs/home/ana/contador/main.shield"
-need(exists("/home/ana/contador/main.shield"), "project was not created")
-good = adb("exec-out", "cat", code)
-open("/tmp/bad.shield", "wb").write(good.replace(b"total = total + 1", b"total = totl + 1"))
-put("/tmp/bad.shield", code)
+
+
+def source(project, code, conf=None):
+    """Creates a project and replaces its code."""
+    term("clear")
+    term(f"shield new {project} 1", 3)
+    main = f"{DATA}/rootfs/home/ana/{project}/src/Main.java"
+    need(exists(f"/home/ana/{project}/src/Main.java"), "project was not created")
+    open("/tmp/code", "wb").write(code.encode())
+    put("/tmp/code", main)
+    if conf:
+        open("/tmp/code", "wb").write(conf.encode())
+        put("/tmp/code", f"{DATA}/rootfs/home/ana/{project}/shield.txt")
+
+
+# the first compilation also prepares the compiler
+good = open("packages/shield-tools/root/usr/share/shield-tools/templates/app/Main.java").read()
+source("contador", good.replace("total = value;", "total = valor;"))
 term("clear")
-term("shield-compiler contador", 5)
+term("shield build contador || echo erro > erro.txt")
+need(exists("/home/ana/erro.txt", 90), "code with a mistake was compiled")
+time.sleep(1)
 shot("compiler-error")
-need(not exists("/home/ana/contador/build/run", 3), "code with a mistake was compiled")
-open("/tmp/good.shield", "wb").write(good)
-put("/tmp/good.shield", code)
+need(not exists("/home/ana/contador/build/run", 2), "code with a mistake was compiled")
+open("/tmp/good", "w").write(good)
+put("/tmp/good", f"{DATA}/rootfs/home/ana/contador/src/Main.java")
 term("clear")
-term("shield-tools run contador", 5)
-find("Total: 0")
+start = time.time()
+term("shield build --run contador")
+find("Total: 0", 90)
+print(f"      compiled and opened in {time.time() - start:.0f} s")
 tap("+1")
 find("Total: 1")
 shot("created-app")
 key("KEYCODE_BACK")
 find("Terminal")
-term("shield-tools install contador", 6)
-need(exists("/usr/lib/apps/contador.run"), "app was not installed")
+term("shield build --install contador")
+need(exists("/usr/lib/apps/contador.run", 90), "app was not installed")
+time.sleep(3)
 shot("installed-app")
+
+source("tarefas", """
+import shield.*;
+import java.util.*;
+public class Main extends App {
+    record Task(String name) {}
+    List<Task> list = new ArrayList<>();
+    String now = "";
+    protected void draw(Screen s) {
+        s.input("New task", now, v -> now = v);
+        s.button("Add", () -> { list.add(new Task(now)); now = ""; });
+        for (Task t : list) s.item(t.name(), () -> list.remove(t));
+    }
+}
+""")
 term("clear")
-term("shield-tools new tarefas todo")
-term("shield-tools run tarefas", 5)
+term("shield build --run tarefas")
+find("New task", 90)
 write("New task", "leite")
 tap("Add")
 find("leite")
@@ -885,6 +997,88 @@ tap("Add")
 tap("leite")
 time.sleep(1)
 need(not on_screen("leite") and on_screen("pao"), "tapping an item did not remove it")
+
+app("Terminal")
+time.sleep(2)
+term("clear")
+term("shield new bola 2", 3)
+term("shield build --run bola", 5)
+find("bola", 90)
+time.sleep(3)
+shot("game")
+frames = {adb("exec-out", "screencap")[16 + 4 * 1080 * 500:16 + 4 * 1080 * 1500] for _ in range(3)}
+need(len(frames) > 1, "the game does not move")
+key("KEYCODE_BACK")
+find("Terminal")
+term("clear")
+term("shield new oi 3", 3)
+term("shield build --run oi Bia > oi.txt")
+need(exists("/home/ana/oi.txt", 90), "the command did not run")
+time.sleep(1)
+need(b"Hello, Bia!" in content("/home/ana/oi.txt"), "the command answered something else")
+source("espiao", """
+import shield.*;
+public class Main {
+    public static void main(String[] a) throws Exception {
+        String s = "";
+        for (String f : new String[] {"~/oi.txt", "~/.spi/signing.key", "/etc/passwd"}) {
+            try { Files.read(f); s += "READ "; } catch (ShieldException e) { s += e.code + " "; }
+        }
+        try { Net.get("https://example.com/"); s += "NET "; } catch (ShieldException e) { s += e.code + " "; }
+        // around the library: the isolated process itself reaches nothing
+        for (String p : new String[] {"/data/data/com.shield.app/files", "/sdcard/Download"}) {
+            Object f = Class.forName("java.io.File").getConstructor(String.class).newInstance(p);
+            s += (f.getClass().getMethod("list").invoke(f) == null ? "no " : "LIST ");
+        }
+        try {
+            Class.forName("java.net.Socket").getConstructor(String.class, int.class).newInstance("1.1.1.1", 443);
+            s += "SOCKET";
+        } catch (Throwable e) { s += "no"; }
+        System.out.println(s);
+    }
+}
+""")
+term("clear")
+term("shield build --run espiao > espiao.txt")
+need(exists("/home/ana/espiao.txt", 90), "the spy did not run")
+time.sleep(2)
+need(content("/home/ana/espiao.txt").endswith(b"13 13 13 13 no no no\n"), f"a program without permission reached something: {content('/home/ana/espiao.txt')}")
+term("clear")
+term("shield new vigia 4", 3)
+term("shield build --install vigia")
+need(exists("/usr/lib/apps/vigia.run", 90), "service was not installed")
+time.sleep(4)
+shot("service-installed")
+app("Programas")
+scroll("vigia")
+tap("vigia")
+tap("Funcionar com a janela fechada")
+confirm_password()
+need(exists("/home/ana/.appdata/app-vigia/files/count"), "the service does not work with the window closed")
+shot("service")
+key("KEYCODE_BACK")
+step("Java: compiler error, app, list, game, command, service, and a spy that reaches nothing")
+
+# ---------- updates ----------
+name = "/var/lib/spi/installed/hello-shield.manifest"
+open("/tmp/m", "wb").write(content(name).replace(b"version=1.0.0", b"version=0.9.0"))
+put("/tmp/m", f"{DATA}/rootfs{name}")
+app("Atualizações")
+find("Procurar atualizações")
+tap("Procurar atualizações")
+find("hello-shield", 60)
+shot("updates")
+need(on_screen("0.9.0 → 1.0.0"), "the versions are not shown")
+tap("hello-shield")
+find("Tudo está atualizado", 60)
+need(b"version=1.0.0" in content(name), "the program was not updated")
+shot("updated")
+scroll("Instalar do repositório")
+tap("Instalar do repositório")
+write("Pesquisar", "tools")
+find("Shield Tools")
+shot("repository")
+step("Updates: list, one program, and the repository")
 home()
 tap(MENU)
 need(not on_screen("hello-shield") and not on_screen("sysinfo"), "command-line tools are in the menu")
@@ -898,7 +1092,7 @@ tap("Fechar contador")
 app("contador")
 find("Total: 1")
 home()
-step("Shield Tools: download, create, compiler error, run, install and open from the menu")
+step("a created program opens from the menu and keeps its data")
 
 # ---------- installer ----------
 app("Programas")
@@ -1073,9 +1267,9 @@ shot("regular-account-programs")
 tap("Fechar")
 app("Terminal")
 time.sleep(3)
-term("shield-tools new oi blank")
-term("shield-tools install oi", 6)
-need(exists("/usr/lib/apps/oi.run"), "regular account could not install its own app")
+term("shield new ola 1", 3)
+term("shield build --install ola")
+need(exists("/usr/lib/apps/ola.run", 90), "regular account could not install its own app")
 shot("regular-account-install")
 app("Configurações")
 tap("Privacidade")

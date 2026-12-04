@@ -1,0 +1,24 @@
+app "T"
+var a = [[1, 2], [3]]
+var b = nothing
+var o = ""
+start
+b = a
+a[1][2] = 9
+add 4 to a[2]
+remove 1 from b[1]
+for x at i in a
+o = o + "<{i}:{x}>"
+end
+for i from 3 to 1
+o = o + i
+end
+if 0.1 + 0.2 == 0.3 or not (2 + 3 * 4 == 14)
+o = "bad"
+else if upper("áb") == "ÁB"
+o = o + part("éab", 1, 2) + join(sort([3, 1]), "-")
+end
+end
+screen
+text o + "|" + join(b, "/")
+end

@@ -197,6 +197,8 @@ ssize_t sys_read(int fd, void *buf, size_t n) {
         return pipe_read(f, buf, n);
     case KF_CONSOLE:
         return console_read(f->tty, buf, n);
+    case KF_ISOLATE:
+        return isolate_read(f, buf, n);
     }
     return -EBADF;
 }
@@ -215,6 +217,8 @@ ssize_t sys_write(int fd, const void *buf, size_t n) {
         return pipe_write(f, buf, n);
     case KF_CONSOLE:
         return console_write(f->tty, buf, n);
+    case KF_ISOLATE:
+        return isolate_write(f, buf, n);
     }
     return -EBADF;
 }
@@ -833,12 +837,14 @@ int sys_keyring_clear_uid(int uid, const char *name) {
     return keyring_clear((uint32_t)uid, name);
 }
 
-int sys_net_fetch(const char *url, char **out, size_t *len) {
+int sys_net_fetch(const char *url, char **out, size_t *len) { return sys_net_send(url, NULL, NULL, 0, out, len); }
+
+int sys_net_send(const char *url, const char *type, const char *body, size_t n, char **out, size_t *len) {
     int r;
     if (!url) return -EINVAL;
     r = security_net_check(url);
     if (r < 0) return r;
-    return hal_net_fetch(url, out, len);
+    return hal_net_fetch(url, type, body, n, out, len);
 }
 
 int sys_download_check(const char *url, int tor) { return url ? security_download_check(url, tor) : -EINVAL; }
@@ -871,16 +877,14 @@ int sys_pkg_fetch(const char *name, int build, void (*progress)(long done, long 
     return hal_pkg_fetch(name, build, progress, out, len);
 }
 
-int sys_tool_run(const char *dex, size_t n, const char *req, size_t rn, char **out, size_t *len) {
-    return hal_tool_run(dex, n, req, rn, out, len);
-}
-
 int sys_app_key(char hex[65]) { return hal_app_key(hex); }
 
 int sys_open_window(const char *path) {
     if (!g_kernel.gui) return -ENODEV;
     return hal_open_window(path);
 }
+
+int sys_notice(const char *text) { return g_kernel.gui ? hal_notice(text) : -ENODEV; }
 
 int sys_exe(char *path, size_t n, char *pkg, size_t pn) {
     kproc_t *p = proc_self();

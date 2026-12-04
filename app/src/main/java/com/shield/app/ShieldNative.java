@@ -80,6 +80,7 @@ public final class ShieldNative {
     public static native byte[] nativeSession(byte[][] args);
 
     /** Next window content after version "seen"; empty on timeout, null when the program ended. */
+    public static native byte[] windowPicture(long id, int n);
     public static native byte[] windowFrame(long id, int seen, int timeoutMs);
     public static native void windowEvent(long id, byte[] event);
 

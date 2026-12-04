@@ -1,0 +1,10 @@
+app "T"
+var s = "aaaaaaaaaaaaaaaa"
+var l = []
+start
+while true
+add "{s}{random(1, 9)}" to l
+end
+end
+screen
+end

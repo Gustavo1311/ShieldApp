@@ -13,6 +13,8 @@ namespace {
 struct Win {
     std::deque<std::string> events;
     std::string frame;
+    std::map<int, std::string> pictures;
+    size_t weight = 0;
     int seq = 0;
     bool attached = false, ended = false, closed = false;
 };
@@ -68,6 +70,12 @@ void send(int64_t id, const std::string &event) {
     changed.notify_all();
 }
 
+std::string picture(int64_t id, int n) {
+    std::lock_guard<std::mutex> g(lock);
+    auto w = find(id);
+    return w && w->pictures.count(n) ? w->pictures[n] : "";
+}
+
 bool attach(int64_t id) {
     std::lock_guard<std::mutex> g(lock);
     auto w = find(id);
@@ -82,6 +90,15 @@ void post(int64_t id, const std::string &frame) {
     w->frame = frame;
     w->seq++;
     changed.notify_all();
+}
+
+bool add_picture(int64_t id, int n, const std::string &data) {
+    std::lock_guard<std::mutex> g(lock);
+    auto w = find(id);
+    if (!w || w->weight + data.size() > (16u << 20)) return false;
+    w->weight += data.size();
+    w->pictures[n] = data;
+    return true;
 }
 
 int next(int64_t id, int ms, std::string &event) {

@@ -12,10 +12,12 @@ void close(int64_t id);
 // Frame newer than "seen". Empty on timeout; false once the program ended and everything was shown.
 bool wait_frame(int64_t id, int seen, int ms, std::string &out);
 void send(int64_t id, const std::string &event);
+std::string picture(int64_t id, int n);  // compressed image the program sent
 
 // ----- program -----
 bool attach(int64_t id);  // only the first program gets the window
 void post(int64_t id, const std::string &frame);
+bool add_picture(int64_t id, int n, const std::string &data);
 int next(int64_t id, int ms, std::string &event);  // 1 event, 0 timeout, -1 window closed
 void finish(int64_t id);
 

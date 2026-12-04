@@ -1,0 +1,75 @@
+JAVA NO SHIELD OS
+
+Os programas usam as classes comuns do Java (textos, listas, datas, contas, threads, org.json) e a
+biblioteca shield, com: import shield.*;
+
+Cada programa roda isolado. Por isso File, Socket, ProcessBuilder e as classes do Android não
+funcionam: use Files e Net. Vale o Java até a versão 16 (var, record, switch com ->, """textos""").
+
+APLICATIVO
+  import shield.*;
+
+  public class Main extends App {
+      int total = 0;
+
+      protected void draw(Screen s) {
+          s.title("Total: " + total);
+          s.button("Somar", () -> total++);
+      }
+  }
+
+  draw é chamado de novo depois de cada toque. Ele só diz como a tela está agora.
+
+  Screen: title(texto)  text(texto)  item(texto)  item(texto, ação)  button(texto, ação)
+          input(dica, valor, v -> valor = v)  area(...) com várias linhas
+          toggle(texto, ligado, v -> ligado = v)  progress(0 a 100)  space()
+          row(() -> { lado a lado })  image(imagem)  canvas(...)  name(título da janela)
+
+  App:    start()                        chamado uma vez, antes da primeira tela
+          open(s -> { s.text("oi"); })   abre outra tela      back()  volta
+          message("salvo")               aviso curto
+          every(1000, () -> tempo++)     repete a cada segundo
+          after(500, ação)               uma vez, depois
+          background(() -> {             trabalho demorado, sem travar a tela
+              String t = Net.get("https://site.com/");
+              run(() -> texto = t);      volta para a tela
+          });
+
+DESENHO E JOGOS
+  s.canvas(100, 140, c -> {              largura e altura que você escolhe
+      c.background(0x000000);
+      c.color(0xFF0000);
+      c.circle(x, y, 5);
+  }, t -> { x = t.x; y = t.y; });        toque: t.x  t.y  t.down  t.up
+
+  Canvas: color  background  rect(x, y, l, a)  circle(x, y, raio)  line(x1, y1, x2, y2, grossura)
+          shape(x1, y1, x2, y2, x3, y3)  text(x, y, tamanho, texto)  image(imagem, x, y, l, a)
+  Imagem: Image foto = Image.load("foto.png");   arquivo da pasta assets. Carregue em start().
+
+COMANDO DO TERMINAL
+  public class Main {
+      public static void main(String[] args) {
+          System.out.println("Olá, " + args[0]);
+      }
+  }
+  Para abrir um arquivo que a pessoa escreveu no comando: Files.read(Files.here(args[0]))
+  (precisa da permissão files)
+
+SERVIÇO
+  Outra classe com main, indicada no shield.txt (service=Service). Começa quando você liga
+  "Funcionar com a janela fechada" em Programas, e a cada vez que entra na conta.
+
+GUARDAR DADOS
+  Store.set("total", total);             int total = Store.get("total", 0);
+  Files.write("notas.txt", texto);       arquivo particular, sem permissão
+  Files.read("~/Documentos/a.txt")       arquivo seu, com a permissão files
+  Files: read bytes write append list exists isFolder size delete makeFolder move asset
+
+INTERNET E CELULAR
+  Net.get(endereço)   Net.bytes(endereço)   Net.post(endereço, "application/json", dados)
+  Phone.vibrate(200)  Phone.location()  Phone.sensor("accel")  Phone.battery()
+  Phone.notice("pronto")  Phone.user()  Phone.language()
+
+  Quando algo não é permitido ou falha, acontece uma ShieldException, com a explicação.
+
+Veja também: man shield

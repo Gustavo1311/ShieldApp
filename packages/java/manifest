@@ -1,0 +1,8 @@
+name=java
+version=1.0.@BUILD@
+title=Java
+author=Shield OS Team
+license=MIT, EPL-2.0, BSD-3-Clause
+description=Compilador Java e classes para programas do Shield OS
+description.en=Java compiler and classes for Shield OS programs
+download=yes

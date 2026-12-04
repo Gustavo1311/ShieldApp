@@ -25,12 +25,14 @@ int hal_location(double *lat, double *lon, double *acc);
 int hal_vibrate(int ms);
 int hal_device_info(char *buf, size_t n);
 int hal_random(uint8_t *buf, size_t n);
-int hal_net_fetch(const char *url, char **out, size_t *len);
+int hal_net_fetch(const char *url, const char *type, const char *body, size_t n, char **out, size_t *len); /* type: NULL only reads */
 int hal_pkg_fetch(const char *name, int build, void (*progress)(long done, long total), char **out, size_t *len);
 int hal_tor_start(const char *lib, size_t n, int (*step)(long done, long total));
 void hal_tor_stop(void);
 int hal_download(const char *url, int fd, int tor, int (*step)(long done, long total), char *reply, size_t n); /* closes fd */
-int hal_tool_run(const char *dex, size_t n, const char *req, size_t rn, char **out, size_t *len);
+int hal_isolate_start(int *slot); /* channel with a new isolated process */
+void hal_isolate_stop(int slot);
+int hal_notice(const char *text);
 int hal_app_key(char hex[65]);
 int hal_open_window(const char *path);
 int hal_device_secret(uint8_t out[32]);

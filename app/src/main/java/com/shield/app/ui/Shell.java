@@ -184,6 +184,7 @@ public final class Shell extends FrameLayout {
             for (String[] x : apps.rows(2)) {
                 if (x[0].equals("software") || x[0].equals("settings")) continue;
                 Map<String, String> d = AppLoader.parse(x[1]);
+                if ("yes".equals(d.get("hidden"))) continue;  // only works in the background
                 int icon = getResources().getIdentifier("ic_" + d.get("icon"), "drawable", getContext().getPackageName());
                 String name = d.get(T.lang().equals("en") && d.containsKey("name.en") ? "name.en" : "name");
                 Entry a = new Entry(x[0], name == null ? x[0] : name, icon != 0 ? icon : R.drawable.ic_package,
@@ -203,7 +204,7 @@ public final class Shell extends FrameLayout {
         }, "commands"), "apps");
     }
 
-    /** Opens a program that is still being made ("shield-tools run"), replacing its previous window. */
+    /** Opens a program that is still being made ("shield build --run"), replacing its previous window. */
     public void openProgram(String path) {
         if (!loggedIn || lock != null) return;
         String name = path.replaceFirst("/build/run$", "");

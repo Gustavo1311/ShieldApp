@@ -1,0 +1,54 @@
+SHIELD - CRIAR PROGRAMAS EM JAVA PARA O SHIELD OS
+
+  spi install shield-tools      baixa as ferramentas, e o Java junto
+  shield new contador           cria um projeto (aplicativo, jogo, comando ou serviço)
+  cd contador
+  edit src/Main.java            escrever o código
+  shield build                  compila e cria o .spi
+  shield build --run            compila e abre para testar
+  shield build --install        compila e instala
+  shield log                    o que o aplicativo escreveu com System.out
+
+  De outra pasta, coloque o nome do projeto no fim: shield build --run contador
+  Em um comando, o que vem depois do projeto vai para ele: shield build --run oi Ana
+
+  A primeira compilação demora mais: o Android prepara o compilador.
+
+O PROJETO
+  src/           o código. O programa começa na classe Main
+  assets/        imagens e outros arquivos que vão junto (até 4 MB no total)
+  shield.txt     nome e permissões
+  build/         o resultado. Pode apagar
+
+SHIELD.TXT
+  name=Contador             nome que aparece no menu
+  version=1.0               aumente a cada mudança
+  about=Conta de um em um
+  icon=calculator
+  color=green               blue teal green yellow orange red pink purple gray ou #3584E4
+  permissions=net,files     só o que ele usa
+  service=Service           classe que trabalha com a janela fechada
+  main=Main                 só se houver mais de um começo
+
+  Ícones: activity archive battery calculator camera check copy download edit file flash folder
+  grid home info language location lock media mic moon music net package palette play plus
+  power repeat restart save search sensors settings shield shuffle speed sun terminal text
+  timer trash user users vibrator video
+
+PERMISSÕES
+  net          internet (libere também o site: sudo fw allow site.com)
+  files        arquivos da pasta pessoal, menos o cofre e as pastas escondidas
+  location     localização
+  sensors      sensores
+  vibrator     vibração
+  background   serviço com a janela fechada, enquanto o Shield App estiver aberto
+
+  Depois de instalar, nada é liberado até você ligar em Programas.
+
+PASSAR PARA OUTRO CELULAR
+  Leve o .spi da pasta build e a sua chave pública, ~/.spi/signing.pub. No outro celular:
+  sudo spi trust signing.pub
+  spi install app-contador.spi
+
+Aplicativos .shield, da linguagem anterior, continuam abrindo. Para mudar um deles, refaça em Java.
+Veja também: man java
