@@ -54,5 +54,11 @@
             android:name=".hal.MusicService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Tor, used by hdownload: the program comes in a package of Shield OS -->
+        <service
+            android:name="org.torproject.jni.TorService"
+            android:exported="false"
+            android:process=":tor" />
     </application>
 </manifest>
