@@ -470,5 +470,5 @@ O limite é de %s abas	The limit is %s tabs
 Aba %s	Tab %s
 Fechar aba %s	Close tab %s
 Instalando %s…	Installing %s…
-resta %s s	%s s left
-resta %s min	%s min left
+restante: %s s	%s s left
+restante: %s min	%s min left

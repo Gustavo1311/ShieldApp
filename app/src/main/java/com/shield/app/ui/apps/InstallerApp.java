@@ -148,7 +148,7 @@ public final class InstallerApp extends ShellApp {
                 int now = ShieldNative.installProgress(), left = now >> 8;
                 if (now >= 0) {
                     bar.set((now & 255) / 100f);
-                    text.setText((now & 255) + "%" + (left == 0 ? "" : "  ·  " + (left < 60 ? T.t("resta %s s", left) : T.t("resta %s min", (left + 59) / 60))));
+                    text.setText((now & 255) + "%" + (left == 0 ? "" : "  ·  " + (left < 60 ? T.t("restante: %s s", left) : T.t("restante: %s min", (left + 59) / 60))));
                 }
                 bar.postDelayed(this, 50);
             }
