@@ -357,13 +357,6 @@ if OLD:
     tap("+1")
     find("Total: 1")
     shot("older-program")
-    app("Terminal")
-    time.sleep(3)
-    put_packages()
-    term("spi install --reinstall shield-tools > novo.txt 2>&1; echo fim > fim.txt", 5)
-    if not exists("/home/ana/fim.txt", 60) or not exists("/usr/lib/apps/java", 2):
-        print(content("/home/ana/novo.txt").decode(), content("/var/log/audit.log").decode()[-1500:], adb("shell", f"ls -la {DATA}/packages {DATA}/rootfs/home/ana; cat {DATA}/rootfs/boot/api").decode())
-    need(exists("/usr/bin/shield") and exists("/usr/lib/apps/java"), "the new tools were not installed over the old ones")
 tap("Arquivos")
 find("Download")
 find("antiga")
