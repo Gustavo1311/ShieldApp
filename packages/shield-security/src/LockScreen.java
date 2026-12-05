@@ -1,4 +1,11 @@
-package com.shield.app.ui;
+package com.shield.os.security;
+
+import com.shield.app.ui.Modules;
+import com.shield.app.ui.Session;
+import com.shield.app.ui.Shell;
+import com.shield.app.ui.T;
+import com.shield.app.ui.Theme;
+import com.shield.app.ui.Ui;
 
 import android.content.Context;
 import android.graphics.Color;
@@ -16,7 +23,7 @@ import java.text.DateFormat;
 import java.util.Date;
 
 /** Lock screen: clock; swiping or tapping reveals the password. */
-final class LockScreen extends FrameLayout {
+final class LockScreen extends FrameLayout implements Modules.Lock {
     private final Shell shell;
     private final TextView time, date, message;
     private final View clock;
@@ -25,6 +32,9 @@ final class LockScreen extends FrameLayout {
     private final TextView enter;
     private final String user;
     private float downY;
+    // after several wrong passwords, waits a little longer each time (the kernel checks the password)
+    private static int wrong;
+    private static long waitUntil;
 
     LockScreen(Shell s, String user) {
         super(s.getContext());
@@ -106,7 +116,10 @@ final class LockScreen extends FrameLayout {
         return b;
     }
 
-    void tick() {
+    @Override public View view() { return this; }
+
+    @Override
+    public void tick() {
         Date now = new Date();
         time.setText(android.text.format.DateFormat.getTimeFormat(getContext()).format(now));
         date.setText(DateFormat.getDateInstance(DateFormat.FULL, T.locale()).format(now));
@@ -124,7 +137,7 @@ final class LockScreen extends FrameLayout {
 
     /** Kind of biometrics valid now, or null. The less secure face does not start a session. */
     private String biometric() {
-        if (shell.loggedIn && Biometric.on(getContext(), user, Biometric.WEAK)) return Biometric.WEAK;
+        if (shell.isLoggedIn() && Biometric.on(getContext(), user, Biometric.WEAK)) return Biometric.WEAK;
         return Biometric.on(getContext(), user, Biometric.STRONG) ? Biometric.STRONG : null;
     }
 
@@ -134,7 +147,7 @@ final class LockScreen extends FrameLayout {
         shell.hideKeyboard();
         Biometric.unlock(getContext(), user, kind, T.t("Desbloquear o Shield OS"), T.t("Usar senha"), (s, token, m) -> {
             if (s == Biometric.Status.OK) {
-                if (shell.loggedIn) Session.call(this::scanned, "biounlock", kind, token);
+                if (shell.isLoggedIn()) Session.call(this::scanned, "biounlock", kind, token);
                 else Session.call(this::scanned, "biologin", user, token);
                 return;
             }
@@ -155,7 +168,8 @@ final class LockScreen extends FrameLayout {
     }
 
     /** Back: hides the password and shows the clock. */
-    void back() {
+    @Override
+    public void back() {
         if (auth.getVisibility() != VISIBLE) return;
         shell.hideKeyboard();
         pass.setText("");
@@ -169,21 +183,33 @@ final class LockScreen extends FrameLayout {
     private void submit() {
         String p = pass.getText().toString();
         if (p.isEmpty() || !enter.isEnabled()) return;
+        long left = waitUntil - android.os.SystemClock.elapsedRealtime();
+        if (left > 0) {
+            message.setText(T.t("Muitas tentativas. Espere %s segundos.", (left + 999) / 1000));
+            pass.setText("");
+            return;
+        }
         enter.setEnabled(false);
         message.setText(T.t("Verificando…"));
         Session.Callback done = r -> {
             enter.setEnabled(true);
             pass.setText("");
             if (r.ok()) {
+                wrong = 0;
                 shell.hideKeyboard();
                 shell.unlocked(user);
                 return;
             }
             message.setText(r.status == Session.EACCES ? T.t("Senha incorreta") : r.error());
+            if (r.status == Session.EACCES && ++wrong >= 5) {  // 30 s, 60 s, 120 s...
+                long wait = 30000L << Math.min(5, wrong - 5);
+                waitUntil = android.os.SystemClock.elapsedRealtime() + wait;
+                message.setText(T.t("Muitas tentativas. Espere %s segundos.", wait / 1000));
+            }
             auth.setTranslationX(Ui.dp(14));
             auth.animate().translationX(0).setInterpolator(new android.view.animation.BounceInterpolator()).setDuration(400).start();
         };
-        if (shell.loggedIn) Session.call(done, "unlock", p);
+        if (shell.isLoggedIn()) Session.call(done, "unlock", p);
         else Session.call(done, "login", user, p);
     }
 

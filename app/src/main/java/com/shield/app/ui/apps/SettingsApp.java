@@ -31,7 +31,8 @@ public final class SettingsApp extends ShellApp {
     public void start() {
         push(page(T.t("Configurações")).body(Ui.page(c,
                 new Ui.Group(c, null, null)
-                        .add(Ui.nextRow(c, R.drawable.ic_palette, T.t("Aparência"), T.t("Tema, cor e papel de parede"), v -> appearance())),
+                        .add(Ui.nextRow(c, R.drawable.ic_palette, T.t("Aparência"), T.t("Tema, cor e papel de parede"), v -> appearance()))
+                        .add(Ui.nextRow(c, R.drawable.ic_touch, T.t("Toque e gestos"), T.t("Linha de baixo, barra de cima e trocar de aplicativo"), v -> shell.launch("shield-touchscreen", null))),
                 new Ui.Group(c, null, null)
                         .add(Ui.nextRow(c, R.drawable.ic_shield, T.t("Privacidade"), T.t("Localização, sensores e rede"), v -> privacy(null)))
                         .add(Ui.nextRow(c, R.drawable.ic_net, "Firewall", T.t("Sites que o sistema pode acessar"), v -> firewall(null)))
@@ -207,8 +208,12 @@ public final class SettingsApp extends ShellApp {
                 info.add(Ui.row(c, R.drawable.ic_info, x[2].isEmpty() ? a[1] : x[2], T.t("Versão %s", x[1]) + (x[3].isEmpty() ? "" : "  ·  " + x[3]), null, null));
                 info.add(Ui.row(c, R.drawable.ic_package, T.t("Pacote"), pkg, null, null));
             }
-            info.add(Ui.row(c, R.drawable.ic_shield, system ? T.t("Aplicativo do sistema") : T.t("Instalado por você"),
-                    pkg.isEmpty() ? T.t("Faz parte do Shield App e não pode ser removido.") : system ? T.t("Remover pede a senha de administrador.") : null, null, null));
+            boolean part = a[3].equals("1");  // lock screen, home screen, touch: without them the system does not work
+            info.add(Ui.row(c, R.drawable.ic_shield, part ? T.t("Parte do sistema") : system ? T.t("Aplicativo do sistema") : T.t("Instalado por você"),
+                    pkg.isEmpty() ? T.t("Faz parte do Shield App e não pode ser removido.") : part ? T.t("Necessário para o sistema: não pode ser removido.")
+                            : system ? T.t("Remover pede a senha de administrador.") : null, null, null));
+            for (String b : shell.broken())
+                if (b.startsWith(pkg + ":")) info.add(Ui.row(c, R.drawable.ic_info, T.t("Não abriu"), b.substring(pkg.length() + 1).trim(), null, null));
             Ui.Group perms = x != null && x[7].equals("installed") ? SoftwareApp.permissions(shell, x, () -> {
                 pop();
                 Session.call(pk -> {
@@ -216,7 +221,10 @@ public final class SettingsApp extends ShellApp {
                 }, "packages");
             }) : null;
             LinearLayout buttons = Ui.column(c);
-            buttons.addView(Ui.button(c, T.t("Abrir"), Ui.SUGGESTED, v -> shell.launch(a[0], null)), Ui.wide(0));
+            if (a[4].equals("1")) buttons.addView(Ui.button(c, T.t("Abrir"), Ui.SUGGESTED, v -> shell.launch(a[0], null)), Ui.wide(0));
+            boolean bad = false;
+            for (String b : shell.broken()) bad |= b.startsWith(pkg + ":");
+            if (bad) buttons.addView(Ui.button(c, T.t("Reinstalar"), Ui.SUGGESTED, v -> shell.repair()), Ui.wide(10));
             if (d.ok() && !pkg.isEmpty())  // programs made in Java keep their data here
                 buttons.addView(Ui.button(c, T.t("Apagar dados"), Ui.FLAT, v -> shell.dialog(T.t("Apagar os dados de %s?", a[1]), T.t("O que o aplicativo guardou é apagado. Não é possível desfazer."), null)
                         .button(T.t("Apagar"), Ui.DESTRUCTIVE, () -> Session.call(r -> {
@@ -225,7 +233,7 @@ public final class SettingsApp extends ShellApp {
                             appInfo(a, x, system);
                         }, "run", "", "rm", "-r", "--", data))
                         .button(T.t("Cancelar"), Ui.FLAT, null)), Ui.wide(10));
-            if (!pkg.isEmpty())
+            if (!pkg.isEmpty() && !part)
                 buttons.addView(Ui.button(c, T.t("Desinstalar"), Ui.DESTRUCTIVE, v -> shell.uninstall(pkg, a[1], () -> {
                     pop();
                     apps(appsPage);

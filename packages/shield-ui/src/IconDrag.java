@@ -1,4 +1,13 @@
-package com.shield.app.ui;
+package com.shield.os.ui;
+
+import com.shield.app.R;
+import com.shield.app.ui.AppIcon;
+import com.shield.app.ui.Modules;
+import com.shield.app.ui.Session;
+import com.shield.app.ui.Shell;
+import com.shield.app.ui.T;
+import com.shield.app.ui.Theme;
+import com.shield.app.ui.Ui;
 
 import android.content.Context;
 import android.graphics.Color;
@@ -153,7 +162,7 @@ final class IconDrag {
         trash = cancel = null;
         cancelled |= stop;  // everything goes back to how it was
         if (!moved) {
-            if (!cancelled) shell.entryMenu(e);
+            if (!cancelled) o.entryMenu(e);
             return;
         }
         boolean placed = false;

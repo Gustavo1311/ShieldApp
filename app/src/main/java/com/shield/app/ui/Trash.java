@@ -202,7 +202,9 @@ public final class Trash {
                         th.setBackgroundColor(Theme.button());
                         Ui.clip(th, 8);
                         Media.thumb(th, Trash.dir(home) + "/files/" + i.id, i.id, Ui.dp(44));
-                        row.addView(th, 0, new LinearLayout.LayoutParams(Ui.dp(44), Ui.dp(44)));
+                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(44), Ui.dp(44));
+                        lp.setMarginEnd(Ui.dp(12));  // the same space as the icons of the other rows
+                        row.addView(th, 0, lp);
                     }
                     g.add(row);
                 }

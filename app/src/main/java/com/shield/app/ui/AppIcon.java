@@ -10,12 +10,12 @@ import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
 /** App icon: rounded plate with a darker base and a white symbol. */
-final class AppIcon extends Drawable {
+public final class AppIcon extends Drawable {
     private final Drawable glyph;
     private final int color;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    AppIcon(Context c, int res, int color) {
+    public AppIcon(Context c, int res, int color) {
         glyph = c.getDrawable(res).mutate();
         glyph.setTint(0xFFFFFFFF);
         this.color = color;

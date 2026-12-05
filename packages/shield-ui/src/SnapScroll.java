@@ -1,4 +1,13 @@
-package com.shield.app.ui;
+package com.shield.os.ui;
+
+import com.shield.app.R;
+import com.shield.app.ui.AppIcon;
+import com.shield.app.ui.Modules;
+import com.shield.app.ui.Session;
+import com.shield.app.ui.Shell;
+import com.shield.app.ui.T;
+import com.shield.app.ui.Theme;
+import com.shield.app.ui.Ui;
 
 import android.content.Context;
 import android.view.MotionEvent;

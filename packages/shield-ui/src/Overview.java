@@ -1,4 +1,13 @@
-package com.shield.app.ui;
+package com.shield.os.ui;
+
+import com.shield.app.R;
+import com.shield.app.ui.AppIcon;
+import com.shield.app.ui.Modules;
+import com.shield.app.ui.Session;
+import com.shield.app.ui.Shell;
+import com.shield.app.ui.T;
+import com.shield.app.ui.Theme;
+import com.shield.app.ui.Ui;
 
 import android.content.Context;
 import android.graphics.Color;
@@ -15,14 +24,13 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.shield.app.R;
 
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
-/** Outside the apps: home screen (with the bar), app menu and open windows. */
-final class Overview extends LinearLayout {
+/** shieldUI: outside the apps, the home screen (with the bar), the app menu and the open windows. */
+public final class Overview extends LinearLayout implements Modules.Home {
     private final Shell shell;
     private final EditText search;
     private final FrameLayout content;
@@ -31,11 +39,11 @@ final class Overview extends LinearLayout {
     final Shelf home;
     private final View searchBox;
     private final IconDrag drag;
-    static final int HOME = 0, APPS = 1, WINDOWS = 2;
+    static final int HOME = Modules.HOME, APPS = Modules.APPS, WINDOWS = Modules.WINDOWS;
     private int mode = HOME;
     private TextView time, date;
 
-    Overview(Shell s) {
+    public Overview(Shell s) {
         super(s.getContext());
         shell = s;
         Context c = getContext();
@@ -86,9 +94,40 @@ final class Overview extends LinearLayout {
         addView(dock, dp);
     }
 
-    int mode() { return mode; }
+    @Override public View view() { return this; }
 
-    void show(int m) {
+    @Override public int mode() { return mode; }
+
+    @Override
+    public void loggedIn() {
+        dock.shelf.load();
+        home.load();
+    }
+
+    /** Options when holding an icon in the bar or in the menu. */
+    void entryMenu(Shell.Entry e) {
+        boolean atHome = home.has(e.id), atDock = dock.shelf.has(e.id);
+        java.util.List<String> labels = new ArrayList<>();
+        java.util.List<Runnable> acts = new ArrayList<>();
+        labels.add(atHome ? T.t("Remover da tela inicial") : T.t("Adicionar à tela inicial"));
+        acts.add(() -> pin(home, e.id, atHome));
+        labels.add(atDock ? T.t("Remover da barra") : T.t("Adicionar à barra"));
+        acts.add(() -> pin(dock.shelf, e.id, atDock));
+        if (e.pkg != null && shell.isAdmin()) {
+            labels.add(T.t("Desinstalar"));
+            acts.add(() -> shell.uninstall(e.pkg, e.command == null ? e.name : e.pkg, null));
+        }
+        int[] icons = {atHome ? R.drawable.ic_close : R.drawable.ic_home, atDock ? R.drawable.ic_close : R.drawable.ic_plus, R.drawable.ic_trash};
+        shell.menu(e.name, labels.toArray(new String[0]), icons, acts.toArray(new Runnable[0]));
+    }
+
+    private static void pin(Shelf s, String id, boolean there) {
+        if (there) s.remove(id);
+        else s.add(id);
+    }
+
+    @Override
+    public void show(int m) {
         mode = m == WINDOWS && shell.windows.isEmpty() ? HOME : m;
         search.setText("");
         search.setHint(T.t("Buscar aplicativos"));
@@ -104,7 +143,7 @@ final class Overview extends LinearLayout {
 
     boolean lift(Shell.Entry e, Shelf from) {
         if (touching) drag.lift(e, from, touchX, touchY);
-        else shell.entryMenu(e);  // accessibility: long press without a finger on the screen
+        else entryMenu(e);  // accessibility: long press without a finger on the screen
         return true;
     }
 
@@ -151,7 +190,8 @@ final class Overview extends LinearLayout {
         show(HOME);
     }
 
-    void tick() {
+    @Override
+    public void tick() {
         if (time == null) return;
         Date now = new Date();
         time.setText(android.text.format.DateFormat.getTimeFormat(getContext()).format(now));
@@ -171,7 +211,8 @@ final class Overview extends LinearLayout {
         return out;
     }
 
-    void rebuild() {
+    @Override
+    public void rebuild() {
         Context c = getContext();
         if (mode == WINDOWS && shell.windows.isEmpty()) mode = HOME;
         searchBox.setVisibility(mode == APPS ? VISIBLE : GONE);

@@ -49,6 +49,9 @@ public abstract class ShellApp {
         start();
     }
 
+    /** With portrait mode off, the screen follows the phone while this app is open. */
+    public boolean rotates() { return false; }
+
     protected boolean isWide() { return wide; }
 
     public final class Page {

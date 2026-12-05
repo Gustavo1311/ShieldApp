@@ -632,3 +632,93 @@ O que o aplicativo guardou é apagado. Não é possível desfazer.	What the app 
 Dados apagados	Data deleted
 Apagados há menos de 30 dias	Deleted less than 30 days ago
 Assistir	Watch
+Lembretes	Reminders
+Lembrete do Calendário	Calendar reminder
+assinatura inválida	invalid signature
+versão diferente do sistema	version different from the system
+Modo de segurança	Safe mode
+A interface do sistema não abriu.	The system interface did not open.
+Reinstalar	Reinstall
+Abertos	Open
+Parte do sistema com problema	Part of the system with a problem
+Não abriu, e o sistema está usando a versão simples:\n%s	It did not open, and the system is using the simple version:\n%s
+Agora não	Not now
+Sistema reparado	System repaired
+Ainda com problema: %s	Still with a problem: %s
+Reinstalando %s…	Reinstalling %s…
+Para reinstalar uma parte do sistema.	To reinstall a part of the system.
+Notificações	Notifications
+Toque e gestos	Touch and gestures
+Linha de baixo, barra de cima e trocar de aplicativo	Bottom line, top bar and switching apps
+Parte do sistema	Part of the system
+Necessário para o sistema: não pode ser removido.	Needed by the system: it cannot be removed.
+Não abriu	Did not open
+Calendário	Calendar
+Hoje	Today
+Ir para data	Go to date
+Dia, mês e ano	Day, month and year
+dd/mm/aaaa	dd/mm/yyyy
+Ir	Go
+Data inválida. Use dd/mm/aaaa	Invalid date. Use dd/mm/yyyy
+Novo evento	New event
+Próximo	Next
+Mês	Month
+Semana	Week
+Dia	Day
+1 evento	1 event
+%s eventos	%s events
+Feriado nacional	National holiday
+Dia inteiro	All day
+Nada neste dia	Nothing on this day
+Toque em + para criar um evento.	Tap + to create an event.
+Sem lembrete	No reminder
+Na hora	At the time
+5 minutos antes	5 minutes before
+15 minutos antes	15 minutes before
+1 hora antes	1 hour before
+1 dia antes	1 day before
+Todo dia	Every day
+Toda semana	Every week
+Todo mês	Every month
+Todo ano	Every year
+Não repete	Does not repeat
+Editar evento	Edit event
+Título	Title
+Local	Place
+Data (dd/mm/aaaa)	Date (dd/mm/yyyy)
+Início (hh:mm)	Start (hh:mm)
+Fim (hh:mm)	End (hh:mm)
+Repetição	Repeat
+Lembrete	Reminder
+Observações	Notes
+Escreva um título	Write a title
+Hora inválida. Use hh:mm	Invalid time. Use hh:mm
+Evento criado	Event created
+Evento salvo	Event saved
+Apagar evento	Delete event
+Todas as repetições são apagadas.	All the repetitions are deleted.
+Evento apagado	Event deleted
+Muitas tentativas. Espere %s segundos.	Too many tries. Wait %s seconds.
+Baixa	Low
+Média	Medium
+Alta	High
+Linha de baixo	Bottom line
+Toque ou deslize para cima para ver os aplicativos abertos.	Tap or swipe up to see the open apps.
+Sensibilidade	Sensitivity
+Deslizar para os lados troca de aplicativo	Swiping sideways switches app
+Barra de cima	Top bar
+Toque ou puxe para baixo para abrir o painel.	Tap or pull down to open the panel.
+Toque duplo para bloquear	Double tap to lock
+O painel abre com um toque só, um pouco depois	The panel opens with a single tap, a moment later
+Confraternização Universal	New Year's Day
+Tiradentes	Tiradentes
+Dia do Trabalho	Labour Day
+Independência do Brasil	Independence of Brazil
+Nossa Senhora Aparecida	Our Lady of Aparecida
+Finados	All Souls' Day
+Proclamação da República	Proclamation of the Republic
+Dia da Consciência Negra	Black Consciousness Day
+Natal	Christmas
+Carnaval	Carnival
+Sexta-feira Santa	Good Friday
+Corpus Christi	Corpus Christi

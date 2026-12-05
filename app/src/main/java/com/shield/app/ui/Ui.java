@@ -29,7 +29,7 @@ import android.widget.TextView;
 public final class Ui {
     private Ui() {}
 
-    static int dp(float v) { return Theme.dp(v); }
+    public static int dp(float v) { return Theme.dp(v); }
 
     public static GradientDrawable round(int color, float radiusDp) {
         GradientDrawable g = new GradientDrawable();

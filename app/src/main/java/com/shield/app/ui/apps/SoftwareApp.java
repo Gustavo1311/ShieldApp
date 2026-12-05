@@ -85,6 +85,9 @@ public final class SoftwareApp extends ShellApp {
                     pop();
                     shell.launch("installer", x[8]);
                 });
+        boolean part = x[0].equals(com.shield.app.ui.Modules.SECURITY) || x[0].equals(com.shield.app.ui.Modules.TOUCH) || x[0].equals(com.shield.app.ui.Modules.UI);
+        if (have && part)  // lock screen, home screen, touch: without them the system does not work
+            b = Ui.button(c, T.t("Necessário para o sistema: não pode ser removido."), Ui.FLAT, null);
         detail(p.body(Ui.page(c, info, perms, b)));
     }
 }

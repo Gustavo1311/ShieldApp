@@ -242,7 +242,7 @@ final class RootfsInstaller {
 
     /** Files that belong to the system. Everything else belongs to the person and is only created if missing. */
     private static final String[] SYSTEM = {"bin/", "sbin/", "boot/", "etc/init.d/", "etc/skel/", "etc/os-release", "etc/issue",
-            "etc/motd", "etc/profile", "etc/spi/preinstall", "etc/spi/trusted.d/shield-official.pub", "var/cache/spi/"};
+            "etc/motd", "etc/profile", "etc/spi/preinstall", "etc/spi/required", "etc/spi/trusted.d/shield-official.pub", "var/cache/spi/"};
 
     private static boolean isSystem(String name) {
         if (name.equals("boot/kernel.cfg")) return false;

@@ -16,7 +16,7 @@ import java.util.function.Consumer;
  */
 final class AppLoader {
     /** Version of the interface offered to the apps. Raise it when removing or changing something they use. */
-    static final int API = 2;
+    static final int API = 3;
     static String key = "";
 
     private AppLoader() {}
@@ -59,6 +59,37 @@ final class AppLoader {
                 refuse(shell, T.t("O aplicativo não pôde ser iniciado: %s", e));
             }
         }, "app", id, key);
+    }
+
+    /** Part of the system: answers the object, or null with the reason in why[0]. Works before logging in. */
+    static void module(Shell shell, String pkg, Class<?> kind, String[] why, Consumer<Object> cb) {
+        Session.call(r -> {
+            if (!r.ok()) {
+                why[0] = r.status == Session.EPERM ? T.t("assinatura inválida") : r.error();
+                cb.accept(null);
+                return;
+            }
+            int cut = 0;
+            while (cut < r.data.length && r.data[cut] != 0) cut++;
+            Map<String, String> d = parse(new String(r.data, 0, cut, StandardCharsets.UTF_8));
+            if (number(d.get("api"), 10, 0) != API) {
+                why[0] = T.t("versão diferente do sistema");
+                cb.accept(null);
+                return;
+            }
+            try {
+                ByteBuffer dex = ByteBuffer.wrap(Arrays.copyOfRange(r.data, cut + 1, r.data.length));
+                Class<?> c = new InMemoryDexClassLoader(dex, Shell.class.getClassLoader()).loadClass(d.get("module.class"));
+                Object o = c.getConstructor(Shell.class).newInstance(shell);
+                if (!kind.isInstance(o)) throw new ClassCastException(c.getName());
+                cb.accept(o);
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+                Throwable t = e.getCause() != null ? e.getCause() : e;
+                why[0] = String.valueOf(t);
+                android.util.Log.e("Shield", "module " + pkg, t);
+                cb.accept(null);
+            }
+        }, "module", pkg, key);
     }
 
     private static void refuse(Shell shell, String why) {

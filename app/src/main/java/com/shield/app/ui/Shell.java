@@ -59,10 +59,12 @@ public final class Shell extends FrameLayout {
     public interface Picked { void file(String name, byte[] data); }
 
     public static final class Entry {
-        final String id, name, command;
-        final int icon, color, order;
-        boolean hidden;
-        String pkg;  // owner package, when it can be uninstalled
+        public final String id, name, command;
+        public final int icon, color, order;
+        public boolean hidden;
+        public String pkg;  // owner package, when it can be uninstalled
+        String module;      // part of the system (Modules), or null
+        boolean opens = true;
         final Function<Shell, ShellApp> make;
 
         Entry(String id, String name, int icon, int color, Function<Shell, ShellApp> make, String command, int order) {
@@ -76,30 +78,39 @@ public final class Shell extends FrameLayout {
         }
     }
 
-    static final class Window {
-        Entry entry;
+    public static final class Window {
+        public Entry entry;
         ShellApp app;
-        Bitmap thumb;
+        public Bitmap thumb;
         Window from;  // app that opened this one; null if it was the home screen or the menu
-        int mode = Overview.HOME;
+        int mode = Modules.HOME;
     }
 
     public final Platform platform;
-    final List<Entry> entries = new ArrayList<>();
-    final List<Window> windows = new ArrayList<>();
-    final FrameLayout windowHost;
-    Window current, last;
+    public final List<Entry> entries = new ArrayList<>();
+    public final List<Window> windows = new ArrayList<>();
+    /** Where the window on the screen is. */
+    public final FrameLayout windowHost;
+    Window current;
+    /** The last window that was on the screen. */
+    public Window last;
     private ShellApp active;  // whoever is on the screen, unlocked and in the foreground
-    private boolean away, full;
+    private boolean away, full, wideVideo;
     boolean loggedIn;
     private String user = "";
-    private final Overview overview;
+    // parts of the system that come in packages; when one does not open, the simple one of the APK
+    private Modules.Home desk;
+    private Modules.Security security;
+    private Modules.Touch touch;
+    private final SafeHome safeHome;
+    private final List<String> broken = new ArrayList<>();  // "package: reason"
+    private boolean modulesLoaded;
     private final FrameLayout bar;
     private final TextView clock, battery;
     private final LinearLayout indicators;
     private final View handle;
     private final List<View> overlays = new ArrayList<>();
-    private LockScreen lock;
+    private Modules.Lock lock;
     private BootScreen boot;
     private Bitmap wall;
     private int barHeight;
@@ -116,8 +127,8 @@ public final class Shell extends FrameLayout {
         barHeight = Ui.dp(36);
         baseEntries();
 
-        overview = new Overview(this);
-        addView(overview);
+        desk = safeHome = new SafeHome(this);
+        addView(desk.view());
         windowHost = new FrameLayout(c);
         windowHost.setVisibility(GONE);
         addView(windowHost);
@@ -131,16 +142,8 @@ public final class Shell extends FrameLayout {
         battery = Ui.bold(Ui.text(c, "", 13, Color.WHITE));
         bar.addView(indicators, new LayoutParams(-2, -1, Gravity.END));
         bar.setPadding(Ui.dp(16), 0, Ui.dp(16), 0);
-        bar.setOnTouchListener(new OnTouchListener() {
-            float y;
-
-            @Override
-            public boolean onTouch(View v, MotionEvent e) {
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) y = e.getRawY();
-                if (e.getActionMasked() == MotionEvent.ACTION_UP && e.getRawY() - y > -Ui.dp(8)) v.performClick();
-                return true;
-            }
-        });
+        // gestures come from shield-touchscreen; without it, a tap opens the panel
+        bar.setOnTouchListener((v, e) -> touch != null && touch.bar(v, e));
         bar.setOnClickListener(v -> {
             if (lock == null && boot == null) quickSettings();
         });
@@ -151,11 +154,11 @@ public final class Shell extends FrameLayout {
         pill.setBackground(Ui.round(0xCCFFFFFF, 3));
         ((FrameLayout) handle).addView(pill, new LayoutParams(Ui.dp(110), Ui.dp(5), Gravity.CENTER));
         handle.setOnClickListener(v -> showOverview());
-        handle.setOnTouchListener(this::dragHandle);
+        handle.setOnTouchListener((v, e) -> touch != null && touch.handle(v, e));
         addView(handle);
         place();
         tick();
-        orient(false);
+        orient();
         sense();
         brighten();
     }
@@ -186,7 +189,10 @@ public final class Shell extends FrameLayout {
                 String name = d.get(T.lang().equals("en") && d.containsKey("name.en") ? "name.en" : "name");
                 Entry a = new Entry(x[0], name == null ? x[0] : name, icon != 0 ? icon : R.drawable.ic_package,
                         0xFF000000 | AppLoader.number(d.get("color"), 16, 0x6F8396), "program".equals(d.get("type")) ? s -> new ScriptApp(s, x[0], name) : null, null, AppLoader.number(d.get("order"), 10, 50));
-                a.pkg = "app-" + x[0];
+                a.pkg = x[0].startsWith("shield-") ? x[0] : "app-" + x[0];
+                a.module = d.get("module");
+                a.hidden = a.module != null || "yes".equals(d.get("hidden"));
+                a.opens = d.containsKey("class") || a.make != null;
                 entries.add(a);
             }
             for (String[] x : cmds.rows(3)) {
@@ -196,7 +202,7 @@ public final class Shell extends FrameLayout {
                 entries.add(a);
             }
             entries.sort((p, q) -> p.order != q.order ? p.order - q.order : p.name.compareToIgnoreCase(q.name));
-            overview.rebuild();
+            desk.rebuild();
             if (then != null) then.run();
         }, "commands"), "apps");
     }
@@ -209,7 +215,7 @@ public final class Shell extends FrameLayout {
         closeThen("run:" + path, () -> launch(new Entry("run:" + path, title, R.drawable.ic_package, 0xFF6F8396, s -> new ScriptApp(s, path, title), null, 100), null));
     }
 
-    Entry entry(String id) {
+    public Entry entry(String id) {
         for (Entry e : entries) if (e.id.equals(id)) return e;
         return null;
     }
@@ -223,33 +229,15 @@ public final class Shell extends FrameLayout {
         return false;
     }
 
-    /** Options when holding an icon in the bar or in the menu. */
-    void entryMenu(Entry e) {
-        boolean atHome = overview.home.has(e.id), atDock = overview.dock.shelf.has(e.id);
-        List<String> labels = new ArrayList<>();
-        List<Runnable> acts = new ArrayList<>();
-        labels.add(atHome ? T.t("Remover da tela inicial") : T.t("Adicionar à tela inicial"));
-        acts.add(() -> pin(overview.home, e.id, atHome));
-        labels.add(atDock ? T.t("Remover da barra") : T.t("Adicionar à barra"));
-        acts.add(() -> pin(overview.dock.shelf, e.id, atDock));
-        if (e.pkg != null && administrator) {
-            labels.add(T.t("Desinstalar"));
-            acts.add(() -> uninstall(e.pkg, e.command == null ? e.name : e.pkg, null));
-        }
-        int[] icons = {atHome ? R.drawable.ic_close : R.drawable.ic_home, atDock ? R.drawable.ic_close : R.drawable.ic_plus, R.drawable.ic_trash};
-        menu(e.name, labels.toArray(new String[0]), icons, acts.toArray(new Runnable[0]));
-    }
-
-    private static void pin(Shelf s, String id, boolean there) {
-        if (there) s.remove(id);
-        else s.add(id);
-    }
-
-    /** Apps with a window, for Settings: id, name and owner package (empty when it is part of Shield App). */
+    /**
+     * Apps with a window and parts of the system, for Settings: id, name, owner package (empty when it is
+     * part of Shield App), "1" for a part of the system and "1" when it has something to open.
+     */
     public List<String[]> windowApps() {
         List<String[]> out = new ArrayList<>();
         for (Entry e : entries)
-            if (e.command == null && !e.hidden) out.add(new String[] {e.id, e.name, e.pkg == null ? "" : e.pkg});
+            if (e.command == null && (!e.hidden || e.module != null))
+                out.add(new String[] {e.id, e.name, e.pkg == null ? "" : e.pkg, e.module != null ? "1" : "", e.opens ? "1" : ""});
         out.sort((a, b) -> a[1].compareToIgnoreCase(b[1]));
         return out;
     }
@@ -288,7 +276,7 @@ public final class Shell extends FrameLayout {
     private void offerInstall(String id, Object arg) {
         Session.call(r -> {
             for (String[] x : r.rows(9)) {
-                if (!x[0].equals("app-" + id) || x[7].equals("installed")) continue;
+                if (!(x[0].equals("app-" + id) || x[0].equals(id) && id.startsWith("shield-")) || x[7].equals("installed")) continue;
                 dialog(T.t("Instalar %s?", x[5]), T.t("Este aplicativo é necessário e não está instalado."), null)
                         .button(T.t("Instalar"), Ui.SUGGESTED, () -> spi(T.t("Para instalar o aplicativo."), q -> {
                             if (!q.ok()) {
@@ -310,7 +298,7 @@ public final class Shell extends FrameLayout {
         LayoutParams main = new LayoutParams(-1, -1);
         main.topMargin = full ? 0 : barHeight;
         main.bottomMargin = handle.getVisibility() == VISIBLE ? Ui.dp(26) : 0;
-        overview.setLayoutParams(main);
+        desk.view().setLayoutParams(main);
         windowHost.setLayoutParams(new LayoutParams(main));
         bar.setLayoutParams(new LayoutParams(-1, barHeight, Gravity.TOP));
         handle.setLayoutParams(new LayoutParams(-1, Ui.dp(26), Gravity.BOTTOM));
@@ -385,7 +373,7 @@ public final class Shell extends FrameLayout {
     private void tick() {
         clock.setText(android.text.format.DateFormat.getTimeFormat(getContext()).format(new Date()));
         if (lock != null) lock.tick();
-        if (overview != null) overview.tick();
+        if (desk != null) desk.tick();
         int[] b = Hal.battery();
         battery.setText(b == null ? "" : b[0] + "%" + (b[1] == 1 ? " ⚡" : ""));
         removeCallbacks(ticker);
@@ -438,16 +426,139 @@ public final class Shell extends FrameLayout {
         Session.call(r -> {
             String[] f = r.text().split("\0");
             if (!f[0].equals("1")) postDelayed(this::booted, 300);
-            else if (f.length < 2) bootScreen().setup();
-            else {
-                showLock(nextUser != null && java.util.Arrays.asList(f).subList(1, f.length).contains(nextUser) ? nextUser : f[1]);
-                nextUser = null;
-            }
+            else loadModules(() -> {
+                if (f.length < 2) bootScreen().setup();
+                else {
+                    showLock(nextUser != null && java.util.Arrays.asList(f).subList(1, f.length).contains(nextUser) ? nextUser : f[1]);
+                    nextUser = null;
+                }
+            });
         }, "state");
     }
 
+    // ---------------- parts of the system ----------------
+
+    /** Lock screen, gestures and home screen, in this order. What does not open stays with the version of the APK. */
+    private void loadModules(Runnable then) {
+        if (modulesLoaded) {
+            then.run();
+            return;
+        }
+        modulesLoaded = true;
+        broken.clear();
+        String[] why = new String[1];
+        AppLoader.module(this, Modules.SECURITY, Modules.Security.class, why, s -> {
+            security = (Modules.Security) s;
+            if (s == null) fail(Modules.SECURITY, why[0]);
+            AppLoader.module(this, Modules.TOUCH, Modules.Touch.class, why, t -> {
+                touch = (Modules.Touch) t;
+                if (t == null) fail(Modules.TOUCH, why[0]);
+                AppLoader.module(this, Modules.UI, Modules.Home.class, why, h -> {
+                    if (h == null) fail(Modules.UI, why[0]);
+                    useDesk(h != null ? (Modules.Home) h : safeHome);
+                    then.run();
+                });
+            });
+        });
+    }
+
+    private void fail(String pkg, String why) {
+        for (String b : broken) if (b.startsWith(pkg + ":")) return;
+        broken.add(pkg + ": " + why);
+        safeHome.broken(broken);
+    }
+
+    private void useDesk(Modules.Home h) {
+        if (h == desk) return;
+        View old = desk.view();
+        int at = indexOfChild(old);
+        removeView(old);
+        desk = h;
+        addView(h.view(), Math.max(0, at));
+        h.view().setVisibility(old.getVisibility());
+        place();
+        if (loggedIn) {
+            h.loggedIn();
+            h.show(Modules.HOME);
+        }
+    }
+
+    /** Parts of the system that did not open: "package: reason". */
+    public List<String> broken() { return new ArrayList<>(broken); }
+
+    private void offerRepair() {
+        StringBuilder b = new StringBuilder();
+        for (String x : broken) b.append(x).append('\n');
+        dialog(T.t("Parte do sistema com problema"), T.t("Não abriu, e o sistema está usando a versão simples:\n%s", b.toString().trim()), null)
+                .button(T.t("Reinstalar"), Ui.SUGGESTED, this::repair)
+                .button(T.t("Agora não"), Ui.FLAT, null);
+    }
+
+    /** Installs again the parts of the system that did not open and loads them, without leaving the account. */
+    public void repair() {
+        List<String> pkgs = new ArrayList<>();
+        for (String b : broken) pkgs.add(b.substring(0, b.indexOf(':')));
+        repair(pkgs, 0);
+    }
+
+    private void repair(List<String> pkgs, int i) {
+        if (i == pkgs.size()) {
+            modulesLoaded = false;
+            loadModules(() -> {
+                refreshApps();
+                toast(broken.isEmpty() ? T.t("Sistema reparado") : T.t("Ainda com problema: %s", broken.get(0)));
+            });
+            return;
+        }
+        toast(T.t("Reinstalando %s…", pkgs.get(i)));
+        spi(T.t("Para reinstalar uma parte do sistema."), r -> {
+            if (!r.ok() && r.status != Session.EACCES) toast(r.error());
+            repair(pkgs, i + 1);
+        }, "install", "--reinstall", pkgs.get(i));
+    }
+
+    // ---------------- reminders ----------------
+
+    /**
+     * Android notification at the time, even with Shield App closed. Tapping it opens app with arg.
+     * repeat: "", "day", "week", "month" or "year".
+     */
+    public void remind(String id, long when, String title, String text, String app, String arg, String repeat) {
+        com.shield.app.hal.Reminders.set(getContext(), id, when, title, text, app, arg, repeat);
+    }
+
+    public void forget(String id) { com.shield.app.hal.Reminders.cancel(getContext(), id); }
+
+    /** Asks Android for notifications the first time. false if they are refused. */
+    public boolean notifications() {
+        if (Build.VERSION.SDK_INT < 33 || getContext().checkSelfPermission("android.permission.POST_NOTIFICATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED) return true;
+        android.content.SharedPreferences p = getContext().getSharedPreferences("shell", Context.MODE_PRIVATE);
+        if (!p.getBoolean("notify-asked", false)) {
+            p.edit().putBoolean("notify-asked", true).apply();
+            ((Activity) getContext()).requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 7);
+            return true;
+        }
+        refused(T.t("Notificações"));
+        return false;
+    }
+
+    private String[] pendingOpen;  // tapped notification, opened after unlocking
+
+    /** A notification was tapped. */
+    public void openFromNotice(String app, String arg) {
+        if (app == null) return;
+        pendingOpen = new String[] {app, arg};
+        if (loggedIn && lock == null) openPending();
+    }
+
+    private void openPending() {
+        String[] p = pendingOpen;
+        pendingOpen = null;
+        if (p != null) launch(p[0], p[1]);
+    }
+
     /** Chooses another account on the lock screen. The open session ends and the screen is recreated from scratch. */
-    void switchAccount() {
+    public void switchAccount() {
         Session.call(r -> {
             String[] f = r.text().split("\0");
             List<String> names = new ArrayList<>();
@@ -489,11 +600,20 @@ public final class Shell extends FrameLayout {
         if (lock != null) return;
         dismissAll();
         hideKeyboard();
-        lock = new LockScreen(this, who);
-        addView(lock, new LayoutParams(-1, -1));
+        lock = null;
+        if (security != null) {
+            try {
+                lock = security.lock(who);
+            } catch (RuntimeException | LinkageError e) {
+                android.util.Log.e("Shield", "lock screen", e);
+                fail(Modules.SECURITY, String.valueOf(e));
+            }
+        }
+        if (lock == null) lock = new SafeLock(this, who);
+        addView(lock.view(), new LayoutParams(-1, -1));
         // the content is invisible (and inaccessible) while locked
         windowHost.setVisibility(GONE);
-        overview.setVisibility(GONE);
+        desk.view().setVisibility(GONE);
         handle.setVisibility(GONE);
         showClock();
         invalidate();
@@ -504,24 +624,25 @@ public final class Shell extends FrameLayout {
         if (loggedIn && lock == null) showLock(user);
     }
 
-    void unlocked(String who) {
+    /** The kernel accepted the password (or the fingerprint) of who. */
+    public void unlocked(String who) {
         user = who;
         boolean first = !loggedIn;
         loggedIn = true;
         if (boot != null) removeView(boot);
-        if (lock != null) removeView(lock);
+        if (lock != null) removeView(lock.view());
         boot = null;
         lock = null;
         handle.setVisibility(VISIBLE);
         showClock();
         place();
         windowHost.setVisibility(current != null ? VISIBLE : GONE);
-        overview.setVisibility(current != null ? GONE : VISIBLE);
+        desk.view().setVisibility(current != null ? GONE : VISIBLE);
         invalidate();
         if (first) {
-            overview.show(Overview.HOME);
-            overview.dock.shelf.load();
-            overview.home.load();
+            desk.show(Modules.HOME);
+            desk.loggedIn();
+            if (desk != safeHome && !broken.isEmpty()) offerRepair();
             Session.call(r -> administrator = r.ok(), "isadmin");
             refreshApps();
             String h = home();
@@ -531,7 +652,16 @@ public final class Shell extends FrameLayout {
         }
         refreshStatus();
         sync();
+        if (pendingOpen != null) post(() -> refreshApps(this::openPending));
     }
+
+    public boolean isLoggedIn() { return loggedIn; }
+
+    /** Whether the screen is locked (or the system still starting). */
+    public boolean locked() { return lock != null || boot != null; }
+
+    /** The open overlays (dialogs, menus, panel). */
+    public boolean busy() { return !overlays.isEmpty(); }
 
     /** Android hid or showed Shield App. */
     public void away(boolean v) {
@@ -547,6 +677,7 @@ public final class Shell extends FrameLayout {
         ShellApp old = active;
         active = want;
         if (full) fullscreen(false, false);
+        orient();
         if (old != null) old.paused();
         Window t = find("terminal");
         if (t != null && t.app == old) refreshApps();  // something may have been installed there
@@ -559,7 +690,8 @@ public final class Shell extends FrameLayout {
         full = on;
         bar.setVisibility(on ? GONE : VISIBLE);
         handle.setVisibility(on || lock != null ? GONE : VISIBLE);
-        orient(on && landscape);
+        wideVideo = on && landscape;
+        orient();
         if (Build.VERSION.SDK_INT >= 30 && getWindowInsetsController() != null) {
             if (on) getWindowInsetsController().hide(WindowInsets.Type.navigationBars());
             else getWindowInsetsController().show(WindowInsets.Type.navigationBars());
@@ -593,7 +725,7 @@ public final class Shell extends FrameLayout {
         return null;
     }
 
-    void launch(Entry e, Object arg) {
+    public void launch(Entry e, Object arg) {
         hideKeyboard();
         if (e.command != null) {
             launch("terminal", e.command);
@@ -623,7 +755,7 @@ public final class Shell extends FrameLayout {
     private void origin(Window w) {
         for (Window x = current; x != null; x = x.from) if (x == w) return;  // going back to whoever opened the current one
         w.from = current;
-        if (current == null) w.mode = overview.mode() == Overview.APPS ? Overview.APPS : Overview.HOME;
+        if (current == null) w.mode = desk.mode() == Modules.APPS ? Modules.APPS : Modules.HOME;
     }
 
     /** Leaves the current app to where it was opened from. */
@@ -632,12 +764,12 @@ public final class Shell extends FrameLayout {
         else leave(w.mode);
     }
 
-    void focus(Window w) {
+    public void focus(Window w) {
         if (current != null && current != w) snapshot(current);
         current = last = w;
         windowHost.removeAllViews();
         windowHost.addView(w.app.host, new LayoutParams(-1, -1));
-        overview.setVisibility(GONE);
+        desk.view().setVisibility(GONE);
         windowHost.setVisibility(VISIBLE);
         windowHost.setTranslationY(0);
         windowHost.setAlpha(0);
@@ -658,16 +790,19 @@ public final class Shell extends FrameLayout {
     }
 
     /** Open windows (gesture on the thin line). */
-    public void showOverview() { leave(Overview.WINDOWS); }
+    public void showOverview() { leave(Modules.WINDOWS); }
 
-    public void showHome() { leave(Overview.HOME); }
+    public void showHome() { leave(Modules.HOME); }
+
+    /** The window on the screen, or null on the home screen. */
+    public Window current() { return current; }
 
     private void leave(int mode) {
         if (lock != null || boot != null) return;
         hideKeyboard();
         if (current == null) {
             // the gesture switches between the windows and the home screen
-            overview.show(mode == overview.mode() ? Overview.HOME : mode);
+            desk.show(mode == desk.mode() ? Modules.HOME : mode);
             return;
         }
         snapshot(current);
@@ -676,8 +811,8 @@ public final class Shell extends FrameLayout {
         windowHost.animate().alpha(0).scaleX(0.7f).scaleY(0.7f).setDuration(160).withEndAction(() -> {
             if (current == null) windowHost.setVisibility(GONE);
         }).start();
-        overview.setVisibility(VISIBLE);
-        overview.show(mode);
+        desk.view().setVisibility(VISIBLE);
+        desk.show(mode);
         invalidate();
     }
 
@@ -688,7 +823,7 @@ public final class Shell extends FrameLayout {
         else close(w, then);
     }
 
-    void close(Window w) { close(w, null); }
+    public void close(Window w) { close(w, null); }
 
     private void close(Window w, Runnable then) {
         w.app.confirmClose(() -> {
@@ -702,8 +837,8 @@ public final class Shell extends FrameLayout {
             }
             if (current == null) {
                 // closed the last open window: goes back to where it was opened from
-                if (!front && windows.isEmpty() && overview.mode() == Overview.WINDOWS) overview.show(w.mode);
-                else overview.rebuild();
+                if (!front && windows.isEmpty() && desk.mode() == Modules.WINDOWS) desk.show(w.mode);
+                else desk.rebuild();
             }
             if (then != null) then.run();
         });
@@ -713,35 +848,6 @@ public final class Shell extends FrameLayout {
         for (Window w : new ArrayList<>(windows)) if (w.app == a) close(w);
     }
 
-    private float handleY;
-
-    private boolean dragHandle(View v, MotionEvent e) {
-        float dy = Math.max(0, handleY - e.getRawY());
-        switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                handleY = e.getRawY();
-                return true;
-            case MotionEvent.ACTION_MOVE:
-                if (current != null) {
-                    float s = 1 - Math.min(0.3f, dy / Math.max(1, getHeight()));
-                    windowHost.setScaleX(s);
-                    windowHost.setScaleY(s);
-                    windowHost.setTranslationY(-dy * 0.35f);
-                }
-                return true;
-            case MotionEvent.ACTION_UP:
-                if (dy < Ui.dp(8) || dy > Ui.dp(40)) {
-                    v.performClick();
-                    return true;
-                }
-                // fallthrough
-            case MotionEvent.ACTION_CANCEL:
-                windowHost.animate().scaleX(1).scaleY(1).translationY(0).setDuration(150).start();
-                return true;
-        }
-        return false;
-    }
-
     /** Android Back button. */
     public void back() {
         if (!overlays.isEmpty()) dismiss(overlays.get(overlays.size() - 1));
@@ -749,7 +855,7 @@ public final class Shell extends FrameLayout {
         else if (boot != null) return;
         else if (current != null) {
             if (!current.app.back()) leaveToOrigin(current);
-        } else if (overview.mode() != Overview.HOME) overview.show(Overview.HOME);
+        } else if (desk.mode() != Modules.HOME) desk.show(Modules.HOME);
     }
 
     // ---------------- overlays ----------------
@@ -1030,7 +1136,8 @@ public final class Shell extends FrameLayout {
     static final String[][] PRIVACY = /* translate */ {{"location", "Localização"}, {"camera", "Câmera"}, {"microphone", "Microfone"}, {"sensors", "Sensores"}, {"net", "Rede"}, {"vibrator", "Vibração"}};
     static final int[] PRIVACY_ICONS = {R.drawable.ic_location, R.drawable.ic_camera, R.drawable.ic_mic, R.drawable.ic_sensors, R.drawable.ic_net, R.drawable.ic_vibrator};
 
-    private void quickSettings() {
+    /** Opens the quick settings panel. */
+    public void quickSettings() {
         Session.call(r -> {
             if (lock != null || !overlays.isEmpty()) return;
             Context c = getContext();
@@ -1071,7 +1178,7 @@ public final class Shell extends FrameLayout {
                     dismiss(layer);
                     Theme.portrait = !Theme.portrait;
                     Theme.save();
-                    orient(false);
+                    orient();
                 }),
                 quickTile(c, sound ? R.drawable.ic_sound : R.drawable.ic_mute, T.t("Som"), sound, () -> {
                     dismiss(layer);
@@ -1197,8 +1304,15 @@ public final class Shell extends FrameLayout {
         w.setAttributes(p);
     }
 
-    private void orient(boolean landscape) {
-        ((Activity) getContext()).setRequestedOrientation(landscape || !Theme.portrait ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+    /**
+     * The system always stands up. Lying down only: a wide video in full screen, or, with portrait
+     * mode off, the apps that make use of it (Camera, Video, Gallery), following the phone.
+     */
+    private void orient() {
+        int o = full && wideVideo ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : !Theme.portrait && active != null && active.rotates() ? ActivityInfo.SCREEN_ORIENTATION_SENSOR
+                : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+        ((Activity) getContext()).setRequestedOrientation(o);
     }
 
     /** Photo of the screen, kept inside Shield OS. Other apps of the phone still cannot take one. */
