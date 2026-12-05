@@ -15,6 +15,8 @@ jobs:
     env:
       # each build has its own folder in the "packages" branch; the APK downloads the shieldos.zip from there
       ROOTFS_TAG: build-${{ github.run_number }}
+      # folder in the "packages" branch: builds of other branches get their own, with their own list of packages
+      ROOTFS_PATH: ${{ github.ref == 'refs/heads/main' && '' || format('test/{0}/', github.ref_name) }}build-${{ github.run_number }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -71,7 +73,7 @@ jobs:
           elif [ "$GITHUB_REF" = refs/heads/main ]; then
             echo "Missing Secret SHIELD_SPI_KEY: run tools/create_signing_key.sh"; exit 1
           fi
-          gradle --no-daemon assembleDebug assembleRelease -PbuildNumber="${{ github.run_number }}" -ProotfsTag="$ROOTFS_TAG" -ProotfsRepo="${{ github.repository }}"
+          gradle --no-daemon assembleDebug assembleRelease -PbuildNumber="${{ github.run_number }}" -ProotfsTag="$ROOTFS_PATH" -ProotfsRepo="${{ github.repository }}"
 
       - name: Prepare files
         run: |
@@ -113,22 +115,22 @@ jobs:
           if-no-files-found: error
 
       - name: Publish the system and the packages (downloaded by the app)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch --depth 1 origin packages && git worktree add -B packages "$RUNNER_TEMP/packages" FETCH_HEAD \
             || git worktree add --orphan -b packages "$RUNNER_TEMP/packages"
           cd "$RUNNER_TEMP/packages"
-          mkdir -p "$ROOTFS_TAG"
-          cp "$GITHUB_WORKSPACE"/system/* "$ROOTFS_TAG/"
-          mv "$ROOTFS_TAG/packages.idx" .
+          mkdir -p "$ROOTFS_PATH"
+          cp "$GITHUB_WORKSPACE"/system/* "$ROOTFS_PATH/"
+          mv "$ROOTFS_PATH/packages.idx" "$(dirname "$ROOTFS_PATH")/"
           echo "Shield OS system and packages, downloaded by Shield App. Every APK needs the folder of its build: do not delete them." > README.md
           git add -A
-          git commit -qm "Packages of $ROOTFS_TAG"
-          git push origin packages
+          git commit -qm "Packages of $ROOTFS_PATH"
+          for i in 1 2 3 4 5; do git push origin packages && break; git pull -q --rebase origin packages; done
           # the app must never be published before what it downloads
-          url="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/packages/$ROOTFS_TAG/shieldos.zip"
+          url="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/packages/$ROOTFS_PATH/shieldos.zip"
           curl -fsSL --retry 10 --retry-all-errors --retry-delay 6 "$url" | cmp - "$GITHUB_WORKSPACE/system/shieldos.zip"
 
       - name: Create Release (only the APK; GitHub adds the source code)
