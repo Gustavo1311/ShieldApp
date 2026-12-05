@@ -547,6 +547,9 @@ tap("Apagar")
 find("A lixeira está vazia")
 need(not in_trash(), "the photo was not deleted forever")
 home()
+tap("Visão geral")  # the windows opened later keep their order
+tap("Fechar Arquivos")
+home()
 step("trash: delete, restore and delete forever")
 
 app("Vídeo")
