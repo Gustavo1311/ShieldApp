@@ -35,6 +35,14 @@ jobs:
       - name: SDK, NDK and CMake
         run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
+      - name: Libraries downloaded by previous builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/*.jar
+            build/*.aar
+          key: libraries-${{ hashFiles('tools/build_java.sh', 'tools/build_apps.sh') }}
+
       - name: Kernel tests (host)
         run: |
           sudo apt-get install -y zlib1g-dev > /dev/null
