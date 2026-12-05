@@ -26,7 +26,7 @@ final class IconDrag {
     private boolean moved;
     private List<String> dockWas, homeWas;
     private ImageView ghost;
-    private TextView trash;
+    private TextView trash, cancel;
     private long edgeSince;
 
     IconDrag(Overview o, Shell s) {
@@ -82,37 +82,56 @@ final class IconDrag {
         edgeSince = 0;
         dockWas = o.dock.shelf.copy();
         homeWas = o.home.copy();
-        if (from == null) {
+        if (from == null) {  // from the app menu: it can still give up
             shell.hideKeyboard();
             o.show(Overview.HOME);
+            cancel = target(T.t("Cancelar"), 0);
+            paintTargets(false, false);
             return;
         }
         from.take(entry.id);
         o.rebuild();
-        trash = Ui.bold(Ui.text(o.getContext(), T.t("Remover"), 15, Color.WHITE));
-        trash.setGravity(Gravity.CENTER);
-        int w = Ui.dp(160), h = Ui.dp(44);
-        overlay(trash, w, h);
-        trash.setTranslationX(o.clockX() - w / 2f);
-        trash.setTranslationY(Ui.dp(8));
-        paintTrash(false);
+        // side by side: Remove on the left, Cancel on the right
+        trash = target(T.t("Remover"), -1);
+        cancel = target(T.t("Cancelar"), 1);
+        paintTargets(false, false);
     }
 
-    private boolean onTrash(float x, float y) { return trash != null && y < Ui.dp(64) && Math.abs(x - o.clockX()) < Ui.dp(100); }
+    private static final int TW = 150, TH = 44;
 
-    private void paintTrash(boolean hot) {
-        if (trash != null) trash.setBackground(Ui.round(hot ? 0xFFC01C28 : 0x99000000, 22));
+    /** A place at the top where the icon can be dropped. side: -1 left, 0 middle, 1 right. */
+    private TextView target(String name, int side) {
+        TextView t = Ui.bold(Ui.text(o.getContext(), name, 15, Color.WHITE));
+        t.setGravity(Gravity.CENTER);
+        int w = Ui.dp(TW);
+        overlay(t, w, Ui.dp(TH));
+        t.setTranslationX(o.clockX() - w / 2f + side * Ui.dp(TW / 2 + 6));
+        t.setTranslationY(Ui.dp(8));
+        return t;
+    }
+
+    private static boolean over(TextView t, float x, float y) {
+        return t != null && y < Ui.dp(64) && x > t.getTranslationX() - Ui.dp(8) && x < t.getTranslationX() + t.getWidth() + Ui.dp(8);
+    }
+
+    private boolean onTrash(float x, float y) { return over(trash, x, y); }
+
+    private boolean onCancel(float x, float y) { return over(cancel, x, y); }
+
+    private void paintTargets(boolean bin, boolean stop) {
+        if (trash != null) trash.setBackground(Ui.round(bin ? 0xFFC01C28 : 0x99000000, 22));
+        if (cancel != null) cancel.setBackground(Ui.round(stop ? Theme.accent : 0x99000000, 22));
     }
 
     /** Opens space where the icon will land. */
     private void hover(float x, float y) {
-        boolean bin = onTrash(x, y), dock = !bin && y > o.dock.getTop() - Ui.dp(12);
-        paintTrash(bin);
+        boolean stop = onCancel(x, y), bin = !stop && onTrash(x, y), top = bin || stop, dock = !top && y > o.dock.getTop() - Ui.dp(12);
+        paintTargets(bin, stop);
         boolean a = o.dock.shelf.gap(dock && !dockFull() ? o.dock.indexAt(x) : -1);
-        boolean b = o.home.gap(bin || dock ? -1 : o.homeIndexAt(x, y));
+        boolean b = o.home.gap(top || dock ? -1 : o.homeIndexAt(x, y));
         if (a || b) o.rebuild();
         // resting at the edge: moves to the next page
-        int edge = bin || dock ? 0 : x < Ui.dp(28) ? -1 : x > o.getWidth() - Ui.dp(28) ? 1 : 0;
+        int edge = top || dock ? 0 : x < Ui.dp(28) ? -1 : x > o.getWidth() - Ui.dp(28) ? 1 : 0;
         long now = android.os.SystemClock.uptimeMillis();
         if (edge == 0) edgeSince = 0;
         else if (edgeSince == 0) edgeSince = now;
@@ -129,8 +148,10 @@ final class IconDrag {
         entry = null;
         o.getOverlay().remove(ghost);
         if (trash != null) o.getOverlay().remove(trash);
-        boolean bin = onTrash(x, y);
-        trash = null;
+        if (cancel != null) o.getOverlay().remove(cancel);
+        boolean stop = onCancel(x, y), bin = !stop && onTrash(x, y);
+        trash = cancel = null;
+        cancelled |= stop;  // everything goes back to how it was
         if (!moved) {
             if (!cancelled) shell.entryMenu(e);
             return;

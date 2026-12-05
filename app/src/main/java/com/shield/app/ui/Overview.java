@@ -191,10 +191,10 @@ final class Overview extends LinearLayout {
         else buildHome(c, w, h);
     }
 
-    /** Clock on top (or at the side, in landscape) and the icons chosen by the person. */
+    /** Clock on top, in the middle, and the icons chosen by the person below it. */
     private void buildHome(Context c, int w, int h) {
-        boolean side = w > h;
-        int cw = side ? w / 2 : w, ch = side ? h : Math.max(Ui.dp(170), h * 2 / 5);
+        boolean side = w > h;  // lying down there is little height: a smaller clock
+        int cw = w, ch = side ? Math.min(h / 2, Ui.dp(124)) : Math.max(Ui.dp(170), h * 2 / 5);
         LinearLayout l = Ui.column(c);
         l.setGravity(Gravity.CENTER);
         time = Ui.text(c, "", side ? 54 : 72, Color.WHITE);
@@ -208,8 +208,8 @@ final class Overview extends LinearLayout {
         l.setContentDescription(T.t("Tela inicial"));
         content.addView(l, new FrameLayout.LayoutParams(cw, ch));
         tick();
-        gridX = side ? cw : 0;
-        gridY = side ? 0 : ch;
+        gridX = 0;
+        gridY = ch;
         FrameLayout icons = new FrameLayout(c);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(w - gridX, h - gridY);
         p.leftMargin = gridX;
@@ -234,7 +234,7 @@ final class Overview extends LinearLayout {
     }
 
     /** Center of the clock, where the remove target appears. */
-    float clockX() { return content.getLeft() + (gridX > 0 ? gridX : content.getWidth()) / 2f; }
+    float clockX() { return content.getLeft() + content.getWidth() / 2f; }
 
     void turnPage(int d) {
         if (homePages != null) homePages.go(homePage + d, true);

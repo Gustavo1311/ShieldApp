@@ -334,8 +334,6 @@ Usa as digitais e o rosto já cadastrados no celular. O Cofre e as ações de ad
 Digital	Fingerprint
 Reconhecimento facial	Face recognition
 Se o celular permitir. Não vale logo depois de ligar o sistema	If the phone allows it. Not available right after the system starts
-Adicionar digital	Add fingerprint
-Abre o cadastro do Android	Opens Android's enrollment
 Qualquer digital ou rosto cadastrado neste celular poderá abrir esta conta.	Any fingerprint or face set up on this phone will be able to open this account.
 Confirme que é você	Confirm it's you
 Nenhuma digital cadastrada	No fingerprint set up
@@ -594,3 +592,43 @@ Sistema com som	System sound on
 Captura de tela	Screenshot
 Captura salva na Galeria	Screenshot saved in the Gallery
 Comandos	Commands
+Brilho automático	Automatic brightness
+Mover “%s” para a lixeira?	Move “%s” to the trash?
+Mover %s itens para a lixeira?	Move %s items to the trash?
+Você pode restaurar pela Lixeira. Depois de 30 dias é apagado.	You can restore it from the Trash. After 30 days it is deleted.
+Arquivos do cofre são apagados direto, para não saírem da criptografia. Não é possível desfazer.	Files of the vault are deleted right away, so they never leave the encryption. This cannot be undone.
+Mover para a lixeira	Move to the trash
+Movido para a lixeira	Moved to the trash
+Apagado	Deleted
+Lixeira	Trash
+A lixeira está vazia	The trash is empty
+O que você apagar fica aqui por 30 dias.	What you delete stays here for 30 days.
+Esvaziar lixeira	Empty trash
+Esvaziar a lixeira?	Empty the trash?
+%s serão apagados para sempre. Não é possível desfazer.	%s will be deleted forever. This cannot be undone.
+Esvaziar	Empty
+Lixeira esvaziada	Trash emptied
+Toque em um item para restaurar ou apagar para sempre.	Tap an item to restore it or delete it forever.
+De %s	From %s
+apagado em 1 dia	deleted in 1 day
+apagado em %s dias	deleted in %s days
+Restaurar	Restore
+Apagar para sempre	Delete forever
+Restaurado	Restored
+Apagar “%s” para sempre?	Delete “%s” forever?
+Aplicativos	Apps
+Desinstalar, permissões e informações	Uninstall, permissions and information
+Mostrar aplicativos do sistema	Show system apps
+Instalado por você	Installed by you
+Nenhum aplicativo instalado	No apps installed
+Ligue a opção acima para ver os do sistema.	Turn on the option above to see the system ones.
+Pacote	Package
+Aplicativo do sistema	System app
+Faz parte do Shield App e não pode ser removido.	It is part of Shield App and cannot be removed.
+Remover pede a senha de administrador.	Removing it asks for the administrator password.
+Apagar dados	Delete data
+Apagar os dados de %s?	Delete the data of %s?
+O que o aplicativo guardou é apagado. Não é possível desfazer.	What the app saved is deleted. This cannot be undone.
+Dados apagados	Data deleted
+Apagados há menos de 30 dias	Deleted less than 30 days ago
+Assistir	Watch

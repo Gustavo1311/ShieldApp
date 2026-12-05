@@ -38,6 +38,8 @@ public final class SettingsApp extends ShellApp {
                         .add(Ui.nextRow(c, R.drawable.ic_user, T.t("Conta"), T.t("Senha, digital e rosto"), v -> account(null)))
                         .add(Ui.nextRow(c, R.drawable.ic_users, T.t("Contas"), T.t("Quem usa este sistema"), v -> accounts(null))),
                 new Ui.Group(c, null, null)
+                        .add(Ui.nextRow(c, R.drawable.ic_grid, T.t("Aplicativos"), T.t("Desinstalar, permissões e informações"), v -> apps(null))),
+                new Ui.Group(c, null, null)
                         .add(Ui.nextRow(c, R.drawable.ic_language, T.t("Idioma"), T.lang().equals("en") ? "English" : "Português", v -> language()))
                         .add(Ui.nextRow(c, R.drawable.ic_info, T.t("Sobre"), T.t("Versão, aparelho e restauração"), v -> about())))));
         if ("appearance".equals(section)) appearance();
@@ -155,6 +157,83 @@ public final class SettingsApp extends ShellApp {
                 biometrics(p), form));
     }
 
+    // ---------- apps ----------
+
+    private boolean showSystem;
+    private Page appsPage;
+
+    /** Apps with a window. The ones of the system only appear when asked. */
+    private void apps(Page reuse) {
+        section = null;
+        Page p = reuse != null ? reuse : page(T.t("Aplicativos"));
+        if (reuse == null) detail(p);
+        appsPage = p;
+        Session.call(pk -> Session.call(pre -> {
+            List<String> factory = java.util.Arrays.asList(pre.text().split("\\s+"));
+            java.util.Map<String, String[]> info = new java.util.HashMap<>();
+            for (String[] x : pk.rows(9)) info.put(x[0], x);
+            Ui.Group options = new Ui.Group(c, null, null).add(Ui.switchRow(c, R.drawable.ic_settings, T.t("Mostrar aplicativos do sistema"), null, showSystem, on -> {
+                showSystem = on;
+                apps(p);
+            }));
+            Ui.Group list = new Ui.Group(c, null, null);
+            int n = 0;
+            for (String[] a : shell.windowApps()) {
+                boolean system = a[2].isEmpty() || factory.contains(a[2]);
+                if (system && !showSystem) continue;
+                String[] x = info.get(a[2]);
+                n++;
+                String sub = (x == null ? "" : T.t("Versão %s", x[1]) + "  ·  ") + (system ? T.t("Sistema") : T.t("Instalado por você"));
+                LinearLayout row = Ui.row(c, 0, a[1], sub, Ui.icon(c, R.drawable.ic_next, Theme.dim(), 18), v -> appInfo(a, x, system));
+                android.widget.ImageView icon = new android.widget.ImageView(c);
+                icon.setImageDrawable(shell.appIcon(a[0]));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Theme.dp(36), Theme.dp(36));
+                lp.setMarginEnd(Theme.dp(4));
+                row.addView(icon, 0, lp);
+                list.add(row);
+            }
+            p.body(Ui.page(c, options, n > 0 ? list : Ui.status(c, R.drawable.ic_grid, T.t("Nenhum aplicativo instalado"), T.t("Ligue a opção acima para ver os do sistema."))));
+        }, "read", "/etc/spi/preinstall"), "packages");
+    }
+
+    /** a: id, name and package. x: line of "packages", or null for the ones inside Shield App. */
+    private void appInfo(String[] a, String[] x, boolean system) {
+        Page p = page(a[1]);
+        push(p);
+        String pkg = a[2], data = shell.home() + "/.appdata/" + pkg;
+        Session.call(d -> {
+            Ui.Group info = new Ui.Group(c, null, null);
+            if (x != null) {
+                info.add(Ui.row(c, R.drawable.ic_info, x[2].isEmpty() ? a[1] : x[2], T.t("Versão %s", x[1]) + (x[3].isEmpty() ? "" : "  ·  " + x[3]), null, null));
+                info.add(Ui.row(c, R.drawable.ic_package, T.t("Pacote"), pkg, null, null));
+            }
+            info.add(Ui.row(c, R.drawable.ic_shield, system ? T.t("Aplicativo do sistema") : T.t("Instalado por você"),
+                    pkg.isEmpty() ? T.t("Faz parte do Shield App e não pode ser removido.") : system ? T.t("Remover pede a senha de administrador.") : null, null, null));
+            Ui.Group perms = x != null && x[7].equals("installed") ? SoftwareApp.permissions(shell, x, () -> {
+                pop();
+                Session.call(pk -> {
+                    for (String[] y : pk.rows(9)) if (y[0].equals(pkg)) appInfo(a, y, system);
+                }, "packages");
+            }) : null;
+            LinearLayout buttons = Ui.column(c);
+            buttons.addView(Ui.button(c, T.t("Abrir"), Ui.SUGGESTED, v -> shell.launch(a[0], null)), Ui.wide(0));
+            if (d.ok() && !pkg.isEmpty())  // programs made in Java keep their data here
+                buttons.addView(Ui.button(c, T.t("Apagar dados"), Ui.FLAT, v -> shell.dialog(T.t("Apagar os dados de %s?", a[1]), T.t("O que o aplicativo guardou é apagado. Não é possível desfazer."), null)
+                        .button(T.t("Apagar"), Ui.DESTRUCTIVE, () -> Session.call(r -> {
+                            shell.toast(r.ok() ? T.t("Dados apagados") : r.error());
+                            pop();
+                            appInfo(a, x, system);
+                        }, "run", "", "rm", "-r", "--", data))
+                        .button(T.t("Cancelar"), Ui.FLAT, null)), Ui.wide(10));
+            if (!pkg.isEmpty())
+                buttons.addView(Ui.button(c, T.t("Desinstalar"), Ui.DESTRUCTIVE, v -> shell.uninstall(pkg, a[1], () -> {
+                    pop();
+                    apps(appsPage);
+                })), Ui.wide(10));
+            p.body(Ui.page(c, info, perms, buttons));
+        }, "exists", data);
+    }
+
     // ---------- fingerprint and face ----------
 
     private View biometrics(Page p) {
@@ -164,7 +243,7 @@ public final class SettingsApp extends ShellApp {
         if (Biometric.supported(c, Biometric.WEAK))
             g.add(Ui.switchRow(c, R.drawable.ic_user, T.t("Reconhecimento facial"), T.t("Se o celular permitir. Não vale logo depois de ligar o sistema"),
                     Biometric.on(c, shell.user(), Biometric.WEAK), on -> biometric(p, Biometric.WEAK, on)));
-        return g.add(Ui.nextRow(c, R.drawable.ic_plus, T.t("Adicionar digital"), T.t("Abre o cadastro do Android"), v -> Biometric.enroll(c)));
+        return g;
     }
 
     private void biometric(Page p, String kind, boolean on) {
@@ -183,8 +262,7 @@ public final class SettingsApp extends ShellApp {
                     Biometric.enable(c, shell.user(), kind, T.t("Confirme que é você"), T.t("Cancelar"), (s, token, m) -> {
                         if (s == Biometric.Status.NOT_ENROLLED) {
                             shell.dialog(T.t("Nenhuma digital cadastrada"), T.t("Cadastre uma nas configurações do Android e tente de novo."), null)
-                                    .button(T.t("Adicionar digital"), Ui.SUGGESTED, () -> Biometric.enroll(c))
-                                    .button(T.t("Cancelar"), Ui.FLAT, null);
+                                    .button(T.t("Fechar"), Ui.FLAT, null);
                         } else if (s == Biometric.Status.OK) {
                             Session.call(r -> {
                                 if (!r.ok()) Biometric.forget(c, shell.user(), kind);

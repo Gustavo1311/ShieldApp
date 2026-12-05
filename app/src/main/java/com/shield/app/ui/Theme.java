@@ -16,6 +16,8 @@ public final class Theme {
     static boolean portrait = true;
     /** From 0 to 1, only inside Shield App; negative follows the phone. */
     static float brightness = -1;
+    /** The light sensor chooses the brightness. */
+    static boolean autoBrightness = false;
     private static float density = 1;
     private static SharedPreferences prefs;
 
@@ -29,13 +31,14 @@ public final class Theme {
         wallpaper = prefs.getInt("wallpaper", 0);
         portrait = prefs.getBoolean("portrait", true);
         brightness = prefs.getFloat("brightness", -1);
+        autoBrightness = prefs.getBoolean("autoBrightness", false);
     }
 
     public static void save() {
         int a = 0;
         for (int i = 0; i < ACCENTS.length; i++) if (ACCENTS[i] == accent) a = i;
         prefs.edit().putBoolean("dark", dark).putInt("accent", a).putInt("wallpaper", wallpaper)
-                .putBoolean("portrait", portrait).putFloat("brightness", brightness).apply();
+                .putBoolean("portrait", portrait).putFloat("brightness", brightness).putBoolean("autoBrightness", autoBrightness).apply();
     }
 
     public static int dp(float v) { return Math.round(v * density); }

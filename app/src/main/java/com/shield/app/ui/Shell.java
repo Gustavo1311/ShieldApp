@@ -156,6 +156,7 @@ public final class Shell extends FrameLayout {
         place();
         tick();
         orient(false);
+        sense();
         brighten();
     }
 
@@ -242,6 +243,25 @@ public final class Shell extends FrameLayout {
     private static void pin(Shelf s, String id, boolean there) {
         if (there) s.remove(id);
         else s.add(id);
+    }
+
+    /** Apps with a window, for Settings: id, name and owner package (empty when it is part of Shield App). */
+    public List<String[]> windowApps() {
+        List<String[]> out = new ArrayList<>();
+        for (Entry e : entries)
+            if (e.command == null && !e.hidden) out.add(new String[] {e.id, e.name, e.pkg == null ? "" : e.pkg});
+        out.sort((a, b) -> a[1].compareToIgnoreCase(b[1]));
+        return out;
+    }
+
+    public android.graphics.drawable.Drawable appIcon(String id) {
+        Entry e = find(entries, id);
+        return e == null ? null : new AppIcon(getContext(), e.icon, e.color);
+    }
+
+    private static Entry find(List<Entry> in, String id) {
+        for (Entry e : in) if (e.id.equals(id)) return e;
+        return null;
     }
 
     /** Asks, closes the open window and removes the package. */
@@ -335,6 +355,7 @@ public final class Shell extends FrameLayout {
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         super.onSizeChanged(w, h, ow, oh);
+        showClock();
         if (w > 0 && h > 0 && w != ow) wall = Wallpaper.render(Theme.wallpaper, w, Math.max(h, getResources().getDisplayMetrics().heightPixels));
     }
 
@@ -352,6 +373,11 @@ public final class Shell extends FrameLayout {
         for (Window w : windows) w.app.restyle();
         refreshApps();
         invalidate();
+    }
+
+    /** The small clock of the bar: never on the lock screen, nor with the screen lying on its side. */
+    private void showClock() {
+        clock.setVisibility(lock == null && boot == null && getWidth() <= getHeight() ? VISIBLE : GONE);
     }
 
     private final Runnable ticker = this::tick;
@@ -469,7 +495,7 @@ public final class Shell extends FrameLayout {
         windowHost.setVisibility(GONE);
         overview.setVisibility(GONE);
         handle.setVisibility(GONE);
-        clock.setVisibility(GONE);
+        showClock();
         invalidate();
         sync();
     }
@@ -487,7 +513,7 @@ public final class Shell extends FrameLayout {
         boot = null;
         lock = null;
         handle.setVisibility(VISIBLE);
-        clock.setVisibility(VISIBLE);
+        showClock();
         place();
         windowHost.setVisibility(current != null ? VISIBLE : GONE);
         overview.setVisibility(current != null ? GONE : VISIBLE);
@@ -498,6 +524,8 @@ public final class Shell extends FrameLayout {
             overview.home.load();
             Session.call(r -> administrator = r.ok(), "isadmin");
             refreshApps();
+            String h = home();
+            Media.async(() -> Trash.clean(h));  // what has been in the trash for 30 days
             if (notice != null) toast(notice);
             notice = null;
         }
@@ -508,6 +536,7 @@ public final class Shell extends FrameLayout {
     /** Android hid or showed Shield App. */
     public void away(boolean v) {
         away = v;
+        sense();
         sync();
     }
 
@@ -1006,7 +1035,7 @@ public final class Shell extends FrameLayout {
             if (lock != null || !overlays.isEmpty()) return;
             Context c = getContext();
             FrameLayout layer = overlay(0x40000000);
-            Ui.Clamp card = new Ui.Clamp(c, 380);
+            Ui.Clamp card = new Ui.Clamp(c, 100000);
             card.setBackground(Ui.round(0xFF36363A, 26));
             card.setElevation(Ui.dp(12));
             card.setClickable(true);
@@ -1070,8 +1099,10 @@ public final class Shell extends FrameLayout {
             card.addView(brightnessRow(c), Ui.wide(14));
             ScrollView sc = new ScrollView(c);
             sc.addView(card);
-            LayoutParams p = new LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-            p.setMargins(Ui.dp(10), barHeight + Ui.dp(4), Ui.dp(10), Ui.dp(10));
+            // almost to the edges; lying on its side, the tiles would get too long
+            int wide = getWidth() - getPaddingLeft() - getPaddingRight() - Ui.dp(16);
+            LayoutParams p = new LayoutParams(getWidth() > getHeight() ? Math.min(wide, Ui.dp(600)) : wide, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            p.setMargins(0, barHeight + Ui.dp(4), 0, Ui.dp(10));
             layer.addView(sc, p);
             sc.setTranslationY(-Ui.dp(24));
             sc.animate().translationY(0).setDuration(160).start();
@@ -1088,11 +1119,31 @@ public final class Shell extends FrameLayout {
         float now = Theme.brightness;
         if (now < 0) now = android.provider.Settings.System.getInt(c.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 128) / 255f;
         s.setProgress(Math.round(now * 100));
+        TextView auto = Ui.bold(Ui.text(c, "A", 15, Color.WHITE));
+        auto.setGravity(Gravity.CENTER);
+        Runnable paint = () -> {
+            auto.setBackground(Ui.press(Ui.round(Theme.autoBrightness ? Theme.accent : 0x1FFFFFFF, 20), 20, Color.WHITE));
+            auto.setContentDescription(T.t("Brilho automático") + (Theme.autoBrightness ? T.t(": ligado") : T.t(": desligado")));
+        };
+        paint.run();
+        auto.setOnClickListener(v -> {
+            Theme.autoBrightness = !Theme.autoBrightness;
+            Theme.save();
+            paint.run();
+            sense();
+            brighten();
+        });
+        brightBar = s;
         s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar b, int v, boolean user) {
                 if (!user) return;
                 Theme.brightness = Math.max(2, v) / 100f;  // zero would leave the screen black
+                if (Theme.autoBrightness) {  // the person chose: the sensor stops deciding
+                    Theme.autoBrightness = false;
+                    paint.run();
+                    sense();
+                }
                 brighten();
             }
 
@@ -1100,14 +1151,49 @@ public final class Shell extends FrameLayout {
             @Override public void onStopTrackingTouch(SeekBar b) { Theme.save(); }
         });
         l.addView(s, new LinearLayout.LayoutParams(0, Ui.dp(40), 1));
+        l.addView(auto, new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40)));
         return l;
+    }
+
+    // ---------------- automatic brightness ----------------
+    private SeekBar brightBar;  // the one of the open panel, moved by the sensor too
+    private float sensed = -1;  // brightness chosen by the light sensor, already smoothed
+    private boolean sensing;
+    private final android.hardware.SensorEventListener light = new android.hardware.SensorEventListener() {
+        @Override
+        public void onSensorChanged(android.hardware.SensorEvent e) {
+            // the eye perceives light on a logarithmic scale: 1 lux is dark, 10000 lux is the sun
+            float want = Math.max(0.04f, Math.min(1f, (float) Math.log10(1 + Math.max(0, e.values[0])) / 4f));
+            float next = sensed < 0 ? want : sensed + (want - sensed) * 0.25f;  // slowly, so it does not blink
+            if (Math.abs(next - sensed) < 0.01f) return;
+            sensed = next;
+            brighten();
+            if (brightBar != null && brightBar.isAttachedToWindow()) brightBar.setProgress(Math.round(sensed * 100));
+        }
+
+        @Override public void onAccuracyChanged(android.hardware.Sensor s, int a) {}
+    };
+
+    /** The sensor only works while Shield App is on the screen and automatic brightness is on. */
+    private void sense() {
+        android.hardware.SensorManager m = (android.hardware.SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+        android.hardware.Sensor s = m == null ? null : m.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT);
+        boolean want = Theme.autoBrightness && !away && s != null;
+        if (want == sensing) return;
+        sensing = want;
+        if (want) m.registerListener(light, s, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+        else {
+            m.unregisterListener(light);
+            sensed = -1;
+        }
     }
 
     /** Only inside Shield App: the brightness of the phone does not change. */
     private void brighten() {
         android.view.Window w = ((Activity) getContext()).getWindow();
         WindowManager.LayoutParams p = w.getAttributes();
-        p.screenBrightness = Theme.brightness;
+        // without a light sensor, automatic follows the phone; until the first reading, the last choice
+        p.screenBrightness = !Theme.autoBrightness ? Theme.brightness : !sensing ? -1 : sensed < 0 ? Theme.brightness : sensed;
         w.setAttributes(p);
     }
 

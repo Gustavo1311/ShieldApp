@@ -2,13 +2,11 @@ package com.shield.app.hal;
 
 import android.annotation.TargetApi;
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.os.Build;
 import android.os.CancellationSignal;
-import android.provider.Settings;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
@@ -64,17 +62,6 @@ public final class Biometric {
     }
 
     public static void forgetAll(Context c) { prefs(c).edit().clear().commit(); }
-
-    /** Opens the fingerprint registration of Android itself. */
-    public static void enroll(Context c) {
-        Intent i = new Intent(Build.VERSION.SDK_INT >= 30 ? Settings.ACTION_BIOMETRIC_ENROLL
-                : Build.VERSION.SDK_INT >= 28 ? Settings.ACTION_FINGERPRINT_ENROLL : Settings.ACTION_SECURITY_SETTINGS);
-        try {
-            c.startActivity(i);
-        } catch (RuntimeException e) {
-            c.startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
-        }
-    }
 
     /** Creates and stores a new code. Only calls back with OK after the person is recognized. */
     @TargetApi(28)

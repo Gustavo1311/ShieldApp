@@ -52,13 +52,19 @@ public final class SoftwareApp extends ShellApp {
         }, "packages");
     }
 
-    private void act(String why, String done, String reopen, String... argv) {
-        shell.admin(why, r -> {
-            if (r.ok()) shell.toast(done);
-            else if (r.status != Session.EACCES) shell.dialog(T.t("Não foi possível concluir"), r.error(), null).button(T.t("Fechar"), Ui.FLAT, null);
-            shell.refreshApps();
-            refresh(reopen);
-        }, argv);
+    /** Switches of the permissions a package asked for, or null. x is a line of "packages". Also used by Settings. */
+    static Ui.Group permissions(Shell shell, String[] x, Runnable after) {
+        if (x[4].isEmpty()) return null;
+        Ui.Group perms = new Ui.Group(shell.getContext(), T.t("Permissões"), T.t("O programa só acessa o que você ligar aqui."));
+        for (String[] q : PERMS) {
+            if (!Arrays.asList(x[4].split("[, ]+")).contains(q[0])) continue;
+            perms.add(Ui.switchRow(shell.getContext(), 0, T.t(q[1]), null, Arrays.asList(x[6].split(",")).contains(q[0]), on -> shell.admin(T.t("Para mudar as permissões."), r -> {
+                if (r.ok()) shell.toast(on ? T.t("Permissão concedida") : T.t("Permissão retirada"));
+                else if (r.status != Session.EACCES) shell.dialog(T.t("Não foi possível concluir"), r.error(), null).button(T.t("Fechar"), Ui.FLAT, null);
+                after.run();
+            }, "perms", on ? "grant" : "revoke", x[0], q[0])));
+        }
+        return perms;
     }
 
     private void details(String[] x) {
@@ -66,15 +72,10 @@ public final class SoftwareApp extends ShellApp {
         Page p = page(label(x));
         Ui.Group info = new Ui.Group(c, null, null)
                 .add(Ui.row(c, R.drawable.ic_info, x[2], T.t("Versão %s", x[1]) + (x[3].isEmpty() ? "" : "  ·  " + x[3]), null, null));
-        Ui.Group perms = null;
-        if (have && !x[4].isEmpty()) {
-            perms = new Ui.Group(c, T.t("Permissões"), T.t("O programa só acessa o que você ligar aqui."));
-            for (String[] q : PERMS) {
-                if (!Arrays.asList(x[4].split("[, ]+")).contains(q[0])) continue;
-                perms.add(Ui.switchRow(c, 0, T.t(q[1]), null, Arrays.asList(x[6].split(",")).contains(q[0]),
-                        on -> act(T.t("Para mudar as permissões."), on ? T.t("Permissão concedida") : T.t("Permissão retirada"), x[0], "perms", on ? "grant" : "revoke", x[0], q[0])));
-            }
-        }
+        Ui.Group perms = have ? permissions(shell, x, () -> {
+            shell.refreshApps();
+            refresh(x[0]);
+        }) : null;
         android.widget.TextView b = have
                 ? Ui.button(c, T.t("Remover"), Ui.DESTRUCTIVE, v -> shell.uninstall(x[0], label(x), () -> {
                     pop();
