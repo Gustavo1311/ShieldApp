@@ -733,7 +733,9 @@ drag(center("Editor de Texto"), spot)
 find("Barra: Editor de Texto")
 drag(center("Barra: Editor de Texto"), (300, 1600))
 need(on_screen("Editor de Texto") and not on_screen("Barra: Editor de Texto"), "move from the bar to the screen")
-drag(center("Editor de Texto"), (540, 205))
+drag(center("Monitor"), (540 + 210, top + 60))  # Cancel, on the right
+need(on_screen("Monitor"), "Cancel removed the icon")
+drag(center("Editor de Texto"), (540 - 210, top + 60))  # Remove, on the left
 need(not on_screen("Editor de Texto") and on_screen("Monitor"), "drop on Remove")
 tap("Monitor")
 find("Processos")
