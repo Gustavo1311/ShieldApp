@@ -1,21 +1,28 @@
 package com.shield.app.ui;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.media.AudioManager;
 import android.os.Build;
+import android.os.ParcelFileDescriptor;
 import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.PixelCopy;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import com.shield.app.R;
@@ -24,6 +31,8 @@ import com.shield.app.ui.apps.InstallerApp;
 import com.shield.app.ui.apps.SettingsApp;
 import com.shield.app.ui.apps.SoftwareApp;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -146,6 +155,8 @@ public final class Shell extends FrameLayout {
         addView(handle);
         place();
         tick();
+        orient(false);
+        brighten();
     }
 
     private void baseEntries() {
@@ -519,8 +530,7 @@ public final class Shell extends FrameLayout {
         full = on;
         bar.setVisibility(on ? GONE : VISIBLE);
         handle.setVisibility(on || lock != null ? GONE : VISIBLE);
-        ((android.app.Activity) getContext()).setRequestedOrientation(on && landscape
-                ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        orient(on && landscape);
         if (Build.VERSION.SDK_INT >= 30 && getWindowInsetsController() != null) {
             if (on) getWindowInsetsController().hide(WindowInsets.Type.navigationBars());
             else getWindowInsetsController().show(WindowInsets.Type.navigationBars());
@@ -1015,35 +1025,49 @@ public final class Shell extends FrameLayout {
                 confirmPower();
             }));
             card.addView(top, Ui.wide(0));
+            boolean net = r.text().contains("net=on");
+            AudioManager audio = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+            boolean sound = !audio.isStreamMute(AudioManager.STREAM_MUSIC);
+            View[] tiles = {
+                quickTile(c, R.drawable.ic_moon, T.t("Tema escuro"), Theme.dark, () -> {
+                    dismiss(layer);
+                    Theme.dark = !Theme.dark;
+                    restyle();
+                }),
+                quickTile(c, R.drawable.ic_net, T.t("Rede"), net, () -> {
+                    dismiss(layer);
+                    setPrivacy("net", !net, () -> {});
+                }),
+                quickTile(c, R.drawable.ic_portrait, T.t("Modo retrato"), Theme.portrait, () -> {
+                    dismiss(layer);
+                    Theme.portrait = !Theme.portrait;
+                    Theme.save();
+                    orient(false);
+                }),
+                quickTile(c, sound ? R.drawable.ic_sound : R.drawable.ic_mute, T.t("Som"), sound, () -> {
+                    dismiss(layer);
+                    audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, sound ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0);
+                    toast(sound ? T.t("Sistema mudo") : T.t("Sistema com som"));
+                }),
+                quickTile(c, R.drawable.ic_screenshot, T.t("Captura de tela"), false, () -> {
+                    dismiss(layer);
+                    postDelayed(this::screenshot, 300);  // without the panel
+                })
+            };
+            tiles[4].setContentDescription(T.t("Captura de tela"));  // an action: it is never on or off
             LinearLayout line = null;
-            for (int i = 0; i <= PRIVACY.length; i++) {
+            for (int i = 0; i < tiles.length; i++) {
                 if (i % 2 == 0) {
                     line = new LinearLayout(c);
                     card.addView(line, Ui.wide(10));
                 }
-                View tile;
-                if (i < PRIVACY.length) {
-                    String key = PRIVACY[i][0];
-                    boolean on = r.text().contains(key + "=on");
-                    tile = quickTile(c, PRIVACY_ICONS[i], T.t(PRIVACY[i][1]), on, () -> {
-                        dismiss(layer);
-                        setPrivacy(key, !on, () -> {});
-                    });
-                } else {
-                    tile = quickTile(c, R.drawable.ic_moon, T.t("Tema escuro"), Theme.dark, () -> {
-                        dismiss(layer);
-                        Theme.dark = !Theme.dark;
-                        restyle();
-                    });
-                }
                 LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(56), 1);
+                boolean alone = i == tiles.length - 1 && i % 2 == 0;
                 p.setMarginStart(i % 2 == 0 ? 0 : Ui.dp(5));
-                p.setMarginEnd(i % 2 == 0 ? Ui.dp(5) : 0);
-                line.addView(tile, p);
+                p.setMarginEnd(i % 2 == 0 && !alone ? Ui.dp(5) : 0);
+                line.addView(tiles[i], p);
             }
-            LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(0, 1, 1);
-            gap.setMarginStart(Ui.dp(5));
-            line.addView(new View(c), gap);
+            card.addView(brightnessRow(c), Ui.wide(14));
             ScrollView sc = new ScrollView(c);
             sc.addView(card);
             LayoutParams p = new LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
@@ -1052,6 +1076,66 @@ public final class Shell extends FrameLayout {
             sc.setTranslationY(-Ui.dp(24));
             sc.animate().translationY(0).setDuration(160).start();
         }, "read", "/sys/kernel/privacy");
+    }
+
+    private View brightnessRow(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.addView(Ui.icon(c, R.drawable.ic_sun, Color.WHITE, 20));
+        SeekBar s = new SeekBar(c);
+        s.setContentDescription(T.t("Brilho"));
+        s.setMax(100);
+        float now = Theme.brightness;
+        if (now < 0) now = android.provider.Settings.System.getInt(c.getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 128) / 255f;
+        s.setProgress(Math.round(now * 100));
+        s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar b, int v, boolean user) {
+                if (!user) return;
+                Theme.brightness = Math.max(2, v) / 100f;  // zero would leave the screen black
+                brighten();
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar b) {}
+            @Override public void onStopTrackingTouch(SeekBar b) { Theme.save(); }
+        });
+        l.addView(s, new LinearLayout.LayoutParams(0, Ui.dp(40), 1));
+        return l;
+    }
+
+    /** Only inside Shield App: the brightness of the phone does not change. */
+    private void brighten() {
+        android.view.Window w = ((Activity) getContext()).getWindow();
+        WindowManager.LayoutParams p = w.getAttributes();
+        p.screenBrightness = Theme.brightness;
+        w.setAttributes(p);
+    }
+
+    private void orient(boolean landscape) {
+        ((Activity) getContext()).setRequestedOrientation(landscape || !Theme.portrait ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+    }
+
+    /** Photo of the screen, kept inside Shield OS. Other apps of the phone still cannot take one. */
+    private void screenshot() {
+        if (lock != null || boot != null || getWidth() == 0) return;
+        Bitmap b = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
+        String dir = home() + "/Midia/Capturas";
+        String name = "Captura_" + new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.ROOT).format(new Date()) + ".png";
+        // reads the window itself, so the camera and videos come out too
+        PixelCopy.request(((Activity) getContext()).getWindow(), b, ok -> {
+            if (ok != PixelCopy.SUCCESS) draw(new Canvas(b));
+            Media.async(() -> {
+                Session.now("run", "", "mkdir", "-p", "--", dir);
+                String error = null;
+                try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(Session.open(Media.unused(dir, name), true))) {
+                    b.compress(Bitmap.CompressFormat.PNG, 100, out);
+                } catch (IOException e) {
+                    error = e.getMessage();
+                }
+                String err = error;
+                Media.ui(() -> toast(err != null ? T.t("Não foi possível salvar: %s", err) : T.t("Captura salva na Galeria")));
+            });
+        }, getHandler());
     }
 
     private View quickTile(Context c, int icon, String name, boolean on, Runnable tap) {

@@ -200,6 +200,20 @@ def keyboard():
 BAR = "Barra superior"
 
 
+def rotate(landscape):
+    tap(BAR)
+    tap("Modo retrato: " + ("ligado" if landscape else "desligado"))
+    time.sleep(3)
+
+
+def privacy_switch(name):
+    app("Configurações")
+    tap("Privacidade")
+    tap(name)
+    confirm_password()
+    time.sleep(1)
+
+
 def confirm_password():
     time.sleep(1.5)
     if on_screen("Confirme sua senha"):
@@ -381,6 +395,21 @@ step("initial setup in Portuguese; pulling the menu goes back to the home screen
 tap("Barra superior")
 find("Tema escuro: ligado")
 shot("quick-settings")
+for t in ("Rede: ligado", "Modo retrato: ligado", "Som: ligado", "Captura de tela", "Brilho"):
+    need(on_screen(t), f"'{t}' is not in the panel")
+for t in ("Localização", "Câmera", "Microfone", "Sensores", "Vibração"):
+    need(not on_screen(t + ": ligado") and not on_screen(t + ": desligado"), f"'{t}' is still in the panel")
+tap("Som: ligado")
+tap(BAR)
+tap("Som: desligado")
+tap(BAR)
+tap("Captura de tela")
+for _ in range(20):
+    pic = adb("shell", f"ls {DATA}/rootfs/home/ana/Midia/Capturas").decode()
+    if ".png" in pic: break
+    time.sleep(1)
+need(".png" in pic, "the screenshot was not saved")
+tap(BAR)
 tap("Bloquear")
 swipe(500, 1500, 500, 600)
 write("Senha", "errada99")
@@ -556,30 +585,24 @@ def camera_open():
 
 
 need(camera_open(), "the camera should be on")
-adb("shell", "settings", "put", "system", "user_rotation", "1")
-time.sleep(4)
+rotate(True)
 shot("camera-landscape")
 time.sleep(1)
 x, y = center("Gravar vídeo")
 adb("shell", "input", "tap", str(x), str(y))
 time.sleep(4)
-adb("shell", "settings", "put", "system", "user_rotation", "0")
-time.sleep(4)
+rotate(False)
 shot("camera-rotated-recording")
 tap("Parar gravação")
 time.sleep(3)
 need(len(saved()) == 4, f"video recorded while rotating was not saved: {saved()}")
-adb("shell", "settings", "put", "system", "user_rotation", "0")
-time.sleep(3)
-tap("Barra superior")
-tap("Câmera: ligado")
-confirm_password()
+privacy_switch("Câmera")
+app("Câmera")
 find("A câmera está desligada na privacidade do Shield OS.")
 shot("camera-privacy")
 need(not camera_open(), "the switch did not turn the camera off")
-tap("Barra superior")
-tap("Câmera: desligado")
-confirm_password()
+privacy_switch("Câmera")
+app("Câmera")
 find("Gravar vídeo")
 tap("Barra superior")
 tap("Bloquear")
@@ -982,17 +1005,15 @@ for k in ["7", "×", "6", "="]:
 find("42")
 step("vault, monitor and calculator")
 
-adb("shell", "settings", "put", "system", "user_rotation", "1")
-time.sleep(2)
 home()
+rotate(True)
 shot("landscape-home")
 tap(MENU)
 shot("landscape-menu")
 tap("Arquivos")
 find("Download")
 shot("landscape-files")
-adb("shell", "settings", "put", "system", "user_rotation", "0")
-time.sleep(2)
+rotate(False)
 step("landscape")
 
 key("KEYCODE_POWER")
@@ -1174,11 +1195,6 @@ key("KEYCODE_BACK")  # closes the fingerprint request
 time.sleep(1)
 key("KEYCODE_ESCAPE")
 shot("full-lock")
-adb("shell", "settings", "put", "system", "user_rotation", "1")
-time.sleep(2)
-shot("full-lock-landscape")
-adb("shell", "settings", "put", "system", "user_rotation", "0")
-time.sleep(2)
 # after restarting, only the strong fingerprint can log in
 adb("shell", "am", "force-stop", PKG)
 launch("--ez", "ui_test", "true")

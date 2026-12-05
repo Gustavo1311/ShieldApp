@@ -12,6 +12,10 @@ public final class Theme {
     public static boolean dark = true;
     public static int accent = ACCENTS[0];
     public static int wallpaper = 0;
+    /** Screen upright; otherwise it lies on its side. */
+    static boolean portrait = true;
+    /** From 0 to 1, only inside Shield App; negative follows the phone. */
+    static float brightness = -1;
     private static float density = 1;
     private static SharedPreferences prefs;
 
@@ -23,12 +27,15 @@ public final class Theme {
         dark = prefs.getBoolean("dark", true);
         accent = ACCENTS[Math.floorMod(prefs.getInt("accent", 0), ACCENTS.length)];
         wallpaper = prefs.getInt("wallpaper", 0);
+        portrait = prefs.getBoolean("portrait", true);
+        brightness = prefs.getFloat("brightness", -1);
     }
 
     public static void save() {
         int a = 0;
         for (int i = 0; i < ACCENTS.length; i++) if (ACCENTS[i] == accent) a = i;
-        prefs.edit().putBoolean("dark", dark).putInt("accent", a).putInt("wallpaper", wallpaper).apply();
+        prefs.edit().putBoolean("dark", dark).putInt("accent", a).putInt("wallpaper", wallpaper)
+                .putBoolean("portrait", portrait).putFloat("brightness", brightness).apply();
     }
 
     public static int dp(float v) { return Math.round(v * density); }
