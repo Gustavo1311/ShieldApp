@@ -409,6 +409,7 @@ for _ in range(20):
     if ".png" in pic: break
     time.sleep(1)
 need(".png" in pic, "the screenshot was not saved")
+adb("shell", f"rm -r {DATA}/rootfs/home/ana/Midia/Capturas")  # the gallery is tested empty
 tap(BAR)
 tap("Bloquear")
 swipe(500, 1500, 500, 600)
