@@ -264,6 +264,67 @@ public final class Hal {
         return (byte[]) c.getMethod("run", byte[].class).invoke(null, (Object) request);
     }
 
+    // ---------------- Java programs ----------------
+    private static final java.util.Map<Integer, Isolated> programs = new java.util.HashMap<>();
+    private static int lastProgram;
+
+    /** Connection to one isolated process. */
+    private static final class Isolated implements ServiceConnection {
+        final CountDownLatch ready = new CountDownLatch(1);
+        volatile IBinder binder;
+
+        @Override
+        public void onServiceConnected(ComponentName n, IBinder b) {
+            binder = b;
+            ready.countDown();
+        }
+
+        @Override public void onServiceDisconnected(ComponentName n) {}
+    }
+
+    /** Opens an isolated process and gives it the connection. Answers its number, to be used in javaStop. */
+    public static int javaStart(int fd) {
+        int id = 0;
+        Isolated c = new Isolated();
+        try (ParcelFileDescriptor sock = ParcelFileDescriptor.adoptFd(fd)) {
+            synchronized (programs) {
+                // older versions of Android have a single process, and programs never share one
+                if (Build.VERSION.SDK_INT < 29 && !programs.isEmpty()) return -16;  // EBUSY
+                programs.put(id = ++lastProgram, c);
+            }
+            Intent i = new Intent(ctx, JavaService.class);
+            boolean ok = Build.VERSION.SDK_INT >= 29 ? ctx.bindIsolatedService(i, Context.BIND_AUTO_CREATE, "java" + id, Runnable::run, c)
+                    : ctx.bindService(i, c, Context.BIND_AUTO_CREATE);
+            android.os.Parcel data = android.os.Parcel.obtain();
+            try {
+                if (ok && c.ready.await(15, TimeUnit.SECONDS)) {
+                    sock.writeToParcel(data, 0);
+                    if (c.binder.transact(IBinder.FIRST_CALL_TRANSACTION, data, null, IBinder.FLAG_ONEWAY)) return id;
+                }
+            } finally {
+                data.recycle();
+            }
+        } catch (IOException | InterruptedException | android.os.RemoteException e) {
+            android.util.Log.w("ShieldOS", "Java program", e);
+        }
+        javaStop(id);
+        return -5;  // EIO
+    }
+
+    /** Without the connection, Android ends the isolated process. */
+    public static void javaStop(int id) {
+        Isolated c;
+        synchronized (programs) {
+            c = programs.remove(id);
+        }
+        if (c == null) return;
+        try {
+            ctx.unbindService(c);
+        } catch (IllegalArgumentException ignored) {
+            // it did not start
+        }
+    }
+
     // ---------------- hdownload ----------------
     private static final Object torLock = new Object();
     private static int torUsers;

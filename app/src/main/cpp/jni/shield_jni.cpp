@@ -8,6 +8,8 @@
 #include <cerrno>
 #include <string>
 #include <vector>
+#include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 #include "session.h"
 #include "appwin.h"
@@ -25,7 +27,7 @@ extern "C" {
 
 static JavaVM *g_vm = nullptr;
 static jclass g_native = nullptr, g_hal = nullptr;
-static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open, m_torStart, m_torStop, m_download;
+static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open, m_torStart, m_torStop, m_download, m_javaStart, m_javaStop;
 static pthread_key_t g_key;
 
 static void detach_thread(void *) {
@@ -78,6 +80,8 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     m_torStart = e->GetStaticMethodID(g_hal, "torStart", "([B)I");
     m_torStop = e->GetStaticMethodID(g_hal, "torStop", "()V");
     m_download = e->GetStaticMethodID(g_hal, "download", "(Ljava/lang/String;II)Ljava/lang/String;");
+    m_javaStart = e->GetStaticMethodID(g_hal, "javaStart", "(I)I");
+    m_javaStop = e->GetStaticMethodID(g_hal, "javaStop", "(I)V");
     if (check_exc(e)) return JNI_ERR;
     return JNI_VERSION_1_6;
 }
@@ -347,6 +351,44 @@ extern "C" int hal_tool_run(const char *dex, size_t n, const char *req, size_t r
     e->DeleteLocalRef(d);
     e->DeleteLocalRef(q);
     return r;
+}
+
+// the isolated process receives one end of the connection; the first thing in it is the code
+extern "C" int hal_java_start(const char *code, size_t n, int *sock) {
+    JNIEnv *e = env();
+    int s[2];
+    if (!e) return -ENODEV;
+    if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, s) < 0) return -errno;
+    int id = e->CallStaticIntMethod(g_hal, m_javaStart, (jint)s[1]);  // closes s[1]
+    if (check_exc(e)) id = -EIO;
+    if (id < 0) {
+        close(s[0]);
+        return id;
+    }
+    timeval limit{15, 0};
+    setsockopt(s[0], SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof limit);
+    std::string head;
+    for (int k = 24; k >= 0; k -= 8) head += (char)(n >> k & 0xff);
+    bool ok = send(s[0], head.data(), 4, MSG_NOSIGNAL) == 4;
+    for (size_t i = 0; ok && i < n;) {
+        ssize_t w = send(s[0], code + i, n - i, MSG_NOSIGNAL);
+        if (w > 0) i += (size_t)w;
+        else if (errno != EINTR) ok = false;
+    }
+    if (!ok) {
+        close(s[0]);
+        hal_java_stop(id);
+        return -EIO;
+    }
+    *sock = s[0];
+    return id;
+}
+
+extern "C" void hal_java_stop(int id) {
+    JNIEnv *e = env();
+    if (!e) return;
+    e->CallStaticVoidMethod(g_hal, m_javaStop, (jint)id);
+    check_exc(e);
 }
 
 extern "C" int hal_app_key(char hex[65]) {

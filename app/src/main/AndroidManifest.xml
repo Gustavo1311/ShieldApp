@@ -57,6 +57,13 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- programs people make in Java: a process without permissions, files or network -->
+        <service
+            android:name=".hal.JavaService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":java" />
+
         <!-- Tor, used by hdownload: the program comes in a package of Shield OS -->
         <service
             android:name="org.torproject.jni.TorService"
