@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.view.DisplayCutout;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.PixelCopy;
 import android.view.View;
@@ -54,6 +55,16 @@ public final class Shell extends FrameLayout {
         void power(int mode);
         void factoryReset();
         void restartUi();
+        /** Removable drives: id, name, total bytes, free bytes, "1" when Shield OS may already read it. */
+        List<String[]> usbVolumes();
+        /** Asks Android, the first time, for the drive; ok receives its folder access, or null. */
+        void usbAccess(String id, Consumer<String> ok);
+        /** Files of a folder of the drive (doc null: the top): id, name, "d" or "f", size, modified; null when it failed. */
+        void usbList(String tree, String doc, Consumer<List<String[]>> done);
+        /** Copies files of the drive into a folder of Shield OS. */
+        void usbImport(String tree, List<String> docs, String folder, Consumer<List<String>> done);
+        /** Copies files of Shield OS to a folder of the drive (doc null: the top). */
+        void usbExport(String tree, String doc, List<String> paths, Runnable done);
     }
 
     public interface Picked { void file(String name, byte[] data); }
@@ -90,6 +101,7 @@ public final class Shell extends FrameLayout {
     public final Platform platform;
     public final List<Entry> entries = new ArrayList<>();
     public final List<Window> windows = new ArrayList<>();
+    private final List<Window> recent = new ArrayList<>();  // last used at the end, for Alt+Tab
     /** Where the window on the screen is. */
     public final FrameLayout windowHost;
     Window current;
@@ -106,6 +118,7 @@ public final class Shell extends FrameLayout {
     private Modules.Touch touch;
     private Modules.Notify notify;
     private Modules.Update update;
+    private Modules.Usb usb;
     private final java.util.Set<String> base = new java.util.HashSet<>(), required = new java.util.HashSet<>(), made = new java.util.HashSet<>();
     private final SafeHome safeHome;
     private final List<String> broken = new ArrayList<>();  // "package: reason"
@@ -120,7 +133,9 @@ public final class Shell extends FrameLayout {
     private Bitmap wall;
     private int barHeight;
     private boolean resetAsked, administrator;
-    private static String nextUser;  // account chosen before the screen is recreated
+    private static String nextUser;
+    /** Tests only: behaves as if a camera hole sat in the middle of the top edge. */
+    public static boolean fakeCutout;  // account chosen before the screen is recreated
     private String notice;
 
     public Shell(Context c, Platform p) {
@@ -332,13 +347,17 @@ public final class Shell extends FrameLayout {
             ime = b > Ui.dp(120);
         }
         typing = ime;
-        boolean centered = false;
+        boolean centered = fakeCutout;
         if (Build.VERSION.SDK_INT >= 28) {
             DisplayCutout cut = in.getDisplayCutout();
             if (cut != null) {
                 top = cut.getSafeInsetTop();
                 int mid = getResources().getDisplayMetrics().widthPixels / 2;
-                for (Rect q : cut.getBoundingRects()) if (q.top == 0 && q.left < mid + Ui.dp(40) && q.right > mid - Ui.dp(40)) centered = true;
+                // half the clock and a margin; punch-hole cameras often start a few pixels below the edge
+                int half = Math.max(clock.getWidth(), Ui.dp(64)) / 2 + Ui.dp(8);
+                int reach = Math.max(Math.max(top, barHeight), Ui.dp(36));
+                for (Rect q : cut.getBoundingRects())
+                    if (q.top < reach && q.left < mid + half && q.right > mid - half) centered = true;
             }
         }
         if (full && !ime) l = r = b = 0;
@@ -490,11 +509,17 @@ public final class Shell extends FrameLayout {
                         AppLoader.module(this, Modules.UPDATE, Modules.Update.class, why, u -> {
                             update = (Modules.Update) u;
                             if (u == null) fail(Modules.UPDATE, why[0]);
-                            if (ready) {  // reinstalled with the account open
-                                if (notify != null) notify.loggedIn();
-                                if (update != null) update.loggedIn();
-                            }
-                            then.run();
+                            AppLoader.module(this, Modules.USB, Modules.Usb.class, why, k -> {
+                                usb = (Modules.Usb) k;
+                                if (k == null) fail(Modules.USB, why[0]);
+                                if (ready) {  // reinstalled with the account open
+                                    if (notify != null) notify.loggedIn();
+                                    if (update != null) update.loggedIn();
+                    if (usb != null) usb.loggedIn();
+                                    if (usb != null) usb.loggedIn();
+                                }
+                                then.run();
+                            });
                         });
                     });
                 });
@@ -578,6 +603,18 @@ public final class Shell extends FrameLayout {
     public Modules.Notify notifier() { return notify; }
 
     public Modules.Update updater() { return update; }
+
+    public Modules.Usb usbWatch() { return usb; }
+
+    /** From Android: a USB device came or went. Only noticed with the account open. */
+    public void usbChanged(boolean attached, String[] device) {
+        if (usb != null && loggedIn && ready) usb.changed(attached, device);
+    }
+
+    /** From Android: a removable drive was mounted or taken away. */
+    public void driveChanged(boolean on, String name) {
+        if (usb != null && loggedIn && ready) usb.drive(on, name);
+    }
 
     /** Strip at the top for a few seconds; a tap runs tap. */
     public void banner(String title, String text, Runnable tap) {
@@ -859,6 +896,8 @@ public final class Shell extends FrameLayout {
     public void focus(Window w) {
         if (current != null && current != w) snapshot(current);
         current = last = w;
+        recent.remove(w);
+        recent.add(w);
         windowHost.removeAllViews();
         windowHost.addView(w.app.host, new LayoutParams(-1, -1));
         desk.view().setVisibility(GONE);
@@ -923,6 +962,7 @@ public final class Shell extends FrameLayout {
             if (front) leaveToOrigin(w);
             w.app.closed();
             windows.remove(w);
+            recent.remove(w);
             for (Window x : windows) if (x.from == w) {
                 x.from = w.from;
                 x.mode = w.mode;
@@ -938,6 +978,79 @@ public final class Shell extends FrameLayout {
 
     public void close(ShellApp a) {
         for (Window w : new ArrayList<>(windows)) if (w.app == a) close(w);
+    }
+
+    // ---------------- keyboard and mouse ----------------
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN && shortcut(e)) return true;
+        return super.dispatchKeyEvent(e);
+    }
+
+    /** Shortcuts of a physical keyboard, for the whole system; then the ones of the app in front. */
+    private boolean shortcut(KeyEvent e) {
+        if (lock != null || boot != null || !loggedIn || !overlays.isEmpty()) return false;
+        int k = e.getKeyCode();
+        boolean ctrl = e.isCtrlPressed(), alt = e.isAltPressed();
+        boolean terminal = current != null && current.entry.id.equals("terminal");
+        if (alt && k == KeyEvent.KEYCODE_TAB) {
+            Window to = current == null ? (recent.isEmpty() ? null : recent.get(recent.size() - 1)) : recent.size() > 1 ? recent.get(recent.size() - 2) : null;
+            if (to != null) focus(to);
+            return true;
+        }
+        if ((alt && k == KeyEvent.KEYCODE_F4) || (ctrl && !alt && k == KeyEvent.KEYCODE_W && !terminal)) {  // Ctrl+W erases a word in the Terminal
+            if (current != null) close(current);
+            return true;
+        }
+        if (ctrl && alt && k == KeyEvent.KEYCODE_T) {
+            launch("terminal", null);
+            return true;
+        }
+        if (ctrl && alt && k == KeyEvent.KEYCODE_L) {
+            lock();
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_META_LEFT || k == KeyEvent.KEYCODE_META_RIGHT) {
+            if (current != null) leave(Modules.APPS);
+            else desk.show(desk.mode() == Modules.APPS ? Modules.HOME : Modules.APPS);
+            return true;
+        }
+        return current != null && !typing && current.app.key(e);
+    }
+
+    /** The right button of a mouse does what touching and holding does: the menu of the item. */
+    private boolean secondary;
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && (e.getButtonState() & MotionEvent.BUTTON_SECONDARY) != 0) {
+            secondary = true;
+            View v = holdable(this, (int) e.getRawX(), (int) e.getRawY());
+            if (v != null) v.performLongClick();
+            return true;
+        }
+        if (secondary) {
+            if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) secondary = false;
+            return true;
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    /** The deepest visible view under the point that does something when held. */
+    private static View holdable(View v, int x, int y) {
+        if (v.getVisibility() != VISIBLE) return null;
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        if (x < at[0] || y < at[1] || x >= at[0] + v.getWidth() || y >= at[1] + v.getHeight()) return null;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = g.getChildCount() - 1; i >= 0; i--) {
+                View f = holdable(g.getChildAt(i), x, y);
+                if (f != null) return f;
+            }
+        }
+        return v.isLongClickable() ? v : null;
     }
 
     /** Android Back button. */

@@ -146,6 +146,9 @@ public abstract class ShellApp {
         layout();
     }
 
+    /** A key of a physical keyboard (pressed); true if the app used it. */
+    public boolean key(android.view.KeyEvent e) { return false; }
+
     /** true if there was somewhere to go back to. */
     public boolean back() {
         if (stack.isEmpty()) return false;

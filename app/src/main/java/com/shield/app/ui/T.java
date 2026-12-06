@@ -16,12 +16,14 @@ public final class T {
     private static final Map<String, String> EN = new HashMap<>();
     private static SharedPreferences prefs;
     private static String lang = "pt";
+    private static Context app;
 
     private T() {}
 
     /** upgrading: whoever used the system before languages existed stays in Portuguese. */
     public static void init(Context c, boolean upgrading) {
         prefs = c.getSharedPreferences("ui", Context.MODE_PRIVATE);
+        app = c.getApplicationContext();
         if (EN.isEmpty()) {
             try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open("en.tsv"), StandardCharsets.UTF_8))) {
                 String l;
@@ -100,5 +102,33 @@ public final class T {
     public static int firstDayOfWeek() {
         int d = firstDay();
         return d != 0 ? d : java.util.Calendar.getInstance(locale()).getFirstDayOfWeek();
+    }
+
+    /** Country chosen in "Idioma e região" (two letters), or "" to follow the device. */
+    public static String region() { return prefs == null ? "" : prefs.getString("region", ""); }
+
+    public static void region(String cc) { prefs.edit().putString("region", cc == null ? "" : cc).apply(); }
+
+    /** Country of the device: the region of the language of Android, else the one of the SIM card. */
+    public static String deviceCountry() {
+        String cc = android.content.res.Resources.getSystem().getConfiguration().getLocales().get(0).getCountry();
+        if ((cc == null || cc.length() != 2) && app != null) {
+            android.telephony.TelephonyManager tm = (android.telephony.TelephonyManager) app.getSystemService(Context.TELEPHONY_SERVICE);
+            cc = tm == null ? "" : tm.getSimCountryIso();
+            if (cc == null || cc.length() != 2) cc = tm == null ? "" : tm.getNetworkCountryIso();
+        }
+        return cc == null ? "" : cc.toUpperCase(Locale.ROOT);
+    }
+
+    /** The country in use: the chosen one or the device's. */
+    public static String country() {
+        String r = region();
+        return r.isEmpty() ? deviceCountry() : r;
+    }
+
+    /** Name of a country in the language of the interface. */
+    public static String countryName(String cc) {
+        String n = new Locale("", cc).getDisplayCountry(locale());
+        return n == null || n.isEmpty() || n.equals(cc) ? cc : n;
     }
 }

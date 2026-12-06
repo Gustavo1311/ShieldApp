@@ -9,6 +9,9 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
+import android.os.storage.StorageVolume;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -26,6 +29,7 @@ import android.view.WindowManager;
 
 import com.shield.app.hal.Biometric;
 import com.shield.app.hal.Hal;
+import com.shield.app.hal.Usb;
 import com.shield.app.ui.Media;
 import com.shield.app.ui.Session;
 import com.shield.app.ui.Shell;
@@ -44,7 +48,9 @@ import java.util.function.Function;
 
 /** Installs and starts Shield OS and hosts the graphical interface. */
 public final class MainActivity extends Activity implements Shell.Platform, Hal.PermissionRequester {
-    private static final int REQ_FILE = 41, REQ_PERMS = 42, REQ_IMPORT = 43, REQ_EXPORT = 44;
+    private static final int REQ_FILE = 41, REQ_PERMS = 42, REQ_IMPORT = 43, REQ_EXPORT = 44, REQ_USB = 45;
+    /** Tests only (debug variant): pretends a USB device came or went. */
+    private static final String TEST_USB = "com.shield.app.TEST_USB";
     private static final int MAX_IMPORT = 32 * 1024 * 1024;
 
     private static Thread bootThread;
@@ -56,7 +62,30 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     private Shell.Picked picked;
     private Function<String, String> importFolder;
     private Consumer<List<String>> importDone;
+    private String usbAsking;
+    private Consumer<String> usbGranted;
     private List<String> exports;
+
+    /** USB devices and removable drives, while the app is open. */
+    private final BroadcastReceiver usbEvents = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            String a = String.valueOf(i.getAction());
+            if (a.equals(UsbManager.ACTION_USB_DEVICE_ATTACHED) || a.equals(UsbManager.ACTION_USB_DEVICE_DETACHED)) {
+                UsbDevice d = i.getParcelableExtra(UsbManager.EXTRA_DEVICE);
+                if (d != null) shell.usbChanged(a.equals(UsbManager.ACTION_USB_DEVICE_ATTACHED), Usb.describe(d));
+            } else if (a.equals(TEST_USB)) {
+                String kind = i.getStringExtra("kind") != null ? i.getStringExtra("kind") : "storage", name = String.valueOf(i.getStringExtra("name"));
+                boolean on = !i.getBooleanExtra("gone", false);
+                if (kind.equals("drive")) shell.driveChanged(on, name);
+                else shell.usbChanged(on, new String[] {"1234:5678", kind, "Shield", name});
+            } else {
+                StorageVolume v = i.getParcelableExtra(StorageVolume.EXTRA_STORAGE_VOLUME);
+                if (v != null && !v.isRemovable()) return;
+                shell.driveChanged(a.equals(Intent.ACTION_MEDIA_MOUNTED), v != null ? v.getDescription(c) : T.t("Pen drive"));
+            }
+        }
+    };
 
     private final BroadcastReceiver screenOff = new BroadcastReceiver() {
         @Override
@@ -72,6 +101,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         boolean debug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         if (!(debug && getIntent().getBooleanExtra("ui_test", false)))
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        Shell.fakeCutout = debug && "center".equals(getIntent().getStringExtra("cutout"));
         getWindow().setNavigationBarColor(0);
         if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
         if (Build.VERSION.SDK_INT >= 28) {
@@ -88,6 +118,14 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         setContentView(shell);
         hideStatusBar();
         registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
+        IntentFilter devices = new IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED);
+        devices.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
+        registerReceiver(usbEvents, devices);
+        IntentFilter drives = new IntentFilter(Intent.ACTION_MEDIA_MOUNTED);
+        drives.addAction(Intent.ACTION_MEDIA_EJECT);
+        drives.addDataScheme("file");
+        registerReceiver(usbEvents, drives);
+        if (debug && Build.VERSION.SDK_INT >= 33) registerReceiver(usbEvents, new IntentFilter(TEST_USB), Context.RECEIVER_EXPORTED);
         if (ShieldNative.isBooted()) shell.booted();
         else if (!installed && !T.chosen()) shell.bootLanguage(this::startSystem);
         else startSystem();
@@ -240,6 +278,21 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
             importAll(uris, importFolder, importDone);
             return;
         }
+        if (req == REQ_USB) {
+            Consumer<String> cb = usbGranted;
+            usbGranted = null;
+            Uri tree = result == RESULT_OK && data != null ? data.getData() : null;
+            if (tree != null) {
+                try {
+                    getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                } catch (SecurityException e) {
+                    tree = null;
+                }
+            }
+            if (tree != null && usbAsking != null) getSharedPreferences("usb", MODE_PRIVATE).edit().putString(usbAsking, tree.toString()).apply();
+            if (cb != null) cb.accept(tree == null ? null : tree.toString());
+            return;
+        }
         if (result == RESULT_OK && data != null && req == REQ_EXPORT && exports != null) {
             exportAll(exports, data.getData());
             return;
@@ -339,15 +392,18 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     }
 
     /** Without a chosen folder, each type goes to its public folder (Pictures, Movies, Music or Download). */
-    private void exportAll(List<String> paths, Uri tree) {
+    private void exportAll(List<String> paths, Uri tree) { exportAll(paths, tree, null, null); }
+
+    /** parent: folder of a drive (USB) inside tree; done then runs instead of the usual notice. */
+    private void exportAll(List<String> paths, Uri tree, Uri parent, Runnable done) {
         new Thread(() -> {
             String error = null;
             for (String p : paths) {
                 String name = p.substring(p.lastIndexOf('/') + 1), mime = Media.mime(name);
                 Uri to = null;
                 try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(Session.open(p, false))) {
-                    to = tree != null ? DocumentsContract.createDocument(getContentResolver(),
-                            DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)), mime, name) : publicFile(name, mime);
+                    to = tree != null ? DocumentsContract.createDocument(getContentResolver(), parent != null ? parent
+                            : DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)), mime, name) : publicFile(name, mime);
                     if (to == null) throw new IOException(name);
                     try (OutputStream out = getContentResolver().openOutputStream(to)) {
                         copy(in, out);
@@ -363,8 +419,89 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
                 }
             }
             String err = error;
-            ui.post(() -> shell.toast(err != null ? T.t("Não foi possível salvar: %s", err) : T.t("Salvo no celular, na pasta Shield OS")));
+            ui.post(() -> {
+                if (err != null) shell.toast(T.t("Não foi possível salvar: %s", err));
+                else if (done == null) shell.toast(T.t("Salvo no celular, na pasta Shield OS"));
+                if (done != null) done.run();
+            });
         }, "exportar").start();
+    }
+
+    // ---------------- USB drives ----------------
+
+    private String usbTree(String id) {
+        String t = getSharedPreferences("usb", MODE_PRIVATE).getString(id, null);
+        if (t == null) return null;
+        for (android.content.UriPermission p : getContentResolver().getPersistedUriPermissions())
+            if (p.getUri().toString().equals(t) && p.isReadPermission()) return t;
+        return null;
+    }
+
+    @Override
+    public List<String[]> usbVolumes() {
+        List<String[]> out = new ArrayList<>();
+        for (String[] v : Usb.volumes(this)) out.add(new String[] {v[0], v[1], v[2], v[3], usbTree(v[0]) != null ? "1" : "0"});
+        return out;
+    }
+
+    @Override
+    public void usbAccess(String id, Consumer<String> ok) {
+        String t = usbTree(id);
+        if (t != null) {
+            ok.accept(t);
+            return;
+        }
+        StorageVolume v = Usb.volume(this, id);
+        if (v == null) {
+            ok.accept(null);
+            return;
+        }
+        usbAsking = id;
+        usbGranted = ok;
+        Intent i = Build.VERSION.SDK_INT >= 29 ? v.createOpenDocumentTreeIntent() : new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        try {
+            startActivityForResult(i, REQ_USB);
+        } catch (RuntimeException e) {
+            usbGranted = null;
+            ok.accept(null);
+        }
+    }
+
+    @Override
+    public void usbList(String tree, String doc, Consumer<List<String[]>> done) {
+        new Thread(() -> {
+            List<String[]> out = new ArrayList<>();
+            boolean failed = false;
+            try {
+                Uri t = Uri.parse(tree);
+                Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(t, doc != null ? doc : DocumentsContract.getTreeDocumentId(t));
+                try (Cursor c = getContentResolver().query(kids, new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED}, null, null, null)) {
+                    while (c != null && c.moveToNext()) {
+                        boolean dir = DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2));
+                        out.add(new String[] {c.getString(0), String.valueOf(c.getString(1)), dir ? "d" : "f", String.valueOf(c.isNull(3) ? 0 : c.getLong(3)), String.valueOf(c.isNull(4) ? 0 : c.getLong(4))});
+                    }
+                }
+            } catch (RuntimeException e) {
+                failed = true;
+            }
+            boolean bad = failed;
+            ui.post(() -> done.accept(bad ? null : out));
+        }, "usb").start();
+    }
+
+    @Override
+    public void usbImport(String tree, List<String> docs, String folder, Consumer<List<String>> done) {
+        Uri t = Uri.parse(tree);
+        List<Uri> uris = new ArrayList<>();
+        for (String d : docs) uris.add(DocumentsContract.buildDocumentUriUsingTree(t, d));
+        importAll(uris, n -> folder, done);
+    }
+
+    @Override
+    public void usbExport(String tree, String doc, List<String> paths, Runnable done) {
+        Uri t = Uri.parse(tree);
+        exportAll(paths, t, DocumentsContract.buildDocumentUriUsingTree(t, doc != null ? doc : DocumentsContract.getTreeDocumentId(t)), done);
     }
 
     private Uri publicFile(String name, String mime) {
@@ -446,6 +583,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     @Override
     protected void onDestroy() {
         unregisterReceiver(screenOff);
+        unregisterReceiver(usbEvents);
         if (self == this) {
             self = null;
             Hal.setPermissionRequester(null);

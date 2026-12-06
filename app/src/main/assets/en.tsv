@@ -828,3 +828,77 @@ Avisa nas notificações. Só instala quando você pedir.	Tells you in the notif
 Automático: %s	Automatic: %s
 agora	now
 Reinstalado: versão %s	Reinstalled: version %s
+Feriados	Holidays
+Feriado nacional · %s	National holiday · %s
+Buscar país	Search country
+Exemplo: Portugal, Japão, Argentina	Example: Portugal, Japan, Argentina
+Região do aparelho desconhecida	Region of the device unknown
+Não mostrar feriados	Do not show holidays
+Países	Countries
+Nenhum país encontrado	No country found
+Sem feriados para %s	No holidays for %s
+Os feriados do Calendário seguem o país.	The holidays of the Calendar follow the country.
+Pen drive	USB drive
+Dispositivos USB	USB devices
+Pen drives, teclado, mouse e controles	USB drives, keyboard, mouse and gamepads
+Tirar foto noturna	Take night photo
+Noite	Night
+Pouca luz: toque em Noite	Low light: tap Night
+Fique parado…	Hold still…
+Pen drive  ·  %s livres	USB drive  ·  %s free
+Nenhum pen drive conectado	No USB drive connected
+Pen drives	USB drives
+Sem acesso ao pen drive. Permita quando o Android perguntar.	No access to the USB drive. Allow it when Android asks.
+Pen drive indisponível	USB drive unavailable
+Ele foi removido ou o Android tirou o acesso.	It was removed or Android took the access away.
+Copiar para %s	Copy to %s
+Copiar para a pasta pessoal	Copy to the home folder
+Pastas não podem ser enviadas: compacte antes	Folders cannot be sent: compress them first
+Enviando para %s…	Sending to %s…
+Enviado para %s	Sent to %s
+Enviar para o pen drive	Send to the USB drive
+Teclado	Keyboard
+Mouse	Mouse
+Controle	Gamepad
+Áudio	Audio
+Impressora	Printer
+Adaptador de rede	Network adapter
+Dispositivo USB	USB device
+Conectados	Connected
+Toque para ver os detalhes.	Tap to see the details.
+Nenhum dispositivo conectado	No device connected
+Ligue com um cabo ou adaptador USB OTG.	Plug it in with a cable or a USB OTG adapter.
+Tipo: %s	Type: %s
+Fabricante: %s	Manufacturer: %s
+Produto: %s	Product: %s
+Pen drives e HDs	USB drives and disks
+Para remover com segurança, use a notificação ou as configurações de armazenamento do Android antes de tirar o cabo.	To remove it safely, use the notification or the storage settings of Android before unplugging.
+Nenhum pen drive	No USB drive
+Conecte um pen drive ou HD externo.	Plug in a USB drive or an external disk.
+%s livres de %s	%s free of %s
+Pronto para usar	Ready to use
+Avisar ao conectar	Tell when connected
+Notificação quando um dispositivo chega ou sai	A notification when a device comes or goes
+Atalhos de teclado e mouse	Keyboard and mouse shortcuts
+Para usar com teclado e mouse USB ou Bluetooth	For USB or Bluetooth keyboards and mice
+Volta para a janela anterior	Goes back to the previous window
+Fecha a janela	Closes the window
+Tecla Super	Super key
+Abre e fecha os aplicativos	Opens and closes the apps
+Abre o Terminal	Opens the Terminal
+Bloqueia a tela	Locks the screen
+Copia, recorta e cola	Copies, cuts and pastes
+Seleciona tudo	Selects everything
+Manda para a Lixeira	Sends to the Trash
+Renomeia	Renames
+Em qualquer lugar	Anywhere
+Em Arquivos	In Files
+Botão direito	Right button
+Abre o menu do item, como tocar e segurar	Opens the menu of the item, like touching and holding
+Rodinha	Wheel
+Rola as listas e as páginas	Scrolls lists and pages
+%s conectado	%s connected
+%s desconectado	%s disconnected
+Pen drive conectado	USB drive connected
+%s: toque para abrir em Arquivos	%s: tap to open in Files
+Pen drive removido	USB drive removed

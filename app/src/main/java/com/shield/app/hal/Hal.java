@@ -189,6 +189,9 @@ public final class Hal {
                 + "hardware=" + Build.HARDWARE + "\n";
     }
 
+    /** Called by the kernel for /sys/bus/usb/devices. */
+    public static String usbDevices() { return Usb.list(ctx); }
+
     // ---------------- entropy ----------------
     public static byte[] random(int n) {
         byte[] b = new byte[n];

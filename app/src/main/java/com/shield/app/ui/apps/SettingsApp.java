@@ -33,7 +33,8 @@ public final class SettingsApp extends ShellApp {
                 new Ui.Group(c, null, null)
                         .add(Ui.nextRow(c, R.drawable.ic_palette, T.t("Aparência"), T.t("Tema, cor e papel de parede"), v -> appearance()))
                         .add(Ui.nextRow(c, R.drawable.ic_touch, T.t("Toque e gestos"), T.t("Linha de baixo, barra de cima e trocar de aplicativo"), v -> shell.launch("shield-touchscreen", null)))
-                        .add(Ui.nextRow(c, R.drawable.ic_bell, T.t("Notificações"), T.t("Não perturbe e o que cada aplicativo pode avisar"), v -> shell.launch("shield-notify", null))),
+                        .add(Ui.nextRow(c, R.drawable.ic_bell, T.t("Notificações"), T.t("Não perturbe e o que cada aplicativo pode avisar"), v -> shell.launch("shield-notify", null)))
+                        .add(Ui.nextRow(c, R.drawable.ic_usb, T.t("Dispositivos USB"), T.t("Pen drives, teclado, mouse e controles"), v -> shell.launch("shield-usb", null))),
                 new Ui.Group(c, null, null)
                         .add(Ui.nextRow(c, R.drawable.ic_net, T.t("Rede"), T.t("Conexão, acesso dos aplicativos, uso de dados e firewall"), v -> shell.launch("shield-net", null)))
                         .add(Ui.nextRow(c, R.drawable.ic_shield, T.t("Privacidade"), T.t("Localização, câmera e sensores"), v -> privacy(null)))

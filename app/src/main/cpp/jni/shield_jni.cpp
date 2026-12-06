@@ -27,7 +27,7 @@ extern "C" {
 
 static JavaVM *g_vm = nullptr;
 static jclass g_native = nullptr, g_hal = nullptr;
-static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open, m_torStart, m_torStop, m_download, m_javaStart, m_javaStop;
+static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_usbDevices, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open, m_torStart, m_torStop, m_download, m_javaStart, m_javaStop;
 static pthread_key_t g_key;
 
 static void detach_thread(void *) {
@@ -70,6 +70,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     m_location = e->GetStaticMethodID(g_hal, "location", "()[D");
     m_vibrate = e->GetStaticMethodID(g_hal, "vibrate", "(I)Z");
     m_deviceInfo = e->GetStaticMethodID(g_hal, "deviceInfo", "()Ljava/lang/String;");
+    m_usbDevices = e->GetStaticMethodID(g_hal, "usbDevices", "()Ljava/lang/String;");
     m_random = e->GetStaticMethodID(g_hal, "random", "(I)[B");
     m_fetch = e->GetStaticMethodID(g_hal, "fetch", "(Ljava/lang/String;)[B");
     m_secret = e->GetStaticMethodID(g_hal, "deviceSecret", "()[B");
@@ -224,6 +225,18 @@ extern "C" int hal_device_info(char *buf, size_t n) {
     JNIEnv *e = env();
     if (!e) return -1;
     jstring s = (jstring)e->CallStaticObjectMethod(g_hal, m_deviceInfo);
+    if (check_exc(e) || !s) return -1;
+    const char *c = e->GetStringUTFChars(s, nullptr);
+    snprintf(buf, n, "%s", c);
+    e->ReleaseStringUTFChars(s, c);
+    e->DeleteLocalRef(s);
+    return 0;
+}
+
+extern "C" int hal_usb_devices(char *buf, size_t n) {
+    JNIEnv *e = env();
+    if (!e) return -1;
+    jstring s = (jstring)e->CallStaticObjectMethod(g_hal, m_usbDevices);
     if (check_exc(e) || !s) return -1;
     const char *c = e->GetStringUTFChars(s, nullptr);
     snprintf(buf, n, "%s", c);

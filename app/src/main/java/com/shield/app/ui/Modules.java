@@ -20,7 +20,7 @@ public final class Modules {
 
     /** Packages of each part, in the order they are loaded. */
     public static final String SECURITY = "shield-security", TOUCH = "shield-touchscreen", UI = "shield-ui",
-            NOTIFY = "shield-notify", UPDATE = "system-update";
+            NOTIFY = "shield-notify", UPDATE = "system-update", USB = "shield-usb";
 
     /** Home screen, app menu and open windows. Built with new X(Shell). */
     public interface Home {
@@ -102,5 +102,14 @@ public final class Modules {
         void install(String pkg, Runnable done);
         /** Downloads the new Shield App and asks Android to install it. */
         void installApk(Runnable done);
+    }
+
+    /** USB devices: notices when they come and go. Built with new X(Shell). */
+    public interface Usb {
+        void loggedIn();
+        /** A device was plugged in (attached) or taken out: vid:pid, kind, maker, name. */
+        void changed(boolean attached, String[] device);
+        /** Android mounted (on) or took away a removable drive. */
+        void drive(boolean on, String name);
     }
 }
