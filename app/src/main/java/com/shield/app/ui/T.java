@@ -34,6 +34,7 @@ public final class T {
             }
         }
         lang = prefs.getString("lang", upgrading || Locale.getDefault().getLanguage().equals("pt") ? "pt" : "en");
+        applyZone();
     }
 
     public static boolean chosen() { return prefs.contains("lang"); }
@@ -50,5 +51,54 @@ public final class T {
     public static String t(String pt, Object... args) {
         String s = lang.equals("en") && EN.containsKey(pt) ? EN.get(pt) : pt;
         return args.length == 0 ? s : String.format(s, args);
+    }
+
+    // ---------- region (system-locales): the same for the whole device, even on the lock screen ----------
+
+    /** Time zone, or "" for the one of the phone. */
+    public static String zone() { return prefs == null ? "" : prefs.getString("zone", ""); }
+
+    public static void zone(String z) {
+        prefs.edit().putString("zone", z == null ? "" : z).apply();
+        applyZone();
+    }
+
+    /** Applies the time zone to the interface and to the Terminal (the native side reads TZ). */
+    public static void applyZone() {
+        String z = zone();
+        try {
+            if (z.isEmpty()) {
+                android.system.Os.unsetenv("TZ");
+                java.util.TimeZone.setDefault(null);
+            } else {
+                android.system.Os.setenv("TZ", z, true);
+                java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(z));
+            }
+        } catch (android.system.ErrnoException ignored) {
+            // the interface still follows it
+        }
+    }
+
+    /** "" follows the phone, "24" or "12". */
+    public static String hours() { return prefs == null ? "" : prefs.getString("hours", ""); }
+
+    public static void hours(String h) { prefs.edit().putString("hours", h).apply(); }
+
+    /** Format of the hours, as chosen. */
+    public static java.text.DateFormat time(Context c) {
+        String h = hours();
+        if (h.equals("24")) return new java.text.SimpleDateFormat("HH:mm", locale());
+        if (h.equals("12")) return new java.text.SimpleDateFormat("h:mm a", locale());
+        return android.text.format.DateFormat.getTimeFormat(c);
+    }
+
+    /** 0 follows the language, or java.util.Calendar.SUNDAY / MONDAY. */
+    public static int firstDay() { return prefs == null ? 0 : prefs.getInt("firstday", 0); }
+
+    public static void firstDay(int d) { prefs.edit().putInt("firstday", d).apply(); }
+
+    public static int firstDayOfWeek() {
+        int d = firstDay();
+        return d != 0 ? d : java.util.Calendar.getInstance(locale()).getFirstDayOfWeek();
     }
 }

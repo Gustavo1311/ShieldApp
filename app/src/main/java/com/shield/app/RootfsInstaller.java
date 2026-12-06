@@ -62,7 +62,7 @@ final class RootfsInstaller {
         return info;
     }
 
-    private static HttpURLConnection connect(String from) throws IOException {
+    static HttpURLConnection connect(String from) throws IOException {
         String url = from;
         for (int hop = 0; ; hop++) {
             // HTTPS only; GitHub redirects to its file server

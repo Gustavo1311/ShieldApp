@@ -88,8 +88,6 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         setContentView(shell);
         hideStatusBar();
         registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
-        com.shield.app.hal.Reminders.restore(this);
-        noticeTapped(getIntent());
         if (ShieldNative.isBooted()) shell.booted();
         else if (!installed && !T.chosen()) shell.bootLanguage(this::startSystem);
         else startSystem();
@@ -98,13 +96,8 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        noticeTapped(i);
-    }
-
-    /** A notification of a reminder was tapped: opens the app of it after unlocking. */
-    private void noticeTapped(Intent i) {
-        if (i != null && i.hasExtra(com.shield.app.hal.Reminders.OPEN))
-            shell.openFromNotice(i.getStringExtra(com.shield.app.hal.Reminders.OPEN), i.getStringExtra(com.shield.app.hal.Reminders.ARG));
+        String problem = ApkUpdate.status(this, i);  // answer of the Android installer
+        if (problem != null) shell.toast(problem);
     }
 
     private void hideStatusBar() {

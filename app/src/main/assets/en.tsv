@@ -722,3 +722,107 @@ Natal	Christmas
 Carnaval	Carnival
 Sexta-feira Santa	Good Friday
 Corpus Christi	Corpus Christi
+endereço de atualização inválido	invalid update address
+Atualização cancelada	Update cancelled
+O Android não instalou a atualização: %s	Android did not install the update: %s
+Notificações: %s	Notifications: %s
+Notificação: %s	Notification: %s
+Não perturbe e o que cada aplicativo pode avisar	Do not disturb and what each app may show
+Conexão, acesso dos aplicativos, uso de dados e firewall	Connection, app access, data usage and firewall
+Localização, câmera e sensores	Location, camera and sensors
+Atualizações	Updates
+Novas versões do sistema e dos aplicativos	New versions of the system and the apps
+Idioma e região	Language and region
+, fuso horário e formato da hora	, time zone and hour format
+Conexão do celular	Phone connection
+Detalhes da conexão	Connection details
+Endereços, roteador, DNS e operadora	Addresses, router, DNS and carrier
+Desligada, nenhum programa do Shield OS acessa a internet.	When off, no Shield OS program can reach the internet.
+Ligada	On
+Desligada	Off
+Acesso por aplicativo	Access by app
+Quais programas podem usar a internet	Which programs may use the internet
+Uso de dados	Data usage
+Quanto cada programa baixou	How much each program downloaded
+Ligue o Wi‑Fi ou os dados móveis do celular.	Turn on the Wi‑Fi or the mobile data of the phone.
+Dados móveis	Mobile data
+Com acesso à internet	Internet access
+Sem acesso à internet	No internet access
+Só aparecem os programas que pedem a internet. Os que vieram com o sistema baixam pelo Shield OS e seguem o interruptor de rede.	Only programs that ask for the internet show up. The ones that came with the system download through Shield OS and follow the network switch.
+Internet liberada para %s	Internet allowed for %s
+Internet bloqueada para %s	Internet blocked for %s
+Nenhum programa pede a internet	No program asks for the internet
+Total: %s	Total: %s
+Contado pelo Shield OS desde o último zerar. O Shield App em si (atualizações do aplicativo) não entra.	Counted by Shield OS since the last reset. Shield App itself (updates of the app) is not included.
+Sistema e Terminal	System and Terminal
+Nada baixado ainda	Nothing downloaded yet
+Zerar contagem	Reset count
+Para zerar a contagem.	To reset the count.
+Limpar tudo	Clear all
+Dispensar %s	Dismiss %s
+As notificações não abriram	Notifications did not open
+Reinstale esta parte do sistema.	Reinstall this part of the system.
+Não perturbe	Do not disturb
+Os avisos não aparecem na tela: ficam só na lista do painel	Notices do not show up on the screen: they stay only in the list of the panel
+Desligado, o aplicativo não consegue avisar nada.	When off, the app cannot notify anything.
+Histórico	History
+Nenhuma notificação	No notifications
+1 notificação no painel	1 notification in the panel
+%s notificações no painel	%s notifications in the panel
+Limpar histórico	Clear history
+Histórico apagado	History cleared
+Automático	Automatic
+24 horas	24 hours
+12 horas (AM/PM)	12 hours (AM/PM)
+Domingo	Sunday
+Segunda-feira	Monday
+Região	Region
+Valem para o aparelho todo, até na tela de bloqueio.	They apply to the whole device, even the lock screen.
+Automático (do celular): %s	Automatic (from the phone): %s
+Formato da hora	Hour format
+Primeiro dia da semana	First day of the week
+Buscar cidade	Search city
+Exemplo: Lisboa, Tokyo, New York	Example: Lisbon, Tokyo, New York
+Cidade	City
+Buscar	Search
+Automático (do celular)	Automatic (from the phone)
+Brasil	Brazil
+Outros lugares	Other places
+Resultados para “%s”	Results for “%s”
+Nenhuma cidade encontrada	No city found
+Fuso automático	Automatic time zone
+Fuso: %s	Time zone: %s
+Não foi possível baixar a lista. Confira a internet.	Could not download the list. Check the internet.
+Atualizações disponíveis	Updates available
+1 atualização pronta para instalar	1 update ready to install
+%s atualizações prontas para instalar	%s updates ready to install
+Instalando as atualizações…	Installing the updates…
+Para instalar as atualizações.	To install the updates.
+Atualizado. Reinicie o Shield OS para usar as partes novas do sistema.	Updated. Restart Shield OS to use the new parts of the system.
+Atualizações instaladas	Updates installed
+Baixando o Shield App build-%s…	Downloading Shield App build-%s…
+A rede está desligada ou o firewall bloqueia o GitHub.	The network is off or the firewall blocks GitHub.
+Não foi possível baixar: %s	Could not download: %s
+Centro de atualização	Update center
+As atualizações não abriram	Updates did not open
+Procurando…	Searching…
+Ainda não procurou	Not searched yet
+Última procura: %s	Last search: %s
+Shield App build-%s	Shield App build-%s
+Não foi possível procurar	Could not search
+Procurar atualizações	Check for updates
+Aplicativo novo: o Android pede para você confirmar	New app: Android asks you to confirm
+precisa do Shield App %s	needs Shield App %s
+Atualizar	Update
+Atualizar tudo	Update all
+Tudo atualizado	Everything up to date
+O sistema e os aplicativos estão nas versões mais novas.	The system and the apps are on the newest versions.
+Últimas atualizações	Latest updates
+Instalado: versão %s	Installed: version %s
+Atualizado: %s → %s	Updated: %s → %s
+Removido: versão %s	Removed: version %s
+Sistema atualizado: %s → %s	System updated: %s → %s
+Nenhuma atualização ainda	No updates yet
+Procurar automaticamente todo dia	Check automatically every day
+Avisa nas notificações. Só instala quando você pedir.	Tells you in the notifications. Only installs when you ask.
+Automático: %s	Automatic: %s

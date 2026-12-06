@@ -32,16 +32,18 @@ public final class SettingsApp extends ShellApp {
         push(page(T.t("Configurações")).body(Ui.page(c,
                 new Ui.Group(c, null, null)
                         .add(Ui.nextRow(c, R.drawable.ic_palette, T.t("Aparência"), T.t("Tema, cor e papel de parede"), v -> appearance()))
-                        .add(Ui.nextRow(c, R.drawable.ic_touch, T.t("Toque e gestos"), T.t("Linha de baixo, barra de cima e trocar de aplicativo"), v -> shell.launch("shield-touchscreen", null))),
+                        .add(Ui.nextRow(c, R.drawable.ic_touch, T.t("Toque e gestos"), T.t("Linha de baixo, barra de cima e trocar de aplicativo"), v -> shell.launch("shield-touchscreen", null)))
+                        .add(Ui.nextRow(c, R.drawable.ic_bell, T.t("Notificações"), T.t("Não perturbe e o que cada aplicativo pode avisar"), v -> shell.launch("shield-notify", null))),
                 new Ui.Group(c, null, null)
-                        .add(Ui.nextRow(c, R.drawable.ic_shield, T.t("Privacidade"), T.t("Localização, sensores e rede"), v -> privacy(null)))
-                        .add(Ui.nextRow(c, R.drawable.ic_net, "Firewall", T.t("Sites que o sistema pode acessar"), v -> firewall(null)))
+                        .add(Ui.nextRow(c, R.drawable.ic_net, T.t("Rede"), T.t("Conexão, acesso dos aplicativos, uso de dados e firewall"), v -> shell.launch("shield-net", null)))
+                        .add(Ui.nextRow(c, R.drawable.ic_shield, T.t("Privacidade"), T.t("Localização, câmera e sensores"), v -> privacy(null)))
                         .add(Ui.nextRow(c, R.drawable.ic_user, T.t("Conta"), T.t("Senha, digital e rosto"), v -> account(null)))
                         .add(Ui.nextRow(c, R.drawable.ic_users, T.t("Contas"), T.t("Quem usa este sistema"), v -> accounts(null))),
                 new Ui.Group(c, null, null)
-                        .add(Ui.nextRow(c, R.drawable.ic_grid, T.t("Aplicativos"), T.t("Desinstalar, permissões e informações"), v -> apps(null))),
+                        .add(Ui.nextRow(c, R.drawable.ic_grid, T.t("Aplicativos"), T.t("Desinstalar, permissões e informações"), v -> apps(null)))
+                        .add(Ui.nextRow(c, R.drawable.ic_update, T.t("Atualizações"), T.t("Novas versões do sistema e dos aplicativos"), v -> shell.launch("update-center", null))),
                 new Ui.Group(c, null, null)
-                        .add(Ui.nextRow(c, R.drawable.ic_language, T.t("Idioma"), T.lang().equals("en") ? "English" : "Português", v -> language()))
+                        .add(Ui.nextRow(c, R.drawable.ic_language, T.t("Idioma e região"), (T.lang().equals("en") ? "English" : "Português") + T.t(", fuso horário e formato da hora"), v -> shell.launch("system-locales", null)))
                         .add(Ui.nextRow(c, R.drawable.ic_info, T.t("Sobre"), T.t("Versão, aparelho e restauração"), v -> about())))));
         if ("appearance".equals(section)) appearance();
     }
@@ -79,8 +81,8 @@ public final class SettingsApp extends ShellApp {
         Session.call(r -> {
             String[][] k = {{"location", T.t("Localização"), T.t("GPS e redes próximas")},
                     {"camera", T.t("Câmera"), T.t("Fotos e vídeos")}, {"microphone", T.t("Microfone"), T.t("Som dos vídeos")}, {"sensors", T.t("Sensores"), T.t("Movimento, luz e bússola")},
-                    {"net", T.t("Rede"), T.t("Acesso à internet")}, {"vibrator", T.t("Vibração"), ""}};
-            int[] ic = {R.drawable.ic_location, R.drawable.ic_camera, R.drawable.ic_mic, R.drawable.ic_sensors, R.drawable.ic_net, R.drawable.ic_vibrator};
+                    {"vibrator", T.t("Vibração"), ""}};  // the network is in Settings > Network (shield-net)
+            int[] ic = {R.drawable.ic_location, R.drawable.ic_camera, R.drawable.ic_mic, R.drawable.ic_sensors, R.drawable.ic_vibrator};
             Ui.Group g = new Ui.Group(c, T.t("Acesso ao aparelho"), T.t("Desligado aqui, nenhum programa consegue usar."));
             for (int i = 0; i < k.length; i++) {
                 String key = k[i][0];
@@ -88,42 +90,6 @@ public final class SettingsApp extends ShellApp {
             }
             p.body(Ui.page(c, g));
         }, "read", "/sys/kernel/privacy");
-    }
-
-    private void fw(Page p, String... a) {
-        String[] argv = new String[a.length + 1];
-        argv[0] = "fw";
-        System.arraycopy(a, 0, argv, 1, a.length);
-        shell.admin(T.t("Para mudar o firewall."), r -> {
-            if (!r.ok() && r.status != Session.EACCES) shell.toast(r.error());
-            firewall(p);
-        }, argv);
-    }
-
-    private void firewall(Page reuse) {
-        section = null;
-        Page p = reuse != null ? reuse : page("Firewall");
-        if (reuse == null) {
-            p.action(R.drawable.ic_plus, T.t("Liberar site"), v -> shell.ask(T.t("Liberar site"), T.t("Exemplo: exemplo.com ou *.exemplo.com"), T.t("Endereço"), null, false, T.t("Liberar"), h -> fw(p, "allow", h)));
-            detail(p);
-        }
-        Session.call(r -> {
-            String t = "\n" + r.text();
-            Ui.Group g = new Ui.Group(c, T.t("Regras gerais"), null)
-                    .add(Ui.switchRow(c, 0, T.t("Bloquear por padrão"), T.t("Só os sites liberados funcionam"), !t.contains("\ndefault allow"), on -> fw(p, "default", on ? "deny" : "allow")))
-                    .add(Ui.switchRow(c, 0, T.t("Somente HTTPS"), T.t("Recusa conexões sem criptografia"), !t.contains("\nhttps-only no"), on -> fw(p, "https-only", on ? "on" : "off")));
-            Ui.Group hosts = new Ui.Group(c, T.t("Sites"), null);
-            int n = 0;
-            for (String l : t.split("\n")) {
-                String[] w = l.trim().split("\\s+");
-                if (w.length < 2 || !(w[0].equals("allow") || w[0].equals("deny"))) continue;
-                n++;
-                hosts.add(Ui.row(c, 0, w[1], w[0].equals("allow") ? T.t("Liberado") : T.t("Bloqueado"),
-                        Ui.iconButton(c, R.drawable.ic_trash, T.t("Remover %s", w[1]), Theme.dim(), v -> fw(p, "remove", w[1])), null));
-            }
-            if (n == 0) hosts.add(Ui.row(c, 0, T.t("Nenhum site na lista"), T.t("Use + para liberar um."), null, null));
-            p.body(Ui.page(c, g, hosts));
-        }, "read", "/etc/firewall.rules");
     }
 
     private void account(Page reuse) {
@@ -201,14 +167,14 @@ public final class SettingsApp extends ShellApp {
     private void appInfo(String[] a, String[] x, boolean system) {
         Page p = page(a[1]);
         push(p);
-        String pkg = a[2], data = shell.home() + "/.appdata/" + pkg;
+        String pkg = a[2], data = pkg.isEmpty() ? "" : shell.dataDir(pkg);
         Session.call(d -> {
             Ui.Group info = new Ui.Group(c, null, null);
             if (x != null) {
                 info.add(Ui.row(c, R.drawable.ic_info, x[2].isEmpty() ? a[1] : x[2], T.t("Versão %s", x[1]) + (x[3].isEmpty() ? "" : "  ·  " + x[3]), null, null));
                 info.add(Ui.row(c, R.drawable.ic_package, T.t("Pacote"), pkg, null, null));
             }
-            boolean part = a[3].equals("1");  // lock screen, home screen, touch: without them the system does not work
+            boolean part = a[3].equals("1");  // lock screen, home screen, notifications...: without them the system does not work
             info.add(Ui.row(c, R.drawable.ic_shield, part ? T.t("Parte do sistema") : system ? T.t("Aplicativo do sistema") : T.t("Instalado por você"),
                     pkg.isEmpty() ? T.t("Faz parte do Shield App e não pode ser removido.") : part ? T.t("Necessário para o sistema: não pode ser removido.")
                             : system ? T.t("Remover pede a senha de administrador.") : null, null, null));
@@ -225,13 +191,13 @@ public final class SettingsApp extends ShellApp {
             boolean bad = false;
             for (String b : shell.broken()) bad |= b.startsWith(pkg + ":");
             if (bad) buttons.addView(Ui.button(c, T.t("Reinstalar"), Ui.SUGGESTED, v -> shell.repair()), Ui.wide(10));
-            if (d.ok() && !pkg.isEmpty())  // programs made in Java keep their data here
+            if (!pkg.isEmpty())  // /data/System or /data/user of the account
                 buttons.addView(Ui.button(c, T.t("Apagar dados"), Ui.FLAT, v -> shell.dialog(T.t("Apagar os dados de %s?", a[1]), T.t("O que o aplicativo guardou é apagado. Não é possível desfazer."), null)
-                        .button(T.t("Apagar"), Ui.DESTRUCTIVE, () -> Session.call(r -> {
+                        .button(T.t("Apagar"), Ui.DESTRUCTIVE, () -> Session.call(r -> Session.call(q -> {
                             shell.toast(r.ok() ? T.t("Dados apagados") : r.error());
                             pop();
                             appInfo(a, x, system);
-                        }, "run", "", "rm", "-r", "--", data))
+                        }, "run", "", "mkdir", "-p", "--", data), "run", "", "rm", "-r", "--", data))
                         .button(T.t("Cancelar"), Ui.FLAT, null)), Ui.wide(10));
             if (!pkg.isEmpty() && !part)
                 buttons.addView(Ui.button(c, T.t("Desinstalar"), Ui.DESTRUCTIVE, v -> shell.uninstall(pkg, a[1], () -> {
@@ -341,22 +307,6 @@ public final class SettingsApp extends ShellApp {
                     accounts(list);
                 }, "userdel", "-r", name))
                 .button(T.t("Cancelar"), Ui.FLAT, null);
-    }
-
-    private void language() {
-        section = null;
-        Ui.Group g = new Ui.Group(c, null, T.t("Vale para a interface, o Terminal e os manuais."));
-        for (String[] l : new String[][] {{"pt", "Português"}, {"en", "English"}})
-            g.add(Ui.row(c, 0, l[1], null, T.lang().equals(l[0]) ? Ui.icon(c, R.drawable.ic_check, Theme.accentText(), 20) : null, v ->
-                    shell.admin(T.t("Para mudar o idioma do sistema."), r -> {
-                        if (!r.ok()) {
-                            if (r.status != Session.EACCES) shell.toast(r.error());
-                            return;
-                        }
-                        T.set(l[0]);
-                        shell.restyle();
-                    }, "locale", l[0])));
-        detail(page(T.t("Idioma")).body(Ui.page(c, g)));
     }
 
     private void about() {

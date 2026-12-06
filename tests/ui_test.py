@@ -100,6 +100,39 @@ def on_screen(t):
     return any(match(n, t) for n in nodes())
 
 
+def starting(prefix, timeout=25):
+    """Node whose text or description starts with prefix."""
+    end = time.time() + timeout
+    while time.time() < end:
+        for n in nodes():
+            if (n.get("text") or "").startswith(prefix) or (n.get("content-desc") or "").startswith(prefix):
+                return n
+        time.sleep(0.5)
+    shot("FAILED")
+    vis = [n.get("text") or n.get("content-desc") for n in nodes()]
+    raise SystemExit(f"FAILED: nothing starting with '{prefix}'. On screen: {[v for v in vis if v]}")
+
+
+def tap_node(n):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    time.sleep(0.6)
+
+
+def bell():
+    """The top bar shows the bell of the notifications."""
+    return any((n.get("content-desc") or "").startswith("Notificações: ") for n in nodes())
+
+
+def clock():
+    """Text of the small clock of the top bar."""
+    for n in nodes():
+        t = n.get("text") or ""
+        if re.fullmatch(r"\d{1,2}:\d{2}( ?[AaPp]\.? ?[Mm]\.?)?", t):
+            return t
+    return ""
+
+
 def home():
     """Goes back to the home screen using only the Back button."""
     for _ in range(25):
@@ -355,6 +388,7 @@ unlock("segredo1")
 find("Barra: Programas")
 if on_screen("Barra: Terminal"):
     raise SystemExit("FAILED: the customized bar was lost in the update")
+need(exists("/data/System/ana/shield-ui/dock") and not exists("/home/ana/.config/dock", 2), "the bar was not moved to /data")
 tap(MENU)
 for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Programas", "Configurações", "Galeria", "Câmera", "Vídeo", "Música"]:
     find(a)
@@ -427,6 +461,14 @@ for _ in range(20):
     time.sleep(1)
 need(".png" in pic, "the screenshot was not saved")
 adb("shell", f"rm -r {DATA}/rootfs/home/ana/Midia/Capturas")  # the gallery is tested empty
+starting("Notificações: ")
+tap(BAR)
+find("Captura salva na Galeria")
+shot("notification-center")
+tap("Limpar tudo")
+time.sleep(1)
+need(not bell(), "'Clear all' did not empty the list")
+step("screenshot notifies; the list in the panel is cleared")
 tap(BAR)
 tap("Bloquear")
 swipe(500, 1500, 500, 600)
@@ -1137,6 +1179,7 @@ find("Barra: Programas")
 if on_screen("Barra: Terminal"):
     raise SystemExit("FAILED: the bar was not remembered")
 need(on_screen("Monitor") and on_screen("Cofre"), "the home screen was not remembered")
+need(exists("/data/System/ana/shield-ui/home"), "the home screen is not in /data")
 app("Cofre")
 find("Cofre trancado")
 step("data and bar kept, vault locked after restarting")
@@ -1175,6 +1218,12 @@ find("Necessário para o sistema: não pode ser removido.")
 need(not on_screen("Desinstalar"), "a part of the system can be uninstalled")
 shot("settings-system-part")
 key("KEYCODE_BACK")
+for part in ("Centro de atualização", "Rede", "Notificações"):
+    scroll(part)
+    tap(part)
+    find("Necessário para o sistema: não pode ser removido.")
+    need(not on_screen("Desinstalar"), f"{part} can be uninstalled")
+    key("KEYCODE_BACK")
 scroll("Toque e gestos")
 tap("Toque e gestos")
 tap("Abrir")
@@ -1197,7 +1246,6 @@ find(MENU, 60)
 shot("repaired")
 step("safe mode when shieldUI does not open, and repair")
 
-adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
 app("Calendário")
 find("Mês: ligado")
 shot("calendar")
@@ -1242,11 +1290,20 @@ shot("calendar-week")
 tap("Dia")
 find("Dentista")
 shot("calendar-day")
-for _ in range(240):
-    if b"Dentista" in adb("shell", "dumpsys", "notification", "--noredact"): break
+need(exists("/data/System/ana/shield-calendar/eventos.tsv"), "the events are not in /data")
+home()
+banner = False
+for _ in range(150):
+    ns = nodes()
+    if any(match(n, "Dentista") for n in ns) and not banner:  # the banner over the home screen
+        banner = True
+        shot("notification-banner")
+    if any((n.get("content-desc") or "").startswith("Notificações: ") for n in ns): break
     time.sleep(1)
-need(b"Dentista" in adb("shell", "dumpsys", "notification", "--noredact"), "the reminder did not ring")
-tap("Dentista")
+need(bell(), "the reminder did not ring")
+print("       banner seen:", banner)
+tap(BAR)
+tap_node(starting("Notificação: Dentista"))
 find("Editar evento")
 box("Título")
 key("KEYCODE_MOVE_END")
@@ -1260,7 +1317,76 @@ tap("Apagar evento")
 tap("Apagar")
 find("Nada neste dia")
 home()
-step("calendar: month, holidays, event with reminder, week, day, edit and delete")
+step("calendar: month, holidays, event with reminder in the notifications, week, day, edit and delete")
+
+# ---------- notifications, network, region and updates ----------
+app("Configurações")
+tap("Notificações")
+find("Não perturbe")
+shot("notification-settings")
+tap("Galeria")  # blocked: the screenshot no longer notifies
+home()
+tap(BAR)
+tap("Captura de tela")
+time.sleep(4)
+need(not on_screen("Captura salva na Galeria"), "a blocked app notified")
+adb("shell", f"rm -r {DATA}/rootfs/home/ana/Midia/Capturas")
+app("Configurações")
+tap("Notificações")
+tap("Galeria")
+home()
+step("notifications: settings block an app")
+
+app("Configurações")
+tap("Rede")
+find("Conexão do celular")
+find("Acesso por aplicativo")
+shot("network")
+tap("Uso de dados")
+starting("Total: ")
+need(on_screen("Sistema e Terminal") or on_screen("Atualizações"), "the data usage is empty after downloads")
+shot("network-usage")
+key("KEYCODE_BACK")
+tap("Firewall")
+find("Regras gerais")
+home()
+step("network: connection, access, data usage and firewall")
+
+app("Configurações")
+tap("Idioma e região")
+tap("Formato da hora")
+tap("24 horas")
+time.sleep(1)
+need(re.fullmatch(r"\d{2}:\d{2}", clock()), f"the clock is not in 24 hours: '{clock()}'")
+tap("Fuso horário")
+tap("Buscar cidade")
+write("Cidade", "Tokyo")
+tap("Buscar")
+tap("Tokyo")
+time.sleep(1)
+utc = int(adb("shell", "date", "-u", "+%H").decode().strip())
+need(clock().startswith(f"{(utc + 9) % 24:02d}:"), f"the clock did not follow the time zone: '{clock()}' (UTC {utc})")
+shot("region")
+tap("Fuso horário")
+tap("Automático (do celular)")
+tap("Formato da hora")
+tap("Automático")
+home()
+step("region: 24 hours and time zone change the clock")
+
+app("Centro de atualização")
+find("Últimas atualizações")
+starting("Instalado: versão")
+shot("update-center")
+tap("Procurar atualizações")
+for _ in range(90):
+    if on_screen("Tudo atualizado") or on_screen("Disponíveis") or on_screen("Não foi possível procurar"): break
+    time.sleep(1)
+need(on_screen("Tudo atualizado") or on_screen("Disponíveis") or on_screen("Não foi possível procurar"), "the search did not finish")
+need(not on_screen("Instalar"), "this build is the newest and Shield App was offered again")
+shot("update-center-checked")
+home()
+step("update center: history and search for updates")
 
 # ---------- accounts ----------
 app("Configurações")
@@ -1406,10 +1532,10 @@ step("fingerprint unlocks and starts the session")
 
 # ---------- language change and new installation in English ----------
 app("Configurações")
-tap("Idioma")
+tap("Idioma e região")
 tap("English")
 confirm_password()
-find("Settings", 30)
+find("Language and region", 30)
 shot("language-changed")
 MENU, SAVE_DISCARD = "App menu", "Discard"
 app("Files")

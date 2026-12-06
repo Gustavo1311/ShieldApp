@@ -63,7 +63,8 @@ public final class Shell extends FrameLayout {
         public final int icon, color, order;
         public boolean hidden;
         public String pkg;  // owner package, when it can be uninstalled
-        String module;      // part of the system (Modules), or null
+        String module;      // part of the system loaded at startup (Modules), or null
+        boolean part;       // part of the system: cannot be removed (/etc/spi/required)
         boolean opens = true;
         final Function<Shell, ShellApp> make;
 
@@ -97,11 +98,15 @@ public final class Shell extends FrameLayout {
     private ShellApp active;  // whoever is on the screen, unlocked and in the foreground
     private boolean away, full, wideVideo;
     boolean loggedIn;
+    private boolean ready;  // the data of the account has been read (after moving it to /data)
     private String user = "";
     // parts of the system that come in packages; when one does not open, the simple one of the APK
     private Modules.Home desk;
     private Modules.Security security;
     private Modules.Touch touch;
+    private Modules.Notify notify;
+    private Modules.Update update;
+    private final java.util.Set<String> base = new java.util.HashSet<>(), required = new java.util.HashSet<>(), made = new java.util.HashSet<>();
     private final SafeHome safeHome;
     private final List<String> broken = new ArrayList<>();  // "package: reason"
     private boolean modulesLoaded;
@@ -180,7 +185,9 @@ public final class Shell extends FrameLayout {
         // redone here because the language may have changed
         bar.setContentDescription(T.t("Barra superior"));
         handle.setContentDescription(T.t("Visão geral"));
-        Session.call(apps -> Session.call(cmds -> {
+        Session.call(apps -> Session.call(cmds -> Session.call(need -> {
+            required.clear();
+            for (String l : need.text().split("\n")) if (!l.trim().isEmpty() && !l.trim().startsWith("#")) required.add(l.trim());
             baseEntries();
             for (String[] x : apps.rows(2)) {
                 if (x[0].equals("software") || x[0].equals("settings")) continue;
@@ -189,8 +196,9 @@ public final class Shell extends FrameLayout {
                 String name = d.get(T.lang().equals("en") && d.containsKey("name.en") ? "name.en" : "name");
                 Entry a = new Entry(x[0], name == null ? x[0] : name, icon != 0 ? icon : R.drawable.ic_package,
                         0xFF000000 | AppLoader.number(d.get("color"), 16, 0x6F8396), "program".equals(d.get("type")) ? s -> new ScriptApp(s, x[0], name) : null, null, AppLoader.number(d.get("order"), 10, 50));
-                a.pkg = x[0].startsWith("shield-") ? x[0] : "app-" + x[0];
+                a.pkg = d.containsKey("package") ? d.get("package") : x[0].startsWith("shield-") ? x[0] : "app-" + x[0];
                 a.module = d.get("module");
+                a.part = required.contains(a.pkg);
                 a.hidden = a.module != null || "yes".equals(d.get("hidden"));
                 a.opens = d.containsKey("class") || a.make != null;
                 entries.add(a);
@@ -204,7 +212,7 @@ public final class Shell extends FrameLayout {
             entries.sort((p, q) -> p.order != q.order ? p.order - q.order : p.name.compareToIgnoreCase(q.name));
             desk.rebuild();
             if (then != null) then.run();
-        }, "commands"), "apps");
+        }, "read", "/etc/spi/required"), "commands"), "apps");
     }
 
     /** Opens a program that is still being made ("shield-tools run"), replacing its previous window. */
@@ -236,11 +244,14 @@ public final class Shell extends FrameLayout {
     public List<String[]> windowApps() {
         List<String[]> out = new ArrayList<>();
         for (Entry e : entries)
-            if (e.command == null && (!e.hidden || e.module != null))
-                out.add(new String[] {e.id, e.name, e.pkg == null ? "" : e.pkg, e.module != null ? "1" : "", e.opens ? "1" : ""});
+            if (e.command == null && (!e.hidden || e.part))
+                out.add(new String[] {e.id, e.name, e.pkg == null ? "" : e.pkg, e.part ? "1" : "", e.opens ? "1" : ""});
         out.sort((a, b) -> a[1].compareToIgnoreCase(b[1]));
         return out;
     }
+
+    /** Part of the system that cannot be removed (/etc/spi/required). */
+    public boolean required(String pkg) { return required.contains(pkg); }
 
     public android.graphics.drawable.Drawable appIcon(String id) {
         Entry e = find(entries, id);
@@ -276,7 +287,7 @@ public final class Shell extends FrameLayout {
     private void offerInstall(String id, Object arg) {
         Session.call(r -> {
             for (String[] x : r.rows(9)) {
-                if (!(x[0].equals("app-" + id) || x[0].equals(id) && id.startsWith("shield-")) || x[7].equals("installed")) continue;
+                if (!(x[0].equals("app-" + id) || x[0].equals(id)) || x[7].equals("installed")) continue;
                 dialog(T.t("Instalar %s?", x[5]), T.t("Este aplicativo é necessário e não está instalado."), null)
                         .button(T.t("Instalar"), Ui.SUGGESTED, () -> spi(T.t("Para instalar o aplicativo."), q -> {
                             if (!q.ok()) {
@@ -371,14 +382,21 @@ public final class Shell extends FrameLayout {
     private final Runnable ticker = this::tick;
 
     private void tick() {
-        clock.setText(android.text.format.DateFormat.getTimeFormat(getContext()).format(new Date()));
+        clock.setText(T.time(getContext()).format(new Date()));
         if (lock != null) lock.tick();
         if (desk != null) desk.tick();
+        if (loggedIn && ready) {
+            if (notify != null) notify.tick();
+            if (update != null) update.tick();
+        }
         int[] b = Hal.battery();
         battery.setText(b == null ? "" : b[0] + "%" + (b[1] == 1 ? " ⚡" : ""));
         removeCallbacks(ticker);
         postDelayed(ticker, 60000 - System.currentTimeMillis() % 60000 + 50);
     }
+
+    /** The time zone or the format of the hours changed: redraws the clocks now. */
+    public void clockChanged() { tick(); }
 
     /** Shows in the bar what is exposed: location on and vault open. */
     public void refreshStatus() {
@@ -387,6 +405,16 @@ public final class Shell extends FrameLayout {
             List<String[]> vs = v.rows(2);
             if (p.text().contains("location=on")) addIndicator(R.drawable.ic_location, T.t("Localização ligada"));
             if (!vs.isEmpty() && vs.get(0)[1].equals("1")) addIndicator(R.drawable.ic_unlock, T.t("Cofre aberto"));
+            int n = notify != null && ready ? notify.count() : 0;
+            if (n > 0) {
+                View bell = Ui.icon(getContext(), R.drawable.ic_bell, Color.WHITE, 16);
+                bell.setContentDescription(T.t("Notificações: %s", n));
+                indicators.addView(bell);
+                TextView count = Ui.bold(Ui.text(getContext(), String.valueOf(n), 12, Color.WHITE));
+                count.setPadding(Ui.dp(2), 0, Ui.dp(8), 0);
+                count.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                indicators.addView(count);
+            }
             indicators.addView(battery);
         }, "vault"), "read", "/sys/kernel/privacy");
     }
@@ -456,7 +484,19 @@ public final class Shell extends FrameLayout {
                 AppLoader.module(this, Modules.UI, Modules.Home.class, why, h -> {
                     if (h == null) fail(Modules.UI, why[0]);
                     useDesk(h != null ? (Modules.Home) h : safeHome);
-                    then.run();
+                    AppLoader.module(this, Modules.NOTIFY, Modules.Notify.class, why, n -> {
+                        notify = (Modules.Notify) n;
+                        if (n == null) fail(Modules.NOTIFY, why[0]);
+                        AppLoader.module(this, Modules.UPDATE, Modules.Update.class, why, u -> {
+                            update = (Modules.Update) u;
+                            if (u == null) fail(Modules.UPDATE, why[0]);
+                            if (ready) {  // reinstalled with the account open
+                                if (notify != null) notify.loggedIn();
+                                if (update != null) update.loggedIn();
+                            }
+                            then.run();
+                        });
+                    });
                 });
             });
         });
@@ -517,44 +557,87 @@ public final class Shell extends FrameLayout {
         }, "install", "--reinstall", pkgs.get(i));
     }
 
-    // ---------------- reminders ----------------
+    // ---------------- notifications and data ----------------
+
+    /** Notification of Shield OS (shield-notify). app: id of the app opened by a tap, with arg. */
+    public void notify(String app, String title, String text, String arg) {
+        if (notify != null) notify.post(app, title, text, arg);
+        else toast(text == null || text.isEmpty() ? title : title + "\n" + text);
+    }
+
+    /** Notification at a time, while Shield App is open; what came due with it closed shows up when it opens. */
+    public void remind(String id, long when, String title, String text, String app, String arg, String repeat) {
+        if (notify != null) notify.schedule(id, when, title, text, app, arg, repeat);
+    }
+
+    public void forget(String id) {
+        if (notify != null) notify.cancel(id);
+    }
+
+    /** The parts of the system for notifications and updates, or null when they did not open. */
+    public Modules.Notify notifier() { return notify; }
+
+    public Modules.Update updater() { return update; }
+
+    /** Strip at the top for a few seconds; a tap runs tap. */
+    public void banner(String title, String text, Runnable tap) {
+        if (lock != null || boot != null) return;
+        Context c = getContext();
+        LinearLayout b = Ui.column(c);
+        b.setBackground(Ui.press(Ui.round(0xF02E2E32, 18), 18, Color.WHITE));
+        b.setElevation(Ui.dp(10));
+        b.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(12));
+        b.addView(Ui.bold(Ui.text(c, title, 15, Color.WHITE)), Ui.wide(0));
+        if (text != null && !text.isEmpty()) b.addView(Ui.text(c, text, 14, 0xCCFFFFFF), Ui.wide(2));
+        b.setContentDescription(T.t("Notificação: %s", title + (text == null || text.isEmpty() ? "" : ". " + text)));
+        b.setOnClickListener(v -> {
+            removeView(b);
+            if (tap != null) tap.run();
+        });
+        LayoutParams p = new LayoutParams(Math.min(getWidth() - Ui.dp(16), Ui.dp(520)), -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        p.topMargin = barHeight + Ui.dp(4);
+        addView(b, p);
+        b.setTranslationY(-Ui.dp(24));
+        b.setAlpha(0);
+        b.animate().translationY(0).alpha(1).setDuration(160).start();
+        b.postDelayed(() -> b.animate().alpha(0).setDuration(200).withEndAction(() -> removeView(b)).start(), 5000);
+    }
+
+    /** The app is on the screen right now. */
+    public boolean showing(String id) { return active != null && current != null && current.entry.id.equals(id); }
 
     /**
-     * Android notification at the time, even with Shield App closed. Tapping it opens app with arg.
-     * repeat: "", "day", "week", "month" or "year".
+     * Folder for the data of an app of the account: /data/System/<account>/<package> for what came with the
+     * system, /data/user/<account>/<package> for what the person installed. Created the first time.
      */
-    public void remind(String id, long when, String title, String text, String app, String arg, String repeat) {
-        com.shield.app.hal.Reminders.set(getContext(), id, when, title, text, app, arg, repeat);
+    public String dataDir(String pkg) {
+        String d = dataPath(pkg);
+        if (made.add(d)) Session.call(null, "run", "", "mkdir", "-p", "--", d);
+        return d;
     }
 
-    public void forget(String id) { com.shield.app.hal.Reminders.cancel(getContext(), id); }
+    private String dataPath(String pkg) { return "/data/" + (base.contains(pkg) ? "System" : "user") + "/" + user + "/" + pkg; }
 
-    /** Asks Android for notifications the first time. false if they are refused. */
-    public boolean notifications() {
-        if (Build.VERSION.SDK_INT < 33 || getContext().checkSelfPermission("android.permission.POST_NOTIFICATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED) return true;
-        android.content.SharedPreferences p = getContext().getSharedPreferences("shell", Context.MODE_PRIVATE);
-        if (!p.getBoolean("notify-asked", false)) {
-            p.edit().putBoolean("notify-asked", true).apply();
-            ((Activity) getContext()).requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 7);
-            return true;
-        }
-        refused(T.t("Notificações"));
-        return false;
-    }
-
-    private String[] pendingOpen;  // tapped notification, opened after unlocking
-
-    /** A notification was tapped. */
-    public void openFromNotice(String app, String arg) {
-        if (app == null) return;
-        pendingOpen = new String[] {app, arg};
-        if (loggedIn && lock == null) openPending();
-    }
-
-    private void openPending() {
-        String[] p = pendingOpen;
-        pendingOpen = null;
-        if (p != null) launch(p[0], p[1]);
+    /** Before /data: moves what the apps kept in the personal folder. Only what is not in the new place yet. */
+    private void migrate(Runnable then) {
+        String h = home();
+        Media.async(() -> {
+            List<String[]> moves = new ArrayList<>();
+            Session.Result ls = Session.now("ls", h + "/.appdata");
+            if (ls.ok()) for (String[] x : ls.rows(5)) moves.add(new String[] {h + "/.appdata/" + x[0], dataPath(x[0]), null});
+            moves.add(new String[] {h + "/.config/calendario/eventos.tsv", dataPath("shield-calendar") + "/eventos.tsv", dataPath("shield-calendar")});
+            moves.add(new String[] {h + "/.config/dock", dataPath("shield-ui") + "/dock", dataPath("shield-ui")});
+            moves.add(new String[] {h + "/.config/home", dataPath("shield-ui") + "/home", dataPath("shield-ui")});
+            moves.add(new String[] {h + "/.config/video", dataPath("app-video") + "/posicoes", dataPath("app-video")});
+            for (String[] m : moves) {
+                if (!Session.now("exists", m[0]).ok() || Session.now("exists", m[1]).ok()) continue;
+                Session.now("run", "", "mkdir", "-p", "--", m[2] != null ? m[2] : m[1].substring(0, m[1].lastIndexOf('/')));
+                Session.now("run", "", "mv", "--", m[0], m[1]);
+            }
+            Session.now("run", "", "rmdir", "--", h + "/.appdata");
+            Session.now("run", "", "rmdir", "--", h + "/.config/calendario");
+            Media.ui(then);
+        });
     }
 
     /** Chooses another account on the lock screen. The open session ends and the screen is recreated from scratch. */
@@ -641,7 +724,17 @@ public final class Shell extends FrameLayout {
         invalidate();
         if (first) {
             desk.show(Modules.HOME);
-            desk.loggedIn();
+            made.clear();
+            Session.call(pre -> {
+                for (String l : pre.text().split("\n")) if (!l.trim().isEmpty() && !l.trim().startsWith("#")) base.add(l.trim());
+                migrate(() -> {
+                    ready = true;
+                    desk.loggedIn();
+                    if (notify != null) notify.loggedIn();
+                    if (update != null) update.loggedIn();
+                    refreshStatus();
+                });
+            }, "read", "/etc/spi/preinstall");
             if (desk != safeHome && !broken.isEmpty()) offerRepair();
             Session.call(r -> administrator = r.ok(), "isadmin");
             refreshApps();
@@ -652,7 +745,6 @@ public final class Shell extends FrameLayout {
         }
         refreshStatus();
         sync();
-        if (pendingOpen != null) post(() -> refreshApps(this::openPending));
     }
 
     public boolean isLoggedIn() { return loggedIn; }
@@ -1204,6 +1296,8 @@ public final class Shell extends FrameLayout {
                 line.addView(tiles[i], p);
             }
             card.addView(brightnessRow(c), Ui.wide(14));
+            View center = notify != null && ready ? notify.center(() -> dismiss(layer)) : null;
+            if (center != null) card.addView(center, Ui.wide(14));
             ScrollView sc = new ScrollView(c);
             sc.addView(card);
             // almost to the edges; lying on its side, the tiles would get too long
@@ -1333,7 +1427,10 @@ public final class Shell extends FrameLayout {
                     error = e.getMessage();
                 }
                 String err = error;
-                Media.ui(() -> toast(err != null ? T.t("Não foi possível salvar: %s", err) : T.t("Captura salva na Galeria")));
+                Media.ui(() -> {
+                    if (err != null) toast(T.t("Não foi possível salvar: %s", err));
+                    else notify("gallery", T.t("Captura salva na Galeria"), name, null);
+                });
             });
         }, getHandler());
     }
