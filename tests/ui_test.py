@@ -862,6 +862,7 @@ app("Terminal")
 term("clear")
 term("hello-shield > ola.txt")
 need(exists("/home/ana/ola.txt"), "command-line tools stopped working in the Terminal")
+term("spi update", 6)  # the daily search at login already saved the published list; this one is local
 term("spi search tools", 4)
 shot("spi-search")
 term("spi install shield-tools", 12)  # no password: it does not touch the system
