@@ -1219,7 +1219,8 @@ find("Necessário para o sistema: não pode ser removido.")
 need(not on_screen("Desinstalar"), "a part of the system can be uninstalled")
 shot("settings-system-part")
 key("KEYCODE_BACK")
-for part in ("Centro de atualização", "Rede", "Notificações"):
+for part in ("Centro de atualização", "Notificações", "Rede"):
+    for _ in range(4): swipe(540, 900, 540, 1700)  # back to the top of the list
     scroll(part)
     tap(part)
     find("Necessário para o sistema: não pode ser removido.")
