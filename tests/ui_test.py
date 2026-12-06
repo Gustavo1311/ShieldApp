@@ -1209,10 +1209,23 @@ shot("calendar-christmas")
 epoch = int(adb("shell", "date", "+%s").decode().strip())
 day, start = adb("shell", "date", "-d", f"@{epoch + 120}", "+%d/%m/%Y_%H:%M").decode().strip().split("_")
 end = adb("shell", "date", "-d", f"@{epoch + 120 + 3600}", "+%H:%M").decode().strip()
+def box(label):
+    """Taps the text field itself, not its label above it."""
+    for _ in range(20):
+        n = next((n for n in nodes() if n.get("content-desc") == label and n.get("class") == "android.widget.EditText"), None)
+        if n is not None: break
+        time.sleep(1)
+    need(n is not None, f"no field '{label}'")
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    time.sleep(0.6)
+
+
 tap("Novo evento")
-write("Título", "Dentista")
+box("Título")
+adb("shell", "input", "text", "Dentista")
 for f, v in (("Data (dd/mm/aaaa)", day), ("Início (hh:mm)", start), ("Fim (hh:mm)", end)):
-    tap(f)
+    box(f)
     key("KEYCODE_MOVE_END")
     for _ in range(12): key("KEYCODE_DEL")
     adb("shell", "input", "text", v)
@@ -1235,7 +1248,7 @@ for _ in range(240):
 need(b"Dentista" in adb("shell", "dumpsys", "notification", "--noredact"), "the reminder did not ring")
 tap("Dentista")
 find("Editar evento")
-tap("Título")
+box("Título")
 key("KEYCODE_MOVE_END")
 adb("shell", "input", "text", "%scedo")
 key("KEYCODE_ESCAPE")
