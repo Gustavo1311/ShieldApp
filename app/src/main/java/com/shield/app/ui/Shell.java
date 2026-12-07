@@ -982,6 +982,13 @@ public final class Shell extends FrameLayout {
 
     // ---------------- keyboard and mouse ----------------
 
+    // before the keyboard of Android: with a text field focused, it would take Ctrl+Tab and the others first
+    @Override
+    public boolean dispatchKeyEventPreIme(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN && shortcut(e)) return true;
+        return super.dispatchKeyEventPreIme(e);
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (e.getAction() == KeyEvent.ACTION_DOWN && shortcut(e)) return true;
