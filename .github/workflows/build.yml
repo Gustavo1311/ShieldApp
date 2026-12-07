@@ -138,7 +138,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # the news of this version (first part of NOVIDADES.md) are read by the app in the message "Update available"
+          awk 'BEGIN{n=0} /^## /{n++; if(n==2) exit; print "## '"$ROOTFS_TAG"'"; next} n==1' NOVIDADES.md > notes.md
+          printf '\nInstall ShieldApp-%s.apk. On first launch the app downloads the system and checks the SHA-256 stored in the APK: %s.\n' \
+            "$ROOTFS_TAG" "$(sha256sum system/shieldos.zip | cut -d' ' -f1)" >> notes.md
           gh release create "$ROOTFS_TAG" dist/* \
             --title "Shield App ($ROOTFS_TAG)" \
             --latest \
-            --notes "Install ShieldApp-$ROOTFS_TAG.apk. On first launch the app downloads the system and checks the SHA-256 stored in the APK: $(sha256sum system/shieldos.zip | cut -d' ' -f1)."
+            --notes-file notes.md

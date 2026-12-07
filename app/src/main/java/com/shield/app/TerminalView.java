@@ -58,7 +58,7 @@ public final class TerminalView extends View {
         setFocusable(true);
         setFocusableInTouchMode(true);
         paint.setTypeface(Typeface.MONOSPACE);
-        textSize = 13 * getResources().getDisplayMetrics().scaledDensity;
+        textSize = 13 * com.shield.app.ui.Theme.textScale * getResources().getDisplayMetrics().scaledDensity;
         applyTextSize();
         gestures = new GestureDetector(ctx, new GestureDetector.SimpleOnGestureListener() {
             @Override

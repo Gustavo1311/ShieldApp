@@ -102,6 +102,12 @@ public final class Modules {
         void install(String pkg, Runnable done);
         /** Downloads the new Shield App and asks Android to install it. */
         void installApk(Runnable done);
+        /** The news of the new Shield App in the language of the system, one item per line ("" when unknown). */
+        default String notes() { return ""; }
+        /** Shows the message "Update available", with the news. */
+        default void showNews() {}
+        /** Tests only: pretends a new Shield App with these news. */
+        default void pretend(int build, String notes) {}
     }
 
     /** USB devices: notices when they come and go. Built with new X(Shell). */

@@ -69,6 +69,57 @@ public final class ApkUpdate {
         }
     }
 
+    /** Text of the Release of a build (its news, written in NOVIDADES.md), or "" when it has none. */
+    public static String notes(Context c, int build) throws IOException {
+        HttpURLConnection h = (HttpURLConnection) new URL("https://api.github.com/repos/" + repo(c) + "/releases/tags/build-" + build).openConnection();
+        h.setConnectTimeout(20000);
+        h.setReadTimeout(30000);
+        h.setRequestProperty("User-Agent", "ShieldApp/1.0");
+        h.setRequestProperty("Accept", "application/vnd.github+json");
+        try {
+            int code = h.getResponseCode();
+            if (code == 404) return "";
+            if (code != 200) throw new IOException("HTTP " + code);
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            try (InputStream in = h.getInputStream()) {
+                byte[] buf = new byte[16384];
+                int r;
+                while ((r = in.read(buf)) > 0 && o.size() < 2 * 1024 * 1024) o.write(buf, 0, r);
+            }
+            return new org.json.JSONObject(o.toString("UTF-8")).optString("body", "");
+        } catch (org.json.JSONException e) {
+            throw new IOException(e.getMessage());
+        } finally {
+            h.disconnect();
+        }
+    }
+
+    /**
+     * The items of the news in one language: the lines "- ..." under "### pt" (or "### en") of the text of a Release.
+     * Without a part in that language, those of the other one.
+     */
+    public static java.util.List<String> news(String body, String lang) {
+        java.util.List<String> out = items(body, lang);
+        return out.isEmpty() ? items(body, lang.equals("pt") ? "en" : "pt") : out;
+    }
+
+    private static java.util.List<String> items(String body, String lang) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        boolean in = false;
+        for (String raw : body.replace("\r", "").split("\n")) {
+            String l = raw.trim();
+            if (l.startsWith("#")) {
+                in = l.replace("#", "").trim().equalsIgnoreCase(lang);
+                continue;
+            }
+            if (!in) continue;
+            if (l.startsWith("- ") || l.startsWith("* ")) out.add(l.substring(2).trim());
+            else if (!l.isEmpty() && !out.isEmpty() && raw.startsWith("  ")) out.set(out.size() - 1, out.get(out.size() - 1) + " " + l);
+            else if (!l.isEmpty()) in = false;  // the text after the list (how to install)
+        }
+        return out;
+    }
+
     /** Downloads the APK of a build to the private cache of the app. */
     public static File download(Context c, int build, Progress p) throws IOException {
         String tag = "build-" + build;

@@ -18,6 +18,10 @@ public final class Theme {
     static float brightness = -1;
     /** The light sensor chooses the brightness. */
     static boolean autoBrightness = false;
+    /** Size of the text chosen in Settings > Appearance, 1 = normal. */
+    public static float textScale = 1f;
+    public static final float[] TEXT_SCALES = {0.85f, 1f, 1.15f, 1.3f, 1.5f};
+    public static final String[] TEXT_SCALE_NAMES = {"Pequeno", "Padrão", "Grande", "Muito grande", "Enorme"};
     private static float density = 1;
     private static SharedPreferences prefs;
 
@@ -32,16 +36,20 @@ public final class Theme {
         portrait = prefs.getBoolean("portrait", true);
         brightness = prefs.getFloat("brightness", -1);
         autoBrightness = prefs.getBoolean("autoBrightness", false);
+        textScale = Math.max(0.85f, Math.min(1.5f, prefs.getFloat("textScale", 1f)));
     }
 
     public static void save() {
         int a = 0;
         for (int i = 0; i < ACCENTS.length; i++) if (ACCENTS[i] == accent) a = i;
         prefs.edit().putBoolean("dark", dark).putInt("accent", a).putInt("wallpaper", wallpaper)
-                .putBoolean("portrait", portrait).putFloat("brightness", brightness).putBoolean("autoBrightness", autoBrightness).apply();
+                .putBoolean("portrait", portrait).putFloat("brightness", brightness).putBoolean("autoBrightness", autoBrightness).putFloat("textScale", textScale).apply();
     }
 
     public static int dp(float v) { return Math.round(v * density); }
+
+    /** A text size in sp grown by the size chosen by the person. */
+    public static float sp(float v) { return v * textScale; }
 
     public static int window() { return dark ? 0xFF222226 : 0xFFFAFAFB; }
     public static int view() { return dark ? 0xFF1D1D20 : 0xFFFFFFFF; }

@@ -55,7 +55,7 @@ public final class Ui {
     public static TextView text(Context c, String s, float sp, int color) {
         TextView t = new TextView(c);
         t.setText(s);
-        t.setTextSize(sp);
+        t.setTextSize(Theme.sp(sp));
         t.setTextColor(color);
         return t;
     }
@@ -101,7 +101,7 @@ public final class Ui {
         EditText e = new EditText(c);
         e.setHint(hint);
         e.setContentDescription(hint);
-        e.setTextSize(16);
+        e.setTextSize(Theme.sp(16));
         e.setTextColor(Theme.fg());
         e.setHintTextColor(Theme.dim());
         e.setSingleLine(true);

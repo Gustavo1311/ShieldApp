@@ -126,6 +126,7 @@ public final class Shell extends FrameLayout {
     private final FrameLayout bar;
     private final TextView clock, battery;
     private final LinearLayout indicators;
+    private final java.util.Set<String> usbDevices = new java.util.HashSet<>(), usbDrives = new java.util.HashSet<>();
     private final View handle;
     private final List<View> overlays = new ArrayList<>();
     private Modules.Lock lock;
@@ -186,7 +187,9 @@ public final class Shell extends FrameLayout {
     private void baseEntries() {
         entries.clear();
         // without these two there would be no way to reinstall the others, so they live in the APK
-        entries.add(new Entry("software", T.t("Programas"), R.drawable.ic_package, 0xFF9141AC, SoftwareApp::new, null, 3));
+        Entry software = new Entry("software", T.t("Programas"), R.drawable.ic_package, 0xFF9141AC, SoftwareApp::new, null, 3);
+        software.hidden = desk != safeHome;  // opened from Settings; the safe home keeps it, to reinstall the rest
+        entries.add(software);
         entries.add(new Entry("settings", T.t("Configurações"), R.drawable.ic_settings, 0xFF6F8396, SettingsApp::new, null, 4));
         Entry installer = new Entry("installer", T.t("Instalador"), R.drawable.ic_package, 0xFF26A269, InstallerApp::new, null, 4);
         installer.hidden = true;
@@ -427,6 +430,16 @@ public final class Shell extends FrameLayout {
             List<String[]> vs = v.rows(2);
             if (p.text().contains("location=on")) addIndicator(R.drawable.ic_location, T.t("Localização ligada"));
             if (!vs.isEmpty() && vs.get(0)[1].equals("1")) addIndicator(R.drawable.ic_unlock, T.t("Cofre aberto"));
+            int u = usbCount();
+            if (u > 0) {
+                View plug = Ui.icon(getContext(), R.drawable.ic_usb, Color.WHITE, 16);
+                plug.setContentDescription(u == 1 ? T.t("USB: 1 dispositivo") : T.t("USB: %s dispositivos", u));
+                ((LinearLayout.LayoutParams) plug.getLayoutParams()).rightMargin = Ui.dp(8);
+                plug.setOnClickListener(x -> {
+                    if (lock == null && boot == null) launch("shield-usb", null);
+                });
+                indicators.addView(plug);
+            }
             int n = notify != null && ready ? notify.count() : 0;
             if (n > 0) {
                 View bell = Ui.icon(getContext(), R.drawable.ic_bell, Color.WHITE, 16);
@@ -518,7 +531,6 @@ public final class Shell extends FrameLayout {
                                 if (ready) {  // reinstalled with the account open
                                     if (notify != null) notify.loggedIn();
                                     if (update != null) update.loggedIn();
-                    if (usb != null) usb.loggedIn();
                                     if (usb != null) usb.loggedIn();
                                 }
                                 then.run();
@@ -611,13 +623,33 @@ public final class Shell extends FrameLayout {
 
     /** From Android: a USB device came or went. Only noticed with the account open. */
     public void usbChanged(boolean attached, String[] device) {
+        String key = device[0] + "|" + device[3];
+        boolean changed = attached ? usbDevices.add(key) : usbDevices.remove(key);
+        if (changed) refreshStatus();
         if (usb != null && loggedIn && ready) usb.changed(attached, device);
     }
 
     /** From Android: a removable drive was mounted or taken away. */
     public void driveChanged(boolean on, String name) {
+        boolean changed = on ? usbDrives.add(name) : usbDrives.remove(name);
+        if (changed) refreshStatus();
         if (usb != null && loggedIn && ready) usb.drive(on, name);
     }
+
+    /** What is plugged in now, for the icon in the bar: read again from Android. */
+    private void usbScan() {
+        usbDevices.clear();
+        usbDrives.clear();
+        try {
+            for (String[] d : com.shield.app.hal.Usb.devices(getContext())) usbDevices.add(d[0] + "|" + d[3]);
+            for (String[] v : com.shield.app.hal.Usb.volumes(getContext())) usbDrives.add(v[1]);
+        } catch (RuntimeException ignored) {
+            // without USB host the lists stay empty
+        }
+    }
+
+    /** How many USB devices are connected now (a pen drive is both a device and a drive, so the larger list counts). */
+    public int usbCount() { return Math.max(usbDevices.size(), usbDrives.size()); }
 
     /** Strip at the top for a few seconds; a tap runs tap. */
     public void banner(String title, String text, Runnable tap) {
@@ -772,6 +804,8 @@ public final class Shell extends FrameLayout {
                     desk.loggedIn();
                     if (notify != null) notify.loggedIn();
                     if (update != null) update.loggedIn();
+                    if (usb != null) usb.loggedIn();
+                    usbScan();
                     refreshStatus();
                 });
             }, "read", "/etc/spi/preinstall");
@@ -1196,7 +1230,7 @@ public final class Shell extends FrameLayout {
         sheet.addView(t, Ui.wide(0));
         for (int i = 0; i < labels.length; i++) {
             Runnable a = actions[i];
-            sheet.addView(Ui.row(c, icons[i], labels[i], null, null, v -> {
+            sheet.addView(Ui.row(c, icons == null ? 0 : icons[i], labels[i], null, null, v -> {
                 dismiss(layer);
                 a.run();
             }), Ui.wide(0));
@@ -1539,10 +1573,11 @@ public final class Shell extends FrameLayout {
         // reads the window itself, so the camera and videos come out too
         PixelCopy.request(((Activity) getContext()).getWindow(), b, ok -> {
             if (ok != PixelCopy.SUCCESS) draw(new Canvas(b));
+            shutter();  // only now: the effect does not come out in the picture
             Media.async(() -> {
                 Session.now("run", "", "mkdir", "-p", "--", dir);
-                String error = null;
-                try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(Session.open(Media.unused(dir, name), true))) {
+                String error = null, path = Media.unused(dir, name);
+                try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(Session.open(path, true))) {
                     b.compress(Bitmap.CompressFormat.PNG, 100, out);
                 } catch (IOException e) {
                     error = e.getMessage();
@@ -1550,10 +1585,97 @@ public final class Shell extends FrameLayout {
                 String err = error;
                 Media.ui(() -> {
                     if (err != null) toast(T.t("Não foi possível salvar: %s", err));
-                    else notify("gallery", T.t("Captura salva na Galeria"), name, null);
+                    else {
+                        thumbnail(b, path);
+                        notify("gallery", T.t("Captura salva na Galeria"), name, null);
+                    }
                 });
             });
         }, getHandler());
+    }
+
+    /** White flash over everything and the camera sound of Android (silent when the phone is). */
+    private void shutter() {
+        View flash = new View(getContext());
+        flash.setBackgroundColor(Color.WHITE);
+        flash.setAlpha(0f);
+        flash.setClickable(false);
+        addView(flash, new LayoutParams(-1, -1));
+        flash.animate().alpha(0.85f).setDuration(80).withEndAction(() -> flash.animate().alpha(0f).setDuration(250).withEndAction(() -> removeView(flash))).start();
+        try {
+            AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (am == null || am.getRingerMode() == AudioManager.RINGER_MODE_NORMAL) new android.media.MediaActionSound().play(android.media.MediaActionSound.SHUTTER_CLICK);
+        } catch (RuntimeException ignored) {
+            // no sound on this phone
+        }
+    }
+
+    private View shotCard;
+
+    /** The capture shrinks into a card in the corner for a few seconds: a tap opens it in the Gallery, a swipe sends it away. */
+    private void thumbnail(Bitmap b, String path) {
+        if (shotCard != null) removeView(shotCard);
+        Context c = getContext();
+        int w = Math.max(Ui.dp(96), Math.min(Ui.dp(150), getWidth() / 4)), h = Math.round(w * (float) b.getHeight() / b.getWidth());
+        android.widget.ImageView card = new android.widget.ImageView(c);
+        card.setImageBitmap(Bitmap.createScaledBitmap(b, w, h, true));
+        card.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
+        int pad = Ui.dp(3);
+        card.setPadding(pad, pad, pad, pad);
+        card.setBackground(Ui.round(Color.WHITE, 10));
+        card.setClipToOutline(true);
+        card.setElevation(Ui.dp(12));
+        card.setContentDescription(T.t("Captura de tela: abrir na Galeria"));
+        LayoutParams lp = new LayoutParams(w + 2 * pad, h + 2 * pad, Gravity.BOTTOM | Gravity.START);
+        lp.leftMargin = Ui.dp(16);
+        lp.bottomMargin = Ui.dp(96);
+        addView(card, lp);
+        shotCard = card;
+        Runnable away = () -> {
+            if (shotCard != card) return;
+            shotCard = null;
+            card.animate().translationX(-card.getWidth() - lp.leftMargin).alpha(0f).setDuration(200).withEndAction(() -> removeView(card)).start();
+        };
+        // starts covering the screen and goes to the corner
+        float from = getWidth() / (float) (w + 2 * pad);
+        card.setPivotX(0);
+        card.setPivotY(h + 2 * pad);
+        card.setScaleX(from);
+        card.setScaleY(from);
+        card.setTranslationX(-lp.leftMargin);
+        card.setTranslationY(lp.bottomMargin);
+        card.animate().scaleX(1f).scaleY(1f).translationX(0).translationY(0).setDuration(350).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        card.postDelayed(away, 3500);
+        float[] down = new float[1];
+        card.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    down[0] = e.getRawX();
+                    v.removeCallbacks(away);
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    v.setTranslationX(Math.min(0, e.getRawX() - down[0]) + Math.max(0, e.getRawX() - down[0]) / 3);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    float dx = e.getRawX() - down[0];
+                    if (Math.abs(dx) < Ui.dp(8)) {
+                        shotCard = null;
+                        removeView(v);
+                        launch("gallery", path);
+                    } else if (dx < -v.getWidth() / 3f) away.run();
+                    else {
+                        v.animate().translationX(0).setDuration(150).start();
+                        v.postDelayed(away, 2500);
+                    }
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    v.animate().translationX(0).setDuration(150).start();
+                    v.postDelayed(away, 2500);
+                    return true;
+                default:
+                    return false;
+            }
+        });
     }
 
     private View quickTile(Context c, int icon, String name, boolean on, Runnable tap) {

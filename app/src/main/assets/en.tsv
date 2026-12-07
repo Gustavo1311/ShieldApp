@@ -823,8 +823,8 @@ Atualizado: %s → %s	Updated: %s → %s
 Removido: versão %s	Removed: version %s
 Sistema atualizado: %s → %s	System updated: %s → %s
 Nenhuma atualização ainda	No updates yet
-Procurar automaticamente todo dia	Check automatically every day
-Avisa nas notificações. Só instala quando você pedir.	Tells you in the notifications. Only installs when you ask.
+Procurar ao iniciar e todo dia	Check at startup and every day
+Mostra as novidades quando há versão nova. Só instala quando você pedir.	Shows what is new when there is a new version. Only installs when you ask.
 Automático: %s	Automatic: %s
 agora	now
 Reinstalado: versão %s	Reinstalled: version %s
@@ -899,6 +899,32 @@ Rodinha	Wheel
 Rola as listas e as páginas	Scrolls lists and pages
 %s conectado	%s connected
 %s desconectado	%s disconnected
+%s removido	%s removed
+Dispositivo de armazenamento conectado	Storage device connected
+%s: o Android não conseguiu abrir este formato	%s: Android could not open this format
+Dispositivo de armazenamento removido	Storage device removed
+USB: 1 dispositivo	USB: 1 device
+USB: %s dispositivos	USB: %s devices
+Instalar programas do repositório	Install programs from the repository
 Pen drive conectado	USB drive connected
 %s: toque para abrir em Arquivos	%s: tap to open in Files
 Pen drive removido	USB drive removed
+Captura de tela: abrir na Galeria	Screenshot: open in Gallery
+Tamanho do texto	Text size
+Assim fica o texto dos aplicativos.	This is how the text of the apps looks.
+Pequeno	Small
+Padrão	Default
+Grande	Large
+Muito grande	Very large
+Enorme	Huge
+Tamanho do texto: %s	Text size: %s
+escolhido	chosen
+Tema, tamanho do texto, cor e papel de parede	Theme, text size, color and wallpaper
+Novidades da build-%s	What is new in build-%s
+Novidades	What is new
+Aplicativos e partes do sistema	Apps and system parts
+O Shield App build-%s está pronto para instalar.	Shield App build-%s is ready to install.
+Atualização disponível	Update available
+Atualizar agora	Update now
+Mais tarde	Later
+Ignorar esta versão	Skip this version

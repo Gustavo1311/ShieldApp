@@ -31,7 +31,7 @@ public final class SettingsApp extends ShellApp {
     public void start() {
         push(page(T.t("Configurações")).body(Ui.page(c,
                 new Ui.Group(c, null, null)
-                        .add(Ui.nextRow(c, R.drawable.ic_palette, T.t("Aparência"), T.t("Tema, cor e papel de parede"), v -> appearance()))
+                        .add(Ui.nextRow(c, R.drawable.ic_palette, T.t("Aparência"), T.t("Tema, tamanho do texto, cor e papel de parede"), v -> appearance()))
                         .add(Ui.nextRow(c, R.drawable.ic_touch, T.t("Toque e gestos"), T.t("Linha de baixo, barra de cima e trocar de aplicativo"), v -> shell.launch("shield-touchscreen", null)))
                         .add(Ui.nextRow(c, R.drawable.ic_bell, T.t("Notificações"), T.t("Não perturbe e o que cada aplicativo pode avisar"), v -> shell.launch("shield-notify", null)))
                         .add(Ui.nextRow(c, R.drawable.ic_usb, T.t("Dispositivos USB"), T.t("Pen drives, teclado, mouse e controles"), v -> shell.launch("shield-usb", null))),
@@ -42,6 +42,7 @@ public final class SettingsApp extends ShellApp {
                         .add(Ui.nextRow(c, R.drawable.ic_users, T.t("Contas"), T.t("Quem usa este sistema"), v -> accounts(null))),
                 new Ui.Group(c, null, null)
                         .add(Ui.nextRow(c, R.drawable.ic_grid, T.t("Aplicativos"), T.t("Desinstalar, permissões e informações"), v -> apps(null)))
+                        .add(Ui.nextRow(c, R.drawable.ic_package, T.t("Programas"), T.t("Instalar programas do repositório"), v -> shell.launch("software", null)))
                         .add(Ui.nextRow(c, R.drawable.ic_update, T.t("Atualizações"), T.t("Novas versões do sistema e dos aplicativos"), v -> shell.launch("update-center", null))),
                 new Ui.Group(c, null, null)
                         .add(Ui.nextRow(c, R.drawable.ic_language, T.t("Idioma e região"), (T.lang().equals("en") ? "English" : "Português") + T.t(", fuso horário e formato da hora"), v -> shell.launch("system-locales", null)))
@@ -72,7 +73,18 @@ public final class SettingsApp extends ShellApp {
                 shell.restyle();
             }));
         }
-        detail(page(T.t("Aparência")).body(Ui.page(c, style, colors, walls)));
+        Ui.Group size = new Ui.Group(c, T.t("Tamanho do texto"), T.t("Assim fica o texto dos aplicativos."));
+        for (int i = 0; i < Theme.TEXT_SCALES.length; i++) {
+            float k = Theme.TEXT_SCALES[i];
+            boolean on = Math.abs(Theme.textScale - k) < 0.01f;
+            android.widget.LinearLayout row = Ui.row(c, 0, T.t(Theme.TEXT_SCALE_NAMES[i]), Math.round(k * 100) + "%", on ? Ui.icon(c, R.drawable.ic_check, Theme.accentText(), 20) : null, v -> {
+                Theme.textScale = k;
+                shell.restyle();
+            });
+            row.setContentDescription(T.t("Tamanho do texto: %s", T.t(Theme.TEXT_SCALE_NAMES[i])) + (on ? ", " + T.t("escolhido") : ""));
+            size.add(row);
+        }
+        detail(page(T.t("Aparência")).body(Ui.page(c, style, size, colors, walls)));
     }
 
     private void privacy(Page reuse) {
