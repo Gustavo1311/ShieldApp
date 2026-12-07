@@ -1546,6 +1546,7 @@ tap_node(starting("Partição vda1", 30))
 tap("Montar")
 tap("Montar")
 confirm_password()
+confirm_password()  # the new ext4 partition is given to the person who mounted it
 for _ in range(30):
     if "montada em" in (starting("Partição vda1", 5).get("content-desc") or ""): break
     time.sleep(1)
