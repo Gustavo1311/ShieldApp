@@ -21,6 +21,8 @@ public final class Modules {
     /** Packages of each part, in the order they are loaded. */
     public static final String SECURITY = "shield-security", TOUCH = "shield-touchscreen", UI = "shield-ui",
             NOTIFY = "shield-notify", UPDATE = "system-update", USB = "shield-usb";
+    /** Optional parts that work in the background while the account is open (an app can be removed). */
+    public static final String MAIL = "mail";
 
     /** Home screen, app menu and open windows. Built with new X(Shell). */
     public interface Home {
@@ -117,5 +119,12 @@ public final class Modules {
         void changed(boolean attached, String[] device);
         /** Android mounted (on) or took away a removable drive. */
         void drive(boolean on, String name);
+    }
+
+    /** Works in the background while the account is open, like the mail that looks for new messages. */
+    public interface Background {
+        void loggedIn();
+        /** Once a minute. */
+        void tick();
     }
 }

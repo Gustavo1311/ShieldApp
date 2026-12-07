@@ -928,3 +928,222 @@ Atualização disponível	Update available
 Atualizar agora	Update now
 Mais tarde	Later
 Ignorar esta versão	Skip this version
+A rede do Shield OS está desligada (Configurações > Rede).	Shield OS network is off (Settings > Network).
+O firewall bloqueia %s.	The firewall blocks %s.
+A internet está bloqueada para este aplicativo (Configurações > Rede > Acesso por aplicativo).	Internet is blocked for this app (Settings > Network > Access by app).
+Partição %s  ·  %s	Partition %s  ·  %s
+Shield OS (local)	Shield OS (local)
+O Gmail pede uma senha de app: em myaccount.google.com ative a verificação em duas etapas e crie uma em Segurança > Senhas de app. Use essa senha aqui, não a do Google.	Gmail asks for an app password: at myaccount.google.com turn on 2-Step Verification and create one in Security > App passwords. Use that password here, not your Google one.
+O Yahoo pede uma senha de app: em Segurança da conta, escolha Gerar senha de app.	Yahoo asks for an app password: in Account security, choose Generate app password.
+O iCloud pede uma senha de app: em account.apple.com, Entrar e segurança > Senhas de app. O usuário é o seu email do iCloud.	iCloud asks for an app password: at account.apple.com, Sign-In and Security > App-Specific Passwords. The user is your iCloud email.
+Não foi possível guardar a senha com segurança.	The password could not be kept safely.
+Email	Email
+Ajustes	Settings
+Caixas	Mailboxes
+Escrever	Compose
+Todas as caixas de entrada	All inboxes
+Busca: %s	Search: %s
+Toque para limpar	Tap to clear
+Nenhum email	No email
+Adicione uma conta de email em Ajustes, ou escreva para outra conta deste sistema (nome@shield).	Add an email account in Settings, or write to another account of this system (name@shield).
+Para: %s	To: %s
+(sem assunto)	(no subject)
+Marcar como não lido	Mark as unread
+Abrir e marcar como lido	Open and mark as read
+Rascunhos	Drafts
+Emails que você começou a escrever	Emails you started writing
+Buscar emails	Search emails
+Procura nos emails guardados de todas as caixas de entrada.	Searches the kept emails of all inboxes.
+Procura nesta caixa, também no servidor.	Searches this mailbox, on the server too.
+Nome, endereço ou assunto	Name, address or subject
+Não foi possível abrir	Could not open
+Encaminhar	Forward
+Responder	Reply
+Mais	More
+Responder a todos	Reply all
+De: %s	From: %s
+Cópia: %s	Cc: %s
+1 anexo	1 attachment
+%s anexos	%s attachments
+Salvar em Download	Save to Download
+Mostrado como texto: imagens e conteúdo de fora não são carregados.	Shown as text: images and outside content are not loaded.
+Email apagado	Email deleted
+Email movido para a Lixeira	Email moved to Trash
+Não foi possível abrir o anexo	Could not open the attachment
+Salve em Download para usar em outro lugar.	Save it to Download to use it elsewhere.
+Salvo em %s	Saved to %s
+Não foi possível salvar o anexo	Could not save the attachment
+Para	To
+Cópia (opcional)	Cc (optional)
+Assunto	Subject
+Escreva o email	Write the email
+Em %s, %s escreveu:	On %s, %s wrote:
+Mensagem encaminhada	Forwarded message
+Data: %s	Date: %s
+Assunto: %s	Subject: %s
+local	local
+Enviar de	Send from
+toque para tirar	tap to remove
+Anexar	Attach
+Enviar	Send
+Escreva para quem vai o email.	Write who the email is for.
+Os anexos passam de 20 MB: muitos servidores recusam.	The attachments are over 20 MB: many servers refuse them.
+Enviando…	Sending…
+Email enviado	Email sent
+Email não enviado	Email not sent
+Guardar o rascunho?	Keep the draft?
+Você pode continuar depois em Caixas > Rascunhos.	You can continue later in Mailboxes > Drafts.
+Guardar	Keep
+Rascunho guardado	Draft kept
+Continuar escrevendo	Keep writing
+Nenhum rascunho	No drafts
+Ao sair de um email sem enviar, você pode guardá-lo aqui.	When you leave an email without sending, you can keep it here.
+sem destinatário	no recipient
+Anexar arquivo	Attach file
+Arquivo grande demais para email (mais de 20 MB).	File too large for email (over 20 MB).
+Não foi possível ler o arquivo	Could not read the file
+Ajustes do Email	Email settings
+Email entre as contas deste sistema	Email between the accounts of this system
+Adicionar conta	Add account
+Gmail, Yahoo, iCloud ou outro provedor	Gmail, Yahoo, iCloud or another provider
+Opções	Options
+Assinatura	Signature
+Nenhuma	None
+Vai no fim de cada email novo.	Goes at the end of each new email.
+Seu nome	Your name
+A cada 5 minutos	Every 5 minutes
+A cada 15 minutos	Every 15 minutes
+A cada 30 minutos	Every 30 minutes
+A cada hora	Every hour
+Nunca	Never
+Procurar emails novos	Check for new emails
+As contas locais procuram a cada minuto. Os avisos podem ser desligados em Configurações > Notificações.	Local accounts check every minute. Notices can be turned off in Settings > Notifications.
+Outlook não é aceito	Outlook is not supported
+A Microsoft só deixa entrar pelo login do navegador (OAuth), que o Shield OS não tem. Use outro provedor.	Microsoft only allows signing in through the browser login (OAuth), which Shield OS does not have. Use another provider.
+Outro provedor	Other provider
+Editar	Edit
+Remover conta	Remove account
+Os emails guardados neste aparelho são apagados. No servidor, nada muda.	The emails kept on this device are erased. Nothing changes on the server.
+Endereço de email	Email address
+Senha (deixe em branco para manter)	Password (leave blank to keep it)
+Senha de app	App password
+Usuário (se for diferente do email)	User (if different from the email)
+Servidor IMAP	IMAP server
+Porta IMAP	IMAP port
+Servidor SMTP	SMTP server
+Porta SMTP	SMTP port
+Servidores	Servers
+Portas 993 e 465 usam TLS; 143 e 587 usam STARTTLS. Conexões sem criptografia não são aceitas.	Ports 993 and 465 use TLS; 143 and 587 use STARTTLS. Unencrypted connections are not accepted.
+A senha fica cifrada neste aparelho com uma chave do Android, e só vai para o servidor da conta.	The password is encrypted on this device with an Android key, and only goes to the account's server.
+Escreva um endereço de email válido.	Enter a valid email address.
+Escreva a senha.	Enter the password.
+Preencha os servidores e as portas.	Fill in the servers and the ports.
+Conferindo…	Checking…
+Conta %s pronta	Account %s ready
+Não foi possível entrar	Could not sign in
+%s emails novos	%s new emails
+De %s e outros	From %s and others
+Email de %s	Email from %s
+Entrada	Inbox
+Enviados	Sent
+Spam	Spam
+Arquivo	Archive
+Conexão sem criptografia não é permitida.	Unencrypted connection is not allowed.
+Usuário ou senha recusados pelo servidor. Confira a senha de app.	User or password refused by the server. Check the app password.
+Servidor não encontrado. Confira o endereço e a internet.	Server not found. Check the address and the internet.
+O servidor demorou demais para responder.	The server took too long to answer.
+Não foi possível conectar ao servidor.	Could not connect to the server.
+Conexão segura recusada: o certificado do servidor não é válido.	Secure connection refused: the server certificate is not valid.
+O email não está mais aqui.	The email is no longer here.
+Endereço inválido: %s	Invalid address: %s
+A conta local só envia para contas deste sistema (nome@shield).	The local account only sends to accounts of this system (name@shield).
+Sem formato	No format
+Sem tabela de partições	No partition table
+Discos	Disks
+Novo disco	New disk
+Discos virtuais	Virtual disks
+Guardados dentro do Shield OS. As partições guardam arquivos de verdade e podem ser montadas.	Kept inside Shield OS. The partitions keep real files and can be mounted.
+Nenhum disco	No disks
+Toque em + para criar um	Tap + to create one
+1 partição	1 partition
+%s partições	%s partitions
+O Android não deixa os aplicativos particionarem pen drives. Aqui eles aparecem só para consulta.	Android does not let apps partition pen drives. Here they are shown only to look at.
+Tamanho desconhecido	Unknown size
+Não foi possível	Not possible
+Novo disco virtual	New virtual disk
+Um nome curto, com letras, números, - ou _.	A short name, with letters, numbers, - or _.
+Outro tamanho…	Other size…
+Tamanho do disco	Disk size
+Exemplos: 100M, 2G, 1.5G	Examples: 100M, 2G, 1.5G
+Para criar um disco.	To create a disk.
+Nova partição	New partition
+Opções do disco	Disk options
+Nova tabela GPT	New GPT table
+Nova tabela MBR (DOS)	New MBR (DOS) table
+Mudar o tamanho do disco	Change the disk size
+Apagar o disco	Delete the disk
+Agora: %s. Para diminuir, as partições precisam caber.	Now: %s. To shrink it, the partitions must fit.
+Mudar	Change
+Para mudar o tamanho do disco.	To change the disk size.
+Apagar %s?	Delete %s?
+O disco e todos os arquivos das partições serão apagados para sempre.	The disk and all the files of its partitions will be erased forever.
+Para apagar o disco.	To delete the disk.
+Para criar a tabela de partições.	To create the partition table.
+Criar uma tabela nova?	Create a new table?
+Todas as partições de %s e os arquivos delas serão apagados.	All the partitions of %s and their files will be erased.
+Apagar e criar	Erase and create
+Crie uma tabela para poder fazer partições. GPT serve para quase tudo.	Create a table to be able to make partitions. GPT works for almost everything.
+Criar tabela GPT	Create GPT table
+Criar tabela MBR (DOS)	Create MBR (DOS) table
+Partições	Partitions
+Toque numa partição para montar, formatar, mudar o tamanho ou apagar.	Tap a partition to mount, format, resize or delete it.
+montada em %s	mounted at %s
+%s usados	%s used
+Partição %s	Partition %s
+Espaço livre	Free space
+toque para criar uma partição	tap to create a partition
+Disco cheio	Disk full
+Tabela %s  ·  %s	Table %s  ·  %s
+Mapa do disco	Disk map
+Abrir em Arquivos	Open in Files
+Desmontar	Unmount
+Para desmontar a partição.	To unmount the partition.
+%s desmontada	%s unmounted
+Montar	Mount
+Formatar	Format
+Mudar o tamanho	Resize
+Nome da partição	Partition name
+Para renomear a partição.	To rename the partition.
+Formato: %s	Format: %s
+Tamanho: %s	Size: %s
+Começa em: %s	Starts at: %s
+Rótulo: %s	Label: %s
+Montada em: %s	Mounted at: %s
+A partição e todos os arquivos dela serão apagados para sempre.	The partition and all its files will be erased forever.
+Para apagar a partição.	To delete the partition.
+Montar /dev/%s	Mount /dev/%s
+A pasta onde os arquivos da partição vão aparecer.	The folder where the files of the partition will show up.
+Para montar a partição.	To mount the partition.
+Para você poder gravar na partição.	So you can write to the partition.
+/dev/%s montada em %s	/dev/%s mounted at %s
+Formatar /dev/%s	Format /dev/%s
+ext4 (Linux, com permissões)	ext4 (Linux, with permissions)
+FAT32 (pen drives, sem permissões)	FAT32 (pen drives, no permissions)
+Rótulo	Label
+Até 11 letras, sem acentos.	Up to 11 letters, no accents.
+Até 16 letras, sem acentos.	Up to 16 letters, no accents.
+Para formatar a partição.	To format the partition.
+/dev/%s formatada	/dev/%s formatted
+Formatar /dev/%s?	Format /dev/%s?
+Todos os arquivos da partição serão apagados.	All the files of the partition will be erased.
+Mudar o tamanho de /dev/%s	Resize /dev/%s
+Para diminuir, os arquivos precisam caber.	To shrink it, the files must fit.
+Para mudar o tamanho da partição.	To resize the partition.
+Não há espaço livre no disco	There is no free space on the disk
+A tabela MBR aceita no máximo 4 partições	The MBR table accepts at most 4 partitions
+Espaço livre: %s	Free space: %s
+Para criar a partição.	To create the partition.
+Partição /dev/%s criada	Partition /dev/%s created
+Tamanho em MiB	Size in MiB
+Sem formatar	Unformatted
+Opcional. Aparece em Arquivos e no lsblk.	Optional. Shows up in Files and in lsblk.

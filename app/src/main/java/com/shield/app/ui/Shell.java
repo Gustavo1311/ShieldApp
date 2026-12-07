@@ -119,6 +119,7 @@ public final class Shell extends FrameLayout {
     private Modules.Notify notify;
     private Modules.Update update;
     private Modules.Usb usb;
+    private Modules.Background mail;
     private final java.util.Set<String> base = new java.util.HashSet<>(), required = new java.util.HashSet<>(), made = new java.util.HashSet<>();
     private final SafeHome safeHome;
     private final List<String> broken = new ArrayList<>();  // "package: reason"
@@ -217,7 +218,8 @@ public final class Shell extends FrameLayout {
                 a.pkg = d.containsKey("package") ? d.get("package") : x[0].startsWith("shield-") ? x[0] : "app-" + x[0];
                 a.module = d.get("module");
                 a.part = required.contains(a.pkg);
-                a.hidden = a.module != null || "yes".equals(d.get("hidden"));
+                // a part of the system with a module stays out of the menu; an app with one ("hidden=no") shows up
+                a.hidden = "yes".equals(d.get("hidden")) || (a.module != null && !"no".equals(d.get("hidden")));
                 a.opens = d.containsKey("class") || a.make != null;
                 entries.add(a);
             }
@@ -413,6 +415,7 @@ public final class Shell extends FrameLayout {
         if (loggedIn && ready) {
             if (notify != null) notify.tick();
             if (update != null) update.tick();
+            if (mail != null) mail.tick();
         }
         int[] b = Hal.battery();
         battery.setText(b == null ? "" : b[0] + "%" + (b[1] == 1 ? " ⚡" : ""));
@@ -528,12 +531,17 @@ public final class Shell extends FrameLayout {
                             AppLoader.module(this, Modules.USB, Modules.Usb.class, why, k -> {
                                 usb = (Modules.Usb) k;
                                 if (k == null) fail(Modules.USB, why[0]);
-                                if (ready) {  // reinstalled with the account open
-                                    if (notify != null) notify.loggedIn();
-                                    if (update != null) update.loggedIn();
-                                    if (usb != null) usb.loggedIn();
-                                }
-                                then.run();
+                                // optional: the Email app may have been removed, which is not a fault
+                                AppLoader.module(this, Modules.MAIL, Modules.Background.class, new String[1], m -> {
+                                    mail = (Modules.Background) m;
+                                    if (ready) {  // reinstalled with the account open
+                                        if (notify != null) notify.loggedIn();
+                                        if (update != null) update.loggedIn();
+                                        if (usb != null) usb.loggedIn();
+                                        if (mail != null) mail.loggedIn();
+                                    }
+                                    then.run();
+                                });
                             });
                         });
                     });
@@ -805,6 +813,7 @@ public final class Shell extends FrameLayout {
                     if (notify != null) notify.loggedIn();
                     if (update != null) update.loggedIn();
                     if (usb != null) usb.loggedIn();
+                    if (mail != null) mail.loggedIn();
                     usbScan();
                     refreshStatus();
                 });
