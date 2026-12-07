@@ -1523,7 +1523,8 @@ unlock("segredo1")
 find(MENU)
 x1, _, x2, _ = clock_box()
 # the emulator gets the camera hole of a Pixel 6 only when its startup command works: asks Android
-hole = re.search(r"Bounds=\[Rect\(0, 0 - 0, 0\), Rect\((\d+), 0 - (\d+), \d+\)", adb("shell", "dumpsys", "display").decode("utf-8", "replace"))
+said = adb("shell", "dumpsys", "display").decode("utf-8", "replace") + adb("logcat", "-d", "-s", "DisplayDeviceRepository").decode("utf-8", "replace")
+hole = re.search(r"Bounds=\[Rect\(0, 0 - 0, 0\), Rect\((\d+), 0 - (\d+), \d+\)", said)
 if hole and int(hole.group(1)) < 540 < int(hole.group(2)):
     need(x2 < int(hole.group(1)), f"the clock is under the real camera hole of the emulator ({hole.group(1)}-{hole.group(2)}): {x1}-{x2}")
 else:
