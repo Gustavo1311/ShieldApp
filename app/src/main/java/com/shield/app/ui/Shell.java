@@ -1210,6 +1210,7 @@ public final class Shell extends FrameLayout {
             String s = e.getText().toString();
             if (s.trim().isEmpty()) return;
             sent[0] = true;
+            hideKeyboard();  // a question that follows opens it again
             cb.accept(password ? s : s.trim());
         };
         d.layer.setTag((Runnable) () -> post(() -> {
