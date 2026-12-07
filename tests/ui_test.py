@@ -1584,6 +1584,8 @@ shot("mail")
 tap("Responder")
 tap("Enviar")
 time.sleep(3)
+find("De: ana@shield")  # back on the email
+key("KEYCODE_BACK")
 tap("Atualizar")
 find("Re: Saudacao", 30)
 home()
