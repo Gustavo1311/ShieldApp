@@ -1538,6 +1538,7 @@ tap("Continuar")
 tap("64 MiB")
 confirm_password()
 tap("Nova partição")
+scroll("Criar")
 tap("Criar")
 confirm_password()
 confirm_password()  # creating and formatting may each ask
