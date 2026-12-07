@@ -153,6 +153,12 @@ def app(name):
     home()
     tap(MENU)
     tap(name)
+    if name in ("Configurações", "Settings"):  # Programas opens from the bottom of it: back to the top
+        time.sleep(1)
+        top = "Aparência" if name == "Configurações" else "Appearance"
+        for _ in range(4):
+            if on_screen(top): break
+            swipe(540, 800, 540, 1800)
 
 
 def software(settings="Configurações", name="Programas"):
