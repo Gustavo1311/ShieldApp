@@ -60,6 +60,7 @@ public abstract class ShellApp {
         final ImageView back;
         final LinearLayout actions;
         private final View bar;
+        private final LinearLayout names;
         public final FrameLayout body;
         /** Returns true if the page handled Back by itself. */
         public BooleanSupplier onBack;
@@ -70,7 +71,7 @@ public abstract class ShellApp {
             FrameLayout bar = new FrameLayout(c);
             this.bar = bar;
             bar.setBackgroundColor(Theme.sidebar());
-            LinearLayout names = Ui.column(c);
+            LinearLayout names = this.names = Ui.column(c);
             names.setGravity(Gravity.CENTER);
             names.setPadding(Ui.dp(60), 0, Ui.dp(60), 0);
             title = Ui.bold(Ui.text(c, t, 16, Theme.fg()));
@@ -89,6 +90,8 @@ public abstract class ShellApp {
             bar.addView(back, new FrameLayout.LayoutParams(Ui.dp(48), Ui.dp(48), Gravity.START | Gravity.CENTER_VERTICAL));
             actions = new LinearLayout(c);
             bar.addView(actions, new FrameLayout.LayoutParams(-2, Ui.dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
+            // many buttons on the right: the title stays clear of them, centered when it fits
+            bar.addOnLayoutChangeListener((v, l, tp, r, b, ol, ot, or, ob) -> fitTitle());
             root.addView(bar, new LinearLayout.LayoutParams(-1, Ui.dp(50)));
             body = new FrameLayout(c);
             root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -112,7 +115,16 @@ public abstract class ShellApp {
             title.setText(t);
             subtitle.setText(sub == null ? "" : sub);
             subtitle.setVisibility(sub == null || sub.isEmpty() ? View.GONE : View.VISIBLE);
+            fitTitle();
             return this;
+        }
+
+        private void fitTitle() {
+            if (bar.getWidth() == 0) return;
+            int side = Math.max(Ui.dp(60), actions.getWidth() + Ui.dp(6));
+            float need = Math.max(title.getPaint().measureText(title.getText().toString()), subtitle.getPaint().measureText(subtitle.getText().toString()));
+            int left = bar.getWidth() - 2 * side >= need ? side : Ui.dp(60);
+            if (names.getPaddingLeft() != left || names.getPaddingRight() != side) names.post(() -> names.setPadding(left, 0, side, 0));
         }
 
         public View action(int icon, String desc, View.OnClickListener l) {
