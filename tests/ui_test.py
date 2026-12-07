@@ -1525,7 +1525,7 @@ step("text size: Huge makes the text larger, Standard brings it back")
 
 adb("shell", "am", "broadcast", "-a", "com.shield.app.TEST_UPDATE", "-p", PKG, check=True)
 find("Atualização disponível", 15)
-find("Novidade de teste: modo escuro mais bonito")
+find("•  Novidade de teste: modo escuro mais bonito")
 shot("update-news")
 tap("Mais tarde")
 need(not on_screen("Atualização disponível"), "'Later' did not close the news")
