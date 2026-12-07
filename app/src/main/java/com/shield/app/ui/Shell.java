@@ -989,11 +989,8 @@ public final class Shell extends FrameLayout {
         return super.dispatchKeyEventPreIme(e);
     }
 
-    @Override
-    public boolean dispatchKeyEvent(KeyEvent e) {
-        if (e.getAction() == KeyEvent.ACTION_DOWN && shortcut(e)) return true;
-        return super.dispatchKeyEvent(e);
-    }
+    /** From the Activity, which gets every key even when no view of the Shell has the focus (a window just opened). */
+    public boolean keyShortcut(KeyEvent e) { return e.getAction() == KeyEvent.ACTION_DOWN && shortcut(e); }
 
     /** Shortcuts of a physical keyboard, for the whole system; then the ones of the app in front. */
     private boolean shortcut(KeyEvent e) {

@@ -547,6 +547,12 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     public void onBackPressed() { shell.back(); }
 
     @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        if (shell != null && shell.keyShortcut(e)) return true;  // keyboard shortcuts of the system
+        return super.dispatchKeyEvent(e);
+    }
+
+    @Override
     protected void onStop() {
         super.onStop();
         shell.background();
