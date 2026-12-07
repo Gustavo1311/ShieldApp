@@ -997,14 +997,12 @@ public final class Shell extends FrameLayout {
 
     /** Shortcuts of a physical keyboard, for the whole system; then the ones of the app in front. */
     private boolean shortcut(KeyEvent e) {
-        if (e.getMetaState() != 0 || e.getKeyCode() == KeyEvent.KEYCODE_TAB)
-            android.util.Log.d("ShieldKeys", "key=" + e.getKeyCode() + " meta=" + Integer.toHexString(e.getMetaState()) + " overlays=" + overlays.size()
-                    + " windows=" + recent.size() + " current=" + (current == null ? "-" : current.entry.id) + " typing=" + typing);
         if (lock != null || boot != null || !loggedIn || !overlays.isEmpty()) return false;
         int k = e.getKeyCode();
         boolean ctrl = e.isCtrlPressed(), alt = e.isAltPressed();
         boolean terminal = current != null && current.entry.id.equals("terminal");
-        if ((ctrl || alt) && k == KeyEvent.KEYCODE_TAB) {  // Android usually keeps Alt+Tab for its own recent apps
+        // Android keeps Alt+Tab and Ctrl+Tab for itself: Alt+Esc (as in Windows) and Alt+` also switch
+        if ((alt && (k == KeyEvent.KEYCODE_ESCAPE || k == KeyEvent.KEYCODE_GRAVE)) || ((ctrl || alt) && k == KeyEvent.KEYCODE_TAB)) {
             Window to = current == null ? (recent.isEmpty() ? null : recent.get(recent.size() - 1)) : recent.size() > 1 ? recent.get(recent.size() - 2) : null;
             if (to != null) focus(to);
             return true;
