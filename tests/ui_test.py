@@ -407,6 +407,7 @@ tap(MENU)
 for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Configurações", "Galeria", "Câmera", "Vídeo", "Música"]:
     find(a)
 need(not on_screen("Programas"), "Programas is still in the app menu")
+time.sleep(2)
 shot("menu-aligned")
 need(not on_screen("sysinfo") and not on_screen("hello-shield"), "command-line tools are still in the menu")
 tap("Arquivos")
@@ -1588,6 +1589,13 @@ find("De: ana@shield")  # back on the email
 key("KEYCODE_BACK")
 tap("Atualizar")
 find("Re: Saudacao", 30)
+home()
+for _ in range(45):  # the reply came to this account too: its notice comes within a minute
+    if bell(): break
+    time.sleep(2)
+tap(BAR)
+if on_screen("Limpar tudo"):
+    tap("Limpar tudo")
 home()
 step("Email: local mail notice, reading and reply")
 
