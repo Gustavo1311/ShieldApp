@@ -1522,8 +1522,8 @@ launch("--ez", "ui_test", "true")
 unlock("segredo1")
 find(MENU)
 x1, _, x2, _ = clock_box()
-need(x1 < 540 < x2, f"the clock left the middle without a camera hole: {x1}-{x2}")
-step("bar: the clock moves away from a camera hole in the middle")
+need(x2 < 492, f"the clock is under the real camera hole of the emulator (Pixel 6, x 492-610): {x1}-{x2}")
+step("bar: the clock moves away from a camera hole in the middle, simulated and real")
 
 # ---------- accounts ----------
 app("Configurações")

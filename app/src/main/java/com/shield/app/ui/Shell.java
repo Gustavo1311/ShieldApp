@@ -350,6 +350,9 @@ public final class Shell extends FrameLayout {
         boolean centered = fakeCutout;
         if (Build.VERSION.SDK_INT >= 28) {
             DisplayCutout cut = in.getDisplayCutout();
+            // some phones only tell the hole through the display
+            if (cut == null && Build.VERSION.SDK_INT >= 29 && getContext() instanceof android.app.Activity)
+                cut = ((android.app.Activity) getContext()).getWindowManager().getDefaultDisplay().getCutout();
             if (cut != null) {
                 top = cut.getSafeInsetTop();
                 int mid = getResources().getDisplayMetrics().widthPixels / 2;
