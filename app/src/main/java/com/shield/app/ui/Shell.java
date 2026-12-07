@@ -994,7 +994,7 @@ public final class Shell extends FrameLayout {
         int k = e.getKeyCode();
         boolean ctrl = e.isCtrlPressed(), alt = e.isAltPressed();
         boolean terminal = current != null && current.entry.id.equals("terminal");
-        if (alt && k == KeyEvent.KEYCODE_TAB) {
+        if ((ctrl || alt) && k == KeyEvent.KEYCODE_TAB) {  // Android usually keeps Alt+Tab for its own recent apps
             Window to = current == null ? (recent.isEmpty() ? null : recent.get(recent.size() - 1)) : recent.size() > 1 ? recent.get(recent.size() - 2) : null;
             if (to != null) focus(to);
             return true;
