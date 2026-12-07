@@ -1522,8 +1522,13 @@ launch("--ez", "ui_test", "true")
 unlock("segredo1")
 find(MENU)
 x1, _, x2, _ = clock_box()
-need(x2 < 492, f"the clock is under the real camera hole of the emulator (Pixel 6, x 492-610): {x1}-{x2}")
-step("bar: the clock moves away from a camera hole in the middle, simulated and real")
+# the emulator gets the camera hole of a Pixel 6 only when its startup command works: asks Android
+hole = re.search(r"Bounds=\[Rect\(0, 0 - 0, 0\), Rect\((\d+), 0 - (\d+), \d+\)", adb("shell", "dumpsys", "display").decode("utf-8", "replace"))
+if hole and int(hole.group(1)) < 540 < int(hole.group(2)):
+    need(x2 < int(hole.group(1)), f"the clock is under the real camera hole of the emulator ({hole.group(1)}-{hole.group(2)}): {x1}-{x2}")
+else:
+    need(x1 < 540 < x2, f"the clock left the middle without a camera hole: {x1}-{x2}")
+step(f"bar: the clock moves away from a camera hole in the middle (emulator {'with' if hole else 'without'} one)")
 
 # ---------- accounts ----------
 app("Configurações")
