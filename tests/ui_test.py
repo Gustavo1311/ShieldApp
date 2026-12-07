@@ -1480,7 +1480,7 @@ step("USB: settings and notices when a device is connected")
 app("Calendário")
 tap("Feriados")
 tap("Buscar país")
-write("País", "Japão")
+write("País", "Japan")  # adb does not type "ã"; the English name also works
 tap("Buscar")
 tap("Japão")
 tap("Ir para data")
