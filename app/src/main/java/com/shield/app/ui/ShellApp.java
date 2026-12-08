@@ -152,6 +152,9 @@ public abstract class ShellApp {
         push(p);
     }
 
+    /** The page on top of the stack (the one on the screen), or null. */
+    protected Page top() { return stack.isEmpty() ? null : stack.get(stack.size() - 1); }
+
     protected void pop() {
         if (stack.size() > 1) stack.remove(stack.size() - 1);
         shell.hideKeyboard();

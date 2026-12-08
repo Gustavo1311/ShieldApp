@@ -5,6 +5,18 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Pen drives e HDs: o Shield OS fala direto com o dispositivo pelo USB, sem o Android, e grava a tabela de partições (GPT ou MBR) e formata em FAT32
+- App Discos: toque num pen drive para criar tabela, criar, formatar, renomear e apagar partições, e ejetar
+- Terminal: sudo disk attach sda, fdisk, parted e mkfs.fat funcionam em /dev/sda; sudo disk eject sda devolve ao Android
+- Voltar no Arquivos aberto pelo Cofre ou pelo Discos volta para o app de onde você veio
+### en
+- Pen drives and HDs: Shield OS talks to the device directly over USB, without Android, and writes the partition table (GPT or MBR) and formats as FAT32
+- Disks app: tap a pen drive to make a table, create, format, rename and delete partitions, and eject
+- Terminal: sudo disk attach sda, fdisk, parted and mkfs.fat work on /dev/sda; sudo disk eject sda gives it back to Android
+- Back in Files opened from the Vault or Disks returns to the app you came from
+
+## build-105
+### pt
 - Novo app Email: contas Gmail, Yahoo, iCloud e outros provedores (IMAP e SMTP), com anexos, rascunhos, busca e avisos de email novo
 - Email local entre as contas deste aparelho (nome@shield), também pelo comando mail no Terminal
 - Novo app Discos: discos virtuais com tabelas GPT e MBR, partições ext4 e FAT32, formatar, redimensionar e montar

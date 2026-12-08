@@ -27,7 +27,7 @@ extern "C" {
 
 static JavaVM *g_vm = nullptr;
 static jclass g_native = nullptr, g_hal = nullptr;
-static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_usbDevices, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open, m_torStart, m_torStop, m_download, m_javaStart, m_javaStop;
+static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_usbDevices, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open, m_torStart, m_torStop, m_download, m_javaStart, m_javaStop, m_rawList, m_rawOpen, m_rawRead, m_rawWrite, m_rawClose;
 static pthread_key_t g_key;
 
 static void detach_thread(void *) {
@@ -83,6 +83,11 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     m_download = e->GetStaticMethodID(g_hal, "download", "(Ljava/lang/String;II)Ljava/lang/String;");
     m_javaStart = e->GetStaticMethodID(g_hal, "javaStart", "(I)I");
     m_javaStop = e->GetStaticMethodID(g_hal, "javaStop", "(I)V");
+    m_rawList = e->GetStaticMethodID(g_hal, "rawList", "()Ljava/lang/String;");
+    m_rawOpen = e->GetStaticMethodID(g_hal, "rawOpen", "(Ljava/lang/String;)[J");
+    m_rawRead = e->GetStaticMethodID(g_hal, "rawRead", "(Ljava/lang/String;JI)[B");
+    m_rawWrite = e->GetStaticMethodID(g_hal, "rawWrite", "(Ljava/lang/String;J[B)I");
+    m_rawClose = e->GetStaticMethodID(g_hal, "rawClose", "(Ljava/lang/String;)V");
     if (check_exc(e)) return JNI_ERR;
     return JNI_VERSION_1_6;
 }
@@ -243,6 +248,74 @@ extern "C" int hal_usb_devices(char *buf, size_t n) {
     e->ReleaseStringUTFChars(s, c);
     e->DeleteLocalRef(s);
     return 0;
+}
+
+// ---------------- real drives (hal/UsbDrive.java: USB mass storage spoken directly) ----------------
+
+extern "C" int hal_raw_list(char *buf, size_t n) {
+    JNIEnv *e = env();
+    if (!e) return -1;
+    jstring s = (jstring)e->CallStaticObjectMethod(g_hal, m_rawList);
+    if (check_exc(e) || !s) return -1;
+    const char *c = e->GetStringUTFChars(s, nullptr);
+    snprintf(buf, n, "%s", c);
+    e->ReleaseStringUTFChars(s, c);
+    e->DeleteLocalRef(s);
+    return 0;
+}
+
+extern "C" int hal_raw_open(const char *name, uint64_t *sectors, uint32_t *ssize) {
+    JNIEnv *e = env();
+    if (!e) return -EIO;
+    jstring n = e->NewStringUTF(name);
+    jlongArray a = (jlongArray)e->CallStaticObjectMethod(g_hal, m_rawOpen, n);
+    e->DeleteLocalRef(n);
+    if (check_exc(e) || !a) return -EIO;
+    jlong v[2] = {0, 0};
+    e->GetLongArrayRegion(a, 0, 2, v);
+    e->DeleteLocalRef(a);
+    if (v[0] < 0) return (int)v[0];  // -errno: no permission, gone...
+    *sectors = (uint64_t)v[0];
+    *ssize = (uint32_t)v[1];
+    return 0;
+}
+
+extern "C" int hal_raw_io(const char *name, int write, uint64_t lba, uint32_t count, void *buf) {
+    JNIEnv *e = env();
+    if (!e) return -EIO;
+    jstring n = e->NewStringUTF(name);
+    int r = 0;
+    if (write) {
+        jsize len = (jsize)(count * 512u);
+        jbyteArray a = e->NewByteArray(len);
+        if (!a) {
+            e->DeleteLocalRef(n);
+            return -ENOMEM;
+        }
+        e->SetByteArrayRegion(a, 0, len, (const jbyte *)buf);
+        r = e->CallStaticIntMethod(g_hal, m_rawWrite, n, (jlong)lba, a);
+        e->DeleteLocalRef(a);
+        if (check_exc(e)) r = -EIO;
+    } else {
+        jbyteArray a = (jbyteArray)e->CallStaticObjectMethod(g_hal, m_rawRead, n, (jlong)lba, (jint)count);
+        if (check_exc(e) || !a) r = -EIO;
+        else {
+            if (e->GetArrayLength(a) != (jsize)(count * 512u)) r = -EIO;
+            else e->GetByteArrayRegion(a, 0, (jsize)(count * 512u), (jbyte *)buf);
+            e->DeleteLocalRef(a);
+        }
+    }
+    e->DeleteLocalRef(n);
+    return r;
+}
+
+extern "C" int hal_raw_close(const char *name) {
+    JNIEnv *e = env();
+    if (!e) return -EIO;
+    jstring n = e->NewStringUTF(name);
+    e->CallStaticVoidMethod(g_hal, m_rawClose, n);
+    e->DeleteLocalRef(n);
+    return check_exc(e) ? -EIO : 0;
 }
 
 extern "C" int hal_random(uint8_t *buf, size_t n) {

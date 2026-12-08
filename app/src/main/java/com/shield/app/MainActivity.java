@@ -51,7 +51,7 @@ import java.util.function.Function;
 public final class MainActivity extends Activity implements Shell.Platform, Hal.PermissionRequester {
     private static final int REQ_FILE = 41, REQ_PERMS = 42, REQ_IMPORT = 43, REQ_EXPORT = 44, REQ_USB = 45;
     /** Tests only (debug variant): pretends a USB device came or went. */
-    private static final String TEST_USB = "com.shield.app.TEST_USB", TEST_UPDATE = "com.shield.app.TEST_UPDATE";
+    private static final String TEST_USB = "com.shield.app.TEST_USB", TEST_UPDATE = "com.shield.app.TEST_UPDATE", TEST_DRIVE = "com.shield.app.TEST_DRIVE";
     private static final int MAX_IMPORT = 32 * 1024 * 1024;
 
     private static Thread bootThread;
@@ -75,6 +75,8 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
             if (a.equals(UsbManager.ACTION_USB_DEVICE_ATTACHED) || a.equals(UsbManager.ACTION_USB_DEVICE_DETACHED)) {
                 UsbDevice d = i.getParcelableExtra(UsbManager.EXTRA_DEVICE);
                 if (d != null) shell.usbChanged(a.equals(UsbManager.ACTION_USB_DEVICE_ATTACHED), Usb.describe(d));
+            } else if (a.equals(TEST_DRIVE)) {
+                com.shield.app.hal.UsbDrive.test(c, !i.getBooleanExtra("gone", false));
             } else if (a.equals(TEST_UPDATE)) {
                 Modules.Update u = shell.updater();
                 if (u != null) u.pretend(i.getIntExtra("build", 9999), "## build-9999\n### pt\n- Novidade de teste: modo escuro mais bonito\n- Outra novidade de teste\n### en\n- Test news: nicer dark mode\n- Another test news\n");
@@ -132,6 +134,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         if (debug && Build.VERSION.SDK_INT >= 33) {
             IntentFilter tests = new IntentFilter(TEST_USB);
             tests.addAction(TEST_UPDATE);
+            tests.addAction(TEST_DRIVE);
             registerReceiver(usbEvents, tests, Context.RECEIVER_EXPORTED);
         }
         if (ShieldNative.isBooted()) shell.booted();

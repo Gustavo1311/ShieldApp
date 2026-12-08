@@ -192,6 +192,17 @@ public final class Hal {
     /** Called by the kernel for /sys/bus/usb/devices. */
     public static String usbDevices() { return Usb.list(ctx); }
 
+    // real drives, spoken to directly (UsbDrive): partition tables and formats without Android's storage
+    public static String rawList() { return UsbDrive.list(ctx); }
+
+    public static long[] rawOpen(String name) { return UsbDrive.open(ctx, name); }
+
+    public static byte[] rawRead(String name, long lba, int count) { return UsbDrive.read(name, lba, count); }
+
+    public static int rawWrite(String name, long lba, byte[] data) { return UsbDrive.write(name, lba, data); }
+
+    public static void rawClose(String name) { UsbDrive.close(name); }
+
     // ---------------- entropy ----------------
     public static byte[] random(int n) {
         byte[] b = new byte[n];

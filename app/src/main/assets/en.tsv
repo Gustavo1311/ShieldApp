@@ -1147,3 +1147,23 @@ Partição /dev/%s criada	Partition /dev/%s created
 Tamanho em MiB	Size in MiB
 Sem formatar	Unformatted
 Opcional. Aparece em Arquivos e no lsblk.	Optional. Shows up in Files and in lsblk.
+O Shield OS fala direto com o dispositivo USB para particionar e formatar, sem o Android.	Shield OS talks to the USB device directly to partition and format it, without Android.
+Com o Android  ·  toque para gerenciar	With Android  ·  tap to manage
+Abertos pelo Android	Opened by Android
+Para ver e copiar os arquivos.	To see and copy the files.
+Ejetar	Eject
+Gerenciar %s?	Manage %s?
+O Shield OS vai usar o dispositivo direto pelo USB. Enquanto isso o Android deixa de mostrar os arquivos dele; ao terminar, toque em Ejetar e conecte de novo.	Shield OS will use the device directly over USB. Meanwhile Android stops showing its files; when you are done, tap Eject and plug it in again.
+Gerenciar	Manage
+Para usar o pen drive.	To use the pen drive.
+Para ejetar o pen drive.	To eject the pen drive.
+%s ejetado	%s ejected
+Pode remover o dispositivo. Para o Android abrir os arquivos, desconecte e conecte de novo.	You can remove the device. For Android to open the files, unplug it and plug it in again.
+Com o Android	With Android
+Para particionar ou formatar, o Shield OS usa o dispositivo direto pelo USB. Enquanto isso o Android deixa de mostrar os arquivos dele.	To partition or format, Shield OS uses the device directly over USB. Meanwhile Android stops showing its files.
+Gerenciar partições	Manage partitions
+O dispositivo inteiro está formatado em %s, sem partições. Uma tabela nova apaga tudo.	The whole device is formatted as %s, without partitions. A new table erases everything.
+Toque numa partição para formatar, renomear ou apagar.	Tap a partition to format, rename or delete it.
+Ao terminar, ejete e conecte de novo para o Android abrir os arquivos.	When you are done, eject and plug it in again for Android to open the files.
+Formatar em FAT32	Format as FAT32
+FAT32 (lido por todos os sistemas)	FAT32 (read by every system)
