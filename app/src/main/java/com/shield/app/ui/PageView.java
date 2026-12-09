@@ -185,11 +185,16 @@ final class PageView extends View {
     }
 
     private void scroll() {
-        for (ViewParent p = getParent(); p != null; p = p.getParent())
+        // where the page starts inside the scrolled content: the tops of every view up to the ScrollView
+        int top = getTop();
+        for (ViewParent p = getParent(); p != null; p = p.getParent()) {
             if (p instanceof ScrollView) {
-                ((ScrollView) p).scrollTo(0, Math.max(0, getTop() + Math.round(scrollTo * scale())));
+                // a new page shows the bar above it; a #fragment goes to its place in the page
+                ((ScrollView) p).scrollTo(0, scrollTo <= 0 ? 0 : Math.max(0, top + Math.round(scrollTo * scale())));
                 return;
             }
+            if (p instanceof View) top += ((View) p).getTop();
+        }
     }
 
     @Override
