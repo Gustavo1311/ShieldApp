@@ -25,7 +25,9 @@ import com.shield.app.ShieldNative;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Window of a program made with Shield Tools.
@@ -40,6 +42,7 @@ final class ScriptApp extends ShellApp {
     private Item root;
     private String[] shown;  // last content, to draw again when the theme changes
     private int sent;
+    private final Map<Integer, Bitmap> pictures = new HashMap<>();  // pictures of web pages (Véu), sent once
 
     /** What the program asked to show, and the view that shows it. */
     private static final class Item {
@@ -114,7 +117,16 @@ final class ScriptApp extends ShellApp {
         Item now = new Item("root");
         List<Item> open = new ArrayList<>();
         open.add(now);
+        StringBuilder got = new StringBuilder();
         for (int i = 5; i + 3 < f.length; i += 4) {
+            if (f[i].equals("pageimg")) {  // id, "WxH", RGBA in base64
+                if (fresh && picture(f[i + 1], f[i + 2], f[i + 3])) got.append(got.length() > 0 ? "," : "").append(f[i + 1]);
+                continue;
+            }
+        }
+        if (got.length() > 0) send("got", f[0] + ":1", got.toString());
+        for (int i = 5; i + 3 < f.length; i += 4) {
+            if (f[i].equals("pageimg")) continue;
             Item parent = open.get(open.size() - 1);
             if (f[i].equals("end")) {
                 if (open.size() > 1) open.remove(open.size() - 1);
@@ -129,6 +141,31 @@ final class ScriptApp extends ShellApp {
             if (x.type.equals("error")) failed = true;
         }
         update(root, now, Integer.parseInt(f[1]));
+        if (got.length() > 0)
+            for (Item x : root.kids)
+                if (x.type.equals("page"))
+                    for (String id : got.toString().split(",")) ((PageView) x.view).arrived(Integer.parseInt(id));
+    }
+
+    private boolean picture(String id, String size, String data) {
+        try {
+            int key = Integer.parseInt(id);
+            if (pictures.containsKey(key)) return true;
+            String[] wh = size.split("x");
+            int w = Integer.parseInt(wh[0]), h = Integer.parseInt(wh[1]);
+            if (w <= 0 || h <= 0 || w > 4096 || h > 4096) return false;
+            byte[] px = Base64.decode(data, Base64.DEFAULT);
+            if (px.length != w * h * 4) return false;
+            int[] argb = new int[w * h];
+            for (int i = 0, j = 0; i < argb.length; i++, j += 4)
+                argb[i] = (px[j + 3] & 0xff) << 24 | (px[j] & 0xff) << 16 | (px[j + 1] & 0xff) << 8 | (px[j + 2] & 0xff);
+            Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            b.setPixels(argb, 0, w, 0, 0, w, h);
+            pictures.put(key, b);
+            return true;
+        } catch (RuntimeException | OutOfMemoryError e) {
+            return false;
+        }
     }
 
     private static boolean same(Item a, Item b) {
@@ -183,7 +220,7 @@ final class ScriptApp extends ShellApp {
 
     private void fill(Item x) {
         switch (x.type) {
-            case "input": {
+            case "input": case "password": {
                 EditText e = (EditText) x.view;
                 e.setHint(x.text);
                 e.setContentDescription(x.text);
@@ -207,6 +244,7 @@ final class ScriptApp extends ShellApp {
                 return;
             case "space": case "row": return;
             case "canvas": ((Picture) x.view).set(x.text, x.extra); return;
+            case "page": ((PageView) x.view).set(x.text, x.extra); return;
             default:
                 if (!((TextView) x.view).getText().toString().equals(x.text)) ((TextView) x.view).setText(x.text);  // a frame a second must not lay out the page again
         }
@@ -229,11 +267,12 @@ final class ScriptApp extends ShellApp {
             }
             case "progress": x.view = new Ui.Level(c, 0); break;
             case "canvas": x.view = new Picture(c, (kind, value) -> send(kind, x.id, value)); break;
+            case "page": x.view = new PageView(c, pictures, (kind, value) -> send(kind, x.id, value)); break;
             case "button":
                 x.view = Ui.button(c, "", Ui.FLAT, v -> send("tap", x.id, ""));
                 break;
-            case "input": {
-                EditText e = Ui.entry(c, x.text, false);
+            case "input": case "password": {
+                EditText e = Ui.entry(c, x.text, x.type.equals("password"));
                 e.setText(x.extra);
                 e.addTextChangedListener(new TextWatcher() {
                     @Override

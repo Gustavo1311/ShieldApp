@@ -27,7 +27,7 @@ extern "C" {
 
 static JavaVM *g_vm = nullptr;
 static jclass g_native = nullptr, g_hal = nullptr;
-static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_usbDevices, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open, m_torStart, m_torStop, m_download, m_javaStart, m_javaStop, m_rawList, m_rawOpen, m_rawRead, m_rawWrite, m_rawClose;
+static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_usbDevices, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open, m_torStart, m_torStop, m_download, m_javaStart, m_javaStop, m_rawList, m_rawOpen, m_rawRead, m_rawWrite, m_rawClose, m_connOpen;
 static pthread_key_t g_key;
 
 static void detach_thread(void *) {
@@ -88,6 +88,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     m_rawRead = e->GetStaticMethodID(g_hal, "rawRead", "(Ljava/lang/String;JI)[B");
     m_rawWrite = e->GetStaticMethodID(g_hal, "rawWrite", "(Ljava/lang/String;J[B)I");
     m_rawClose = e->GetStaticMethodID(g_hal, "rawClose", "(Ljava/lang/String;)V");
+    m_connOpen = e->GetStaticMethodID(g_hal, "connOpen", "(Ljava/lang/String;IZILjava/lang/String;I)I");
     if (check_exc(e)) return JNI_ERR;
     return JNI_VERSION_1_6;
 }
@@ -419,6 +420,25 @@ extern "C" int hal_download(const char *url, int fd, int tor, int (*step)(long d
     snprintf(reply, n, "%s", c);
     e->ReleaseStringUTFChars(s, c);
     e->DeleteLocalRef(s);
+    return 0;
+}
+
+// the browser gets one end of a local socket; hal/Conn.java joins the other end to the site
+extern "C" int hal_conn_open(const char *host, int port, int tls, int socks, const char *isolation, int *fd) {
+    JNIEnv *e = env();
+    int s[2];
+    if (!e) return -ENODEV;
+    if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, s) < 0) return -errno;
+    jstring h = e->NewStringUTF(host), iso = e->NewStringUTF(isolation ? isolation : "");
+    int r = e->CallStaticIntMethod(g_hal, m_connOpen, h, (jint)port, (jboolean)(tls ? JNI_TRUE : JNI_FALSE), (jint)socks, iso, (jint)s[1]);  // takes s[1]
+    e->DeleteLocalRef(h);
+    e->DeleteLocalRef(iso);
+    if (check_exc(e)) r = -EIO;
+    if (r < 0) {
+        close(s[0]);
+        return r;
+    }
+    *fd = s[0];
     return 0;
 }
 

@@ -339,6 +339,11 @@ public final class Hal {
         }
     }
 
+    /** Browser connections (hal_conn_open): see Conn. */
+    public static int connOpen(String host, int port, boolean tls, int socks, String isolation, int fd) {
+        return Conn.open(host, port, tls, socks, isolation, fd);
+    }
+
     // ---------------- hdownload ----------------
     private static final Object torLock = new Object();
     private static int torUsers;

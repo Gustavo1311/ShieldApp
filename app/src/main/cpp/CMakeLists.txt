@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 file(GLOB KERNEL_SRC ${CMAKE_CURRENT_SOURCE_DIR}/kernel/*.c ${CMAKE_CURRENT_SOURCE_DIR}/kernel/crypto/*.c)
-file(GLOB USER_SRC ${CMAKE_CURRENT_SOURCE_DIR}/userland/*.cpp)
+file(GLOB USER_SRC ${CMAKE_CURRENT_SOURCE_DIR}/userland/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/userland/web/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/userland/web/js/*.cpp)
 
 add_library(shieldos SHARED ${KERNEL_SRC} ${USER_SRC} ${CMAKE_CURRENT_SOURCE_DIR}/jni/shield_jni.cpp)
 

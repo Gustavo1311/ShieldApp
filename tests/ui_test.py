@@ -1690,6 +1690,28 @@ shot("gl-cube")
 home()
 step("3D Demos (Shield GL): picture, scene buttons and dragging")
 
+# Véu, the browser: home page in Tor mode, the menu, the direct mode warning and a real page
+app("Véu")
+find("Página da web", 40)
+text_with("Tor")
+find("Véu")
+shot("veu-inicio")
+tap("☰")
+find("JavaScript neste site")
+tap("Conexão direta (sem Tor)")
+tap("Usar conexão direta")
+text_with("Direto")
+write("Endereço ou pesquisa", "example.com")
+tap("Ir")
+end = time.time() + 90
+while time.time() < end and not (on_screen("Example Domain") or on_screen("A página não abriu")):
+    time.sleep(2)
+shot("veu-pagina")
+need(on_screen("Example Domain"), "example.com opened in Véu (direct mode)")
+find("Página da web")
+home()
+step("Véu: home page in Tor mode, menu, direct mode with its warning, and example.com")
+
 app("Terminal")
 term("mkdir -p ~/um-nome-de-pasta-bem-comprido-mesmo; clear; ls ~", 3)
 shot("terminal-ls")
