@@ -1724,6 +1724,10 @@ tap("Menu")
 find("Favoritos")
 find("Histórico")
 shot("veu-menu")
+for _ in range(6):  # the menu is taller than the space between the bars
+    if on_screen("Conexão direta (sem Tor)"):
+        break
+    swipe(540, 1250, 540, 650)
 tap("Conexão direta (sem Tor)")
 tap("Usar conexão direta")
 text_with("Direto")

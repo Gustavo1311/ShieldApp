@@ -354,11 +354,16 @@ final class ScriptApp extends ShellApp {
             case "canvas": x.view = new Picture(c, (kind, value) -> send(kind, x.id, value)); break;
             case "page": x.view = new PageView(c, pictures, (kind, value) -> send(kind, x.id, value)); break;
             case "button":
-                x.view = Ui.button(c, "", Ui.FLAT, v -> send("tap", x.id, ""));
+                x.view = Ui.button(c, "", Ui.FLAT, v -> {
+                    shell.hideKeyboard();  // a button ends the typing (Save, Send)
+                    send("tap", x.id, "");
+                });
                 break;
             case "icon":
                 x.view = Ui.iconButton(c, R.drawable.ic_package, x.text, dark ? 0xFFFFFFFF : Theme.fg(), v -> {
-                    if (!x.extra.endsWith(":off")) send("tap", x.id, "");
+                    if (x.extra.endsWith(":off")) return;
+                    shell.hideKeyboard();
+                    send("tap", x.id, "");
                 });
                 break;
             case "tabs":
@@ -412,7 +417,10 @@ final class ScriptApp extends ShellApp {
                 t.setMinHeight(Ui.dp(52));
                 t.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(10));
                 t.setBackground(Ui.press(Ui.round(Theme.card(), 12), 12, Theme.fg()));
-                if (!x.id.endsWith(":-1")) t.setOnClickListener(v -> send("tap", x.id, ""));
+                if (!x.id.endsWith(":-1")) t.setOnClickListener(v -> {
+                    shell.hideKeyboard();
+                    send("tap", x.id, "");
+                });
                 x.view = t;
                 break;
             }
