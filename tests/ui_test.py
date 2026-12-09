@@ -1690,27 +1690,86 @@ shot("gl-cube")
 home()
 step("3D Demos (Shield GL): picture, scene buttons and dragging")
 
-# Véu, the browser: home page in Tor mode, the menu, the direct mode warning and a real page
+# Véu, the browser: white home page with shortcuts, the bars, a shortcut of your own, the menu, a real page,
+# the history, and the tab manager with normal and anonymous tabs
+def page_tap(css_x, css_y):
+    """Taps the page drawn by Véu at a point in CSS pixels (the page is as wide in CSS pixels as in dp)."""
+    pg = find("Página da web")
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", pg.get("bounds")))
+    density = int(re.findall(r"\d+", adb("shell", "wm", "density").decode())[-1]) / 160
+    width_css = (x2 - x1) / density
+    adb("shell", "input", "tap", str(int(x1 + (width_css / 2 + css_x) * density)), str(int(y1 + css_y * density)))
+    time.sleep(1)
+
+
+def descs(prefix):
+    return [n for n in nodes() if (n.get("content-desc") or "").startswith(prefix)]
+
+
 app("Véu")
 find("Página da web", 40)
+find("Pesquisar ou digitar endereço")
+find("Menu")
+find("Abas")
 text_with("Tor")
-find("Véu")
 shot("veu-inicio")
-tap("☰")
-find("JavaScript neste site")
+page_tap(-100, 275)  # the + below the Instagram shortcut (first column, second row)
+find("Novo atalho")
+write("Endereço do site", "wikipedia.org")
+tap("Salvar")
+find("Página da web")
+time.sleep(1)
+shot("veu-atalho")
+tap("Menu")
+find("Favoritos")
+find("Histórico")
+shot("veu-menu")
 tap("Conexão direta (sem Tor)")
 tap("Usar conexão direta")
 text_with("Direto")
-write("Endereço ou pesquisa", "example.com")
-tap("Ir")
+write("Pesquisar ou digitar endereço", "example.com")
+key("KEYCODE_ENTER")
 end = time.time() + 90
-while time.time() < end and not (on_screen("Example Domain") or on_screen("A página não abriu")):
+while time.time() < end and not (on_screen("Example Domain") or on_screen("Não abriu")):
     time.sleep(2)
 shot("veu-pagina")
-need(on_screen("Example Domain"), "example.com opened in Véu (direct mode)")
+need(on_screen("Example Domain"), "example.com opened in Véu (direct mode, Enter in the search bar)")
+tap("Menu")
+tap("Histórico")
+text_with("Example Domain")
+key("KEYCODE_BACK")
 find("Página da web")
+step("Véu: home page with shortcuts, + adds one, menu, direct mode, Enter opens example.com and the history shows it")
+
+tap("Abas")
+find("Nova aba")
+need(len(descs("Aba: ")) == 1, "the tab manager shows the open tab")
+tap("Nova aba")
+find("Pesquisar ou digitar endereço", 40)
+tap("Abas")
+find("Nova aba")
+end = time.time() + 10
+while time.time() < end and len(descs("Aba: ")) < 2:
+    time.sleep(1)
+need(len(descs("Aba: ")) == 2, "two tabs in the tab manager")
+shot("veu-abas")
+tap_node(descs("Fechar aba")[-1])
+time.sleep(1)
+need(len(descs("Aba: ")) == 1, "the X closes a tab")
+tap("Abas anônimas")
+text_with("Nenhuma aba anônima")
+tap("Nova aba")
+text_with("Anônima", 40)
+shot("veu-anonima")
+tap("Abas")
+find("Nova aba")
+tap("Mais opções")
+tap("Fechar todas as abas")
+tap("Fechar todas")
+find("Pesquisar ou digitar endereço", 20)
+need(not any("Anônima" in (n.get("text") or "") for n in nodes()), "closing all anonymous tabs goes back to a normal tab")
 home()
-step("Véu: home page in Tor mode, menu, direct mode with its warning, and example.com")
+step("Véu: tab manager with previews, the floating + button, X, anonymous tabs and Close all tabs")
 
 app("Terminal")
 term("mkdir -p ~/um-nome-de-pasta-bem-comprido-mesmo; clear; ls ~", 3)

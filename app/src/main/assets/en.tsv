@@ -1177,3 +1177,15 @@ Feche os arquivos abertos do pen drive antes. As partições montadas serão des
 Monte uma partição FAT para abrir os arquivos no Shield OS. Ao terminar, ejete antes de remover.	Mount a FAT partition to open its files in Shield OS. When done, eject before removing it.
 Pen drive %s  ·  %s	Pen drive %s  ·  %s
 Página da web	Web page
+Já há 8 abas abertas. Feche uma para abrir outra.	There are already 8 open tabs. Close one to open another.
+Abas	Tabs
+Mais opções	More options
+Fechar todas as abas	Close all tabs
+Fechar todas as abas anônimas?	Close all anonymous tabs?
+Fechar todas as abas?	Close all tabs?
+Fechar todas	Close all
+Abas anônimas	Anonymous tabs
+Nenhuma aba anônima. Abas anônimas usam sempre o Tor e não gravam histórico.	No anonymous tabs. Anonymous tabs always use Tor and write no history.
+Nenhuma aba.	No tabs.
+Fechar aba	Close tab
+Aba	Tab

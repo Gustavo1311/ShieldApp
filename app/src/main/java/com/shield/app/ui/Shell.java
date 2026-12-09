@@ -953,7 +953,7 @@ public final class Shell extends FrameLayout {
         sync();
     }
 
-    private void snapshot(Window w) {
+    void snapshot(Window w) {
         View v = w.app.host;
         if (v.getWidth() == 0 || v.getHeight() == 0) return;
         w.thumb = Bitmap.createBitmap(Math.max(1, v.getWidth() / 2), Math.max(1, v.getHeight() / 2), Bitmap.Config.ARGB_8888);
@@ -1020,6 +1020,29 @@ public final class Shell extends FrameLayout {
 
     public void close(ShellApp a) {
         for (Window w : new ArrayList<>(windows)) if (w.app == a) close(w);
+    }
+
+    // ---------------- tabs: programs with many windows (Véu) ----------------
+
+    private int tabSerial;
+
+    /** The windows of a program that opens tabs, oldest first; anon picks its anonymous tabs. */
+    public List<Window> tabsOf(String program, boolean anon) {
+        List<Window> out = new ArrayList<>();
+        for (Window w : windows)
+            if (w.app instanceof ScriptApp && ((ScriptApp) w.app).isTab(program, anon)) out.add(w);
+        return out;
+    }
+
+    /** A new tab: a window of its own (and a process of its own) for the same program. */
+    public void openTab(String program, boolean anon) {
+        Entry base = entry(program);
+        String name = base != null ? base.name : program;
+        Entry e = new Entry((base != null ? base.id : program) + (anon ? "#anon" : "#") + (++tabSerial), name, base != null ? base.icon : R.drawable.ic_package,
+                base != null ? base.color : 0xFF6F8396, s -> new ScriptApp(s, program, name, anon), null, base != null ? base.order : 100);
+        e.pkg = base != null ? base.pkg : null;
+        e.hidden = true;
+        launch(e, null);
     }
 
     // ---------------- keyboard and mouse ----------------

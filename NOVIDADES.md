@@ -5,6 +5,20 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Véu: nova tela inicial branca com a barra de pesquisa no topo e atalhos para Instagram, Facebook e DuckDuckGo, mais até quatro atalhos seus no botão +
+- Véu: barra inferior com Voltar, Avançar, Menu (favoritos, histórico, recarregar e as chaves de privacidade) e o gerenciador de abas
+- Véu: gerenciador de abas com prévia de cada página, X para fechar, botão + flutuante, opção Fechar todas as abas e abas anônimas (sempre pelo Tor, sem histórico)
+- Véu: favoritos e histórico ficam salvos neste aparelho; Nova identidade apaga o histórico
+- Véu: cantos arredondados (border-radius) e cores light-dark() nas páginas
+### en
+- Véu: new white home screen with the search bar at the top and shortcuts to Instagram, Facebook and DuckDuckGo, plus up to four of your own with the + button
+- Véu: bottom bar with Back, Forward, Menu (favorites, history, reload and the privacy switches) and the tab manager
+- Véu: tab manager with a preview of each page, X to close, a floating + button, a Close all tabs option and anonymous tabs (always through Tor, no history)
+- Véu: favorites and history are kept on this device; New identity erases the history
+- Véu: rounded corners (border-radius) and light-dark() colors in pages
+
+## build-115
+### pt
 - Pen drives e HDs: o Shield OS fala direto com o dispositivo pelo USB, sem o Android, e grava a tabela de partições (GPT ou MBR) e formata em FAT32
 - App Discos: toque num pen drive para criar tabela, criar, formatar, renomear e apagar partições, e ejetar
 - Terminal: sudo disk attach sda, fdisk, parted e mkfs.fat funcionam em /dev/sda; sudo disk eject sda devolve ao Android

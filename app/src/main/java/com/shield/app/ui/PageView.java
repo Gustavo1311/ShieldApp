@@ -122,8 +122,8 @@ final class PageView extends View {
             try {
                 kind[i] = f[0].charAt(0);
                 switch (kind[i]) {
-                    case 'R':  // x y w h color
-                        nums[i] = new float[] {fl(f[1]), fl(f[2]), fl(f[3]), fl(f[4])};
+                    case 'R':  // x y w h color [radius]
+                        nums[i] = new float[] {fl(f[1]), fl(f[2]), fl(f[3]), fl(f[4]), f.length > 6 ? fl(f[6]) : 0};
                         colors[i] = argb(f[5]);
                         break;
                     case 'T':  // x baseline size flags family color width text
@@ -214,7 +214,8 @@ final class PageView extends View {
                     if (v[1] > bottom || v[1] + v[3] < top) break;
                     paint.setStyle(Paint.Style.FILL);
                     paint.setColor(colors[i]);
-                    cv.drawRect(v[0], v[1], v[0] + v[2], v[1] + v[3], paint);
+                    if (v[4] > 0) cv.drawRoundRect(v[0], v[1], v[0] + v[2], v[1] + v[3], v[4], v[4], paint);
+                    else cv.drawRect(v[0], v[1], v[0] + v[2], v[1] + v[3], paint);
                     break;
                 case 'T': {
                     float size = v[2];
