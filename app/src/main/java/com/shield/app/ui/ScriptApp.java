@@ -207,7 +207,8 @@ final class ScriptApp extends ShellApp {
                 return;
             case "space": case "row": return;
             case "canvas": ((Picture) x.view).set(x.text, x.extra); return;
-            default: ((TextView) x.view).setText(x.text);
+            default:
+                if (!((TextView) x.view).getText().toString().equals(x.text)) ((TextView) x.view).setText(x.text);  // a frame a second must not lay out the page again
         }
     }
 

@@ -1672,6 +1672,10 @@ def text_with(part, timeout=30):
 
 
 app("Demos 3D")
+time.sleep(6)
+# while it spins the screen never rests and uiautomator cannot read it: a tap on the picture pauses it
+adb("shell", "input", "tap", "540", "700")
+time.sleep(2)
 pic = find("Imagem do programa", 40)
 text_with("triângulos")
 text_with("FPS")
@@ -1680,6 +1684,8 @@ tap("Cubo")
 text_with(" 12 triângulos")
 x1, y1, x2, y2 = map(int, re.findall(r"\d+", pic.get("bounds")))
 swipe((x1 + x2) // 2 - 200, (y1 + y2) // 2, (x1 + x2) // 2 + 200, (y1 + y2) // 2 + 60)
+time.sleep(1)
+find("Imagem do programa")
 shot("gl-cube")
 home()
 step("3D Demos (Shield GL): picture, scene buttons and dragging")
