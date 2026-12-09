@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       # each build has its own folder in the "packages" branch; the APK downloads the shieldos.zip from there
       ROOTFS_TAG: build-${{ github.run_number }}
