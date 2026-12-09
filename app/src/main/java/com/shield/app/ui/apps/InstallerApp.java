@@ -70,7 +70,7 @@ public final class InstallerApp extends ShellApp {
                     {"files", T.t("Arquivos")}, {"commands", T.t("Comandos")}};
             List<String> ask = new ArrayList<>();
             for (String[] n : names) if (Arrays.asList(p[PERMS].split("[, ]+")).contains(n[0])) ask.add(n[1]);
-            g.add(Ui.row(c, R.drawable.ic_lock, T.t("Pede acesso a: %s", String.join(", ", ask)), T.t("Nada é liberado sem você ligar em Programas"), null, null));
+            g.add(Ui.row(c, R.drawable.ic_lock, T.t("Pede acesso a: %s", String.join(", ", ask)), T.t("Nada é liberado sem você ligar em Configurações > Aplicativos"), null, null));
         }
         page.body(Ui.page(c, Ui.status(c, R.drawable.ic_package, label(), p[DESC]), g,
                 Ui.button(c, T.t("Continuar"), Ui.SUGGESTED, v -> where(null)),

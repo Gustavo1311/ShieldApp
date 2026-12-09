@@ -9,11 +9,19 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - App Discos: toque num pen drive para criar tabela, criar, formatar, renomear e apagar partições, e ejetar
 - Terminal: sudo disk attach sda, fdisk, parted e mkfs.fat funcionam em /dev/sda; sudo disk eject sda devolve ao Android
 - Voltar no Arquivos aberto pelo Cofre ou pelo Discos volta para o app de onde você veio
+- Leitor de FAT32 e FAT16 do próprio Shield OS: monte a partição do pen drive no Discos (ou sudo mount /dev/sda1 /mnt/pen) e abra, copie, renomeie e apague arquivos, com nomes longos e acentos
+- Novo Shield GL, gráficos 3D feitos do zero e inspirados no Mesa 3D: apps Demos 3D e Engrenagens, e os comandos glxinfo, glxgears e gldemo
+- Terminal: o ls usa colunas do tamanho de cada nome, sem espaço sobrando entre Download e Mídia
+- O app Programas saiu: instale, desinstale e veja os programas em Configurações > Aplicativos
 ### en
 - Pen drives and HDs: Shield OS talks to the device directly over USB, without Android, and writes the partition table (GPT or MBR) and formats as FAT32
 - Disks app: tap a pen drive to make a table, create, format, rename and delete partitions, and eject
 - Terminal: sudo disk attach sda, fdisk, parted and mkfs.fat work on /dev/sda; sudo disk eject sda gives it back to Android
 - Back in Files opened from the Vault or Disks returns to the app you came from
+- Shield OS's own FAT32 and FAT16 reader: mount the pen drive partition in Disks (or sudo mount /dev/sda1 /mnt/pen) and open, copy, rename and delete files, with long names and accents
+- New Shield GL, 3D graphics made from scratch and inspired by Mesa 3D: the 3D Demos and Gears apps, and the glxinfo, glxgears and gldemo commands
+- Terminal: ls uses columns as wide as each name, with no extra space between Download and Mídia
+- The Programs app is gone: install, uninstall and see programs in Settings > Apps
 
 ## build-105
 ### pt

@@ -30,7 +30,6 @@ import com.shield.app.R;
 import com.shield.app.hal.Hal;
 import com.shield.app.ui.apps.InstallerApp;
 import com.shield.app.ui.apps.SettingsApp;
-import com.shield.app.ui.apps.SoftwareApp;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -187,10 +186,7 @@ public final class Shell extends FrameLayout {
 
     private void baseEntries() {
         entries.clear();
-        // without these two there would be no way to reinstall the others, so they live in the APK
-        Entry software = new Entry("software", T.t("Programas"), R.drawable.ic_package, 0xFF9141AC, SoftwareApp::new, null, 3);
-        software.hidden = desk != safeHome;  // opened from Settings; the safe home keeps it, to reinstall the rest
-        entries.add(software);
+        // without these there would be no way to reinstall the others (Settings > Apps), so they live in the APK
         entries.add(new Entry("settings", T.t("Configurações"), R.drawable.ic_settings, 0xFF6F8396, SettingsApp::new, null, 4));
         Entry installer = new Entry("installer", T.t("Instalador"), R.drawable.ic_package, 0xFF26A269, InstallerApp::new, null, 4);
         installer.hidden = true;
@@ -209,7 +205,7 @@ public final class Shell extends FrameLayout {
             for (String l : need.text().split("\n")) if (!l.trim().isEmpty() && !l.trim().startsWith("#")) required.add(l.trim());
             baseEntries();
             for (String[] x : apps.rows(2)) {
-                if (x[0].equals("software") || x[0].equals("settings")) continue;
+                if (x[0].equals("settings")) continue;
                 Map<String, String> d = AppLoader.parse(x[1]);
                 int icon = getResources().getIdentifier("ic_" + d.get("icon"), "drawable", getContext().getPackageName());
                 String name = d.get(T.lang().equals("en") && d.containsKey("name.en") ? "name.en" : "name");

@@ -153,19 +153,27 @@ def app(name):
     home()
     tap(MENU)
     tap(name)
-    if name in ("Configurações", "Settings"):  # Programas opens from the bottom of it: back to the top
+    if name in ("Configurações", "Settings"):  # it may be scrolled or still on Apps: back to the top of the first page
         time.sleep(1)
         top = "Aparência" if name == "Configurações" else "Appearance"
-        for _ in range(4):
+        for _ in range(5):
             if on_screen(top): break
             swipe(540, 800, 540, 1800)
+            if on_screen(top): break
+            key("KEYCODE_BACK")
+            time.sleep(1)
 
 
-def software(settings="Configurações", name="Programas"):
-    """Programas left the app menu: it opens from Settings."""
+def software(settings="Configurações", apps="Aplicativos", system="Mostrar aplicativos do sistema", camera="Câmera"):
+    """Installing and removing live in Settings > Apps (there is no Programas app), with the system ones shown."""
     app(settings)
-    scroll(name)
-    tap(name)
+    scroll(apps)
+    tap(apps)
+    find(system)
+    time.sleep(1.5)
+    if not on_screen(camera):  # the switch may be on since an earlier visit
+        tap(system)
+        time.sleep(1.5)
 
 
 def scroll(t):
@@ -1096,12 +1104,12 @@ step("Shield Tools: download, create, compiler error, run, install and open from
 software()
 scroll("hello-shield")
 tap("hello-shield")
-tap("Remover")
+tap("Desinstalar")
 find("Remover hello-shield?")
 tap("Remover")
 confirm_password()
 time.sleep(3)
-scroll("Disponíveis")
+scroll("Disponíveis para instalar")
 scroll("hello-shield")
 tap("hello-shield")
 tap("Instalar")
@@ -1140,6 +1148,8 @@ step("permission with the administrator password")
 app("Configurações")
 find("Aparência")
 shot("settings")
+scroll("Atualizações")
+need(not on_screen("Programas"), "Programas is still in Settings")
 tap("Privacidade")
 tap("Localização")
 confirm_password()
@@ -1217,7 +1227,7 @@ unlock("segredo1")
 step("locks when the screen turns off")
 software()
 tap("Calculadora")
-tap("Remover")
+tap("Desinstalar")
 find("Remover Calculadora?")
 tap("Remover")
 confirm_password()
@@ -1239,7 +1249,7 @@ find("Cofre trancado")
 step("data and bar kept, vault locked after restarting")
 
 software()
-scroll("Disponíveis")
+scroll("Disponíveis para instalar")
 scroll("Calculadora")
 tap("Calculadora")
 tap("Instalar")
@@ -1592,14 +1602,93 @@ for _ in range(30):
     time.sleep(1)
 need("FAT" in (starting("Partição sda1", 1).get("content-desc") or ""), "the pen drive partition was not formatted")
 shot("disks-usb")
+# Shield OS's own FAT32 driver: mount, open in Files, write, unmount and mount again
+tap_node(starting("Partição sda1", 5))
+tap("Montar")
+tap("Montar")  # the folder suggested in the dialog
+confirm_password()
+for _ in range(30):
+    if "montada em" in (starting("Partição sda1", 5).get("content-desc") or ""): break
+    time.sleep(1)
+desc = starting("Partição sda1", 1).get("content-desc") or ""
+need("montada em" in desc, "the pen drive partition was not mounted")
+mp = re.search(r"montada em (/\S+)", desc).group(1)
+tap_node(starting("Partição sda1", 5))
+tap("Abrir em Arquivos")
+find("Pasta vazia")
+app("Terminal")
+term(f"echo pen-drive > {mp}/nota.txt; mkdir {mp}/Fotos", 3)
+app("Arquivos")
+for _ in range(5):
+    if on_screen("Pasta pessoal"): break
+    key("KEYCODE_BACK")
+    time.sleep(1)
+for _ in range(4):
+    if any((n.get("text") or "").startswith("Pen drive sda1") for n in nodes()): break
+    swipe(540, 1700, 540, 900)
+tap_node(starting("Pen drive sda1", 10))
+find("nota.txt")
+find("Fotos")
+shot("usb-files")
+app("Discos")
+tap_node(starting("Shield Test Drive", 30))
+tap_node(starting("Partição sda1", 10))
+tap("Desmontar")
+confirm_password()
+for _ in range(30):
+    if "montada em" not in (starting("Partição sda1", 5).get("content-desc") or ""): break
+    time.sleep(1)
+tap_node(starting("Partição sda1", 5))
+tap("Montar")
+tap("Montar")
+confirm_password()
+for _ in range(30):
+    if "montada em" in (starting("Partição sda1", 5).get("content-desc") or ""): break
+    time.sleep(1)
+tap_node(starting("Partição sda1", 5))
+tap("Abrir em Arquivos")
+find("nota.txt")
+step("pen drive: mounted with Shield OS's own FAT32 driver, files written, kept after mounting again")
+app("Discos")
+tap_node(starting("Shield Test Drive", 30))
 scroll("Ejetar")
 tap("Ejetar")
+tap("Ejetar")  # mounted: "Unmount and eject?"
 confirm_password()
 find("Shield Test Drive ejetado", 20)
 tap("Fechar")
 home()
 adb("shell", "am", "broadcast", "-a", "com.shield.app.TEST_DRIVE", "--ez", "gone", "true", "-p", PKG, check=True)
 step("Disks: a pen drive gets a GPT table and a FAT32 partition written by Shield OS, then is ejected")
+
+# Shield GL: the 3D Demos app draws with the processor in a canvas; buttons change the scene, dragging turns it
+def text_with(part, timeout=30):
+    end = time.time() + timeout
+    while time.time() < end:
+        for n in nodes():
+            if part in (n.get("text") or ""): return n
+        time.sleep(0.5)
+    need(False, f"no text with '{part}'")
+
+
+app("Demos 3D")
+pic = find("Imagem do programa", 40)
+text_with("triângulos")
+text_with("FPS")
+shot("gl-gears")
+tap("Cubo")
+text_with(" 12 triângulos")
+x1, y1, x2, y2 = map(int, re.findall(r"\d+", pic.get("bounds")))
+swipe((x1 + x2) // 2 - 200, (y1 + y2) // 2, (x1 + x2) // 2 + 200, (y1 + y2) // 2 + 60)
+shot("gl-cube")
+home()
+step("3D Demos (Shield GL): picture, scene buttons and dragging")
+
+app("Terminal")
+term("mkdir -p ~/um-nome-de-pasta-bem-comprido-mesmo; clear; ls ~", 3)
+shot("terminal-ls")
+term("rmdir ~/um-nome-de-pasta-bem-comprido-mesmo; clear", 1)
+home()
 
 home()
 tap(BAR)
@@ -1714,7 +1803,7 @@ need(not on_screen("Desinstalar"), "regular account sees Uninstall")
 key("KEYCODE_BACK")
 software()
 tap("Calculadora")
-tap("Remover")
+tap("Desinstalar")
 find("Remover Calculadora?")
 tap("Remover")
 find("Só para administradores")
@@ -1877,8 +1966,8 @@ adb("shell", "input", "text", "cat%s/nada")
 key("KEYCODE_ENTER")
 time.sleep(1)
 shot("en-terminal")
-software("Settings", "Programs")
-find("Installed")
+software("Settings", "Apps", "Show system apps", "Camera")
+scroll("Command-line tools")
 shot("en-programs")
 step("initial setup in English")
 

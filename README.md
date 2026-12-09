@@ -132,7 +132,7 @@ The app opens in a graphical interface for phones, inspired by GNOME. On first l
 - **Gallery:** photos and videos of Shield OS in albums, which are folders inside `Midia`. It imports from the phone and saves copies to it.
 - **Camera:** photos and videos with flash, zoom, tap to focus, timer and grid, with a button for each lens the phone lets apps use. The location is never recorded.
 - **Video and Music:** music keeps playing with the screen off.
-- **Apps:** Files, Terminal, Text Editor, Vault, Monitor, Calculator, Gallery, Camera, Video and Music are `.spi` packages (`packages/app-*`) that can be removed and reinstalled in Programs. Shortcuts live in `/usr/share/applications` and code in `/usr/lib/apps`. Programs, Settings and the Installer live in the APK.
+- **Apps:** Files, Terminal, Text Editor, Vault, Monitor, Calculator, Gallery, Camera, Video and Music are `.spi` packages (`packages/app-*`) that can be removed and reinstalled in Settings > Apps. Shortcuts live in `/usr/share/applications` and code in `/usr/lib/apps`. Settings and the Installer live in the APK.
 
 Java apps only open if they are signed with the project key, whose public part is stored in the APK.
 

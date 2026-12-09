@@ -1,6 +1,14 @@
 package com.shield.app.ui;
 
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
+import android.util.Base64;
+import android.view.MotionEvent;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -14,6 +22,7 @@ import android.widget.TextView;
 import com.shield.app.R;
 import com.shield.app.ShieldNative;
 
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -197,6 +206,7 @@ final class ScriptApp extends ShellApp {
                 }
                 return;
             case "space": case "row": return;
+            case "canvas": ((Picture) x.view).set(x.text, x.extra); return;
             default: ((TextView) x.view).setText(x.text);
         }
     }
@@ -217,6 +227,7 @@ final class ScriptApp extends ShellApp {
                 return v;
             }
             case "progress": x.view = new Ui.Level(c, 0); break;
+            case "canvas": x.view = new Picture(c, (kind, value) -> send(kind, x.id, value)); break;
             case "button":
                 x.view = Ui.button(c, "", Ui.FLAT, v -> send("tap", x.id, ""));
                 break;
@@ -271,6 +282,109 @@ final class ScriptApp extends ShellApp {
         }
         fill(x);
         return x.view;
+    }
+
+    /** A picture the program draws (RGB565, little-endian, in base64); drags and taps go back to it. */
+    static final class Picture extends View {
+        interface Out { void send(String kind, String value); }
+
+        private final Out out;
+        private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        private final Rect dst = new Rect();
+        private Bitmap bmp;
+        private ByteBuffer buf;
+        private float lastX, lastY, startX, startY, accX, accY;
+        private long downAt, sentAt;
+        private boolean moved;
+
+        Picture(Context c, Out out) {
+            super(c);
+            this.out = out;
+            setContentDescription(T.t("Imagem do programa"));
+        }
+
+        void set(String size, String data) {
+            String[] wh = size.split("x");
+            int w, h;
+            try {
+                w = Integer.parseInt(wh[0]);
+                h = Integer.parseInt(wh[1]);
+            } catch (RuntimeException e) {
+                return;
+            }
+            if (w <= 0 || h <= 0 || w > 2048 || h > 2048) return;
+            byte[] px;
+            try {
+                px = Base64.decode(data, Base64.DEFAULT);
+            } catch (IllegalArgumentException e) {
+                return;
+            }
+            if (px.length != w * h * 2) return;
+            if (bmp == null || bmp.getWidth() != w || bmp.getHeight() != h) {
+                bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565);
+                requestLayout();
+            }
+            if (buf == null || buf.capacity() != px.length) buf = ByteBuffer.allocate(px.length);
+            buf.clear();
+            buf.put(px);
+            buf.rewind();
+            bmp.copyPixelsFromBuffer(buf);
+            invalidate();
+        }
+
+        @Override
+        protected void onMeasure(int ws, int hs) {
+            int w = MeasureSpec.getSize(ws);
+            int h = bmp == null ? w * 3 / 4 : w * bmp.getHeight() / bmp.getWidth();
+            setMeasuredDimension(w, h);
+        }
+
+        @Override
+        protected void onDraw(Canvas cv) {
+            if (bmp == null) return;
+            dst.set(0, 0, getWidth(), getHeight());
+            cv.drawBitmap(bmp, null, dst, paint);
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            if (bmp == null || getWidth() == 0) return false;
+            float scale = (float) bmp.getWidth() / getWidth();
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    getParent().requestDisallowInterceptTouchEvent(true);  // the page does not scroll while turning
+                    lastX = startX = e.getX();
+                    lastY = startY = e.getY();
+                    accX = accY = 0;
+                    moved = false;
+                    downAt = e.getEventTime();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    accX += (e.getX() - lastX) * scale;
+                    accY += (e.getY() - lastY) * scale;
+                    lastX = e.getX();
+                    lastY = e.getY();
+                    if (Math.abs(e.getX() - startX) + Math.abs(e.getY() - startY) > Ui.dp(8)) moved = true;
+                    if (moved && e.getEventTime() - sentAt >= 30 && (Math.abs(accX) >= 1 || Math.abs(accY) >= 1)) {
+                        out.send("drag", Math.round(accX) + " " + Math.round(accY));
+                        accX = accY = 0;
+                        sentAt = e.getEventTime();
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    if (!moved && e.getEventTime() - downAt < 500) {
+                        performClick();
+                        out.send("tap", Math.round(e.getX() * scale) + " " + Math.round(e.getY() * scale));
+                    } else if (Math.abs(accX) >= 1 || Math.abs(accY) >= 1) out.send("drag", Math.round(accX) + " " + Math.round(accY));
+                    return true;
+                default:
+                    return true;
+            }
+        }
+
+        @Override
+        public boolean performClick() { return super.performClick(); }
     }
 
     // ---------------- window ----------------

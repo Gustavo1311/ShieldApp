@@ -23,7 +23,7 @@ entrada inválida no zip:	invalid entry in the zip:
 arquivo corrompido:	corrupted file:
 não foi possível atualizar 	could not update 
 não foi possível atualizar as permissões	could not update the permissions
-O código não tem a assinatura esperada. Remova o aplicativo em Programas e instale de novo.	The code does not have the expected signature. Remove the app in Programs and install it again.
+O código não tem a assinatura esperada. Desinstale o aplicativo em Configurações > Aplicativos e instale de novo.	The code does not have the expected signature. Uninstall the app in Settings > Apps and install it again.
 Esta versão não combina com o sistema. Conecte à internet e abra o Shield App de novo para atualizar.	This version does not match the system. Connect to the internet and open Shield App again to update.
 O aplicativo não pôde ser iniciado: %s	The app could not be started: %s
 Aplicativo recusado	App rejected
@@ -133,7 +133,7 @@ Versão instalada: %s	Installed version: %s
 O conteúdo não foi alterado	The content was not changed
 O sistema recusa pacotes assim por padrão	The system rejects packages like this by default
 Pede acesso a: %s	Asks for access to: %s
-Nada é liberado sem você ligar em Programas	Nothing is allowed until you turn it on in Programs
+Nada é liberado sem você ligar em Configurações > Aplicativos	Nothing is allowed until you turn it on in Settings > Apps
 Onde instalar	Where to install
 Escolha a pasta	Choose the folder
 Este programa só funciona na pasta padrão.	This program only works in the default folder.
@@ -617,7 +617,7 @@ Apagar para sempre	Delete forever
 Restaurado	Restored
 Apagar “%s” para sempre?	Delete “%s” forever?
 Aplicativos	Apps
-Desinstalar, permissões e informações	Uninstall, permissions and information
+Instalar, desinstalar, permissões e informações	Install, uninstall, permissions and information
 Mostrar aplicativos do sistema	Show system apps
 Instalado por você	Installed by you
 Nenhum aplicativo instalado	No apps installed
@@ -1167,3 +1167,12 @@ Toque numa partição para formatar, renomear ou apagar.	Tap a partition to form
 Ao terminar, ejete e conecte de novo para o Android abrir os arquivos.	When you are done, eject and plug it in again for Android to open the files.
 Formatar em FAT32	Format as FAT32
 FAT32 (lido por todos os sistemas)	FAT32 (read by every system)
+Ferramentas de linha de comando	Command-line tools
+Programas usados pelo Terminal.	Programs used by the Terminal.
+Disponíveis para instalar	Available to install
+Vieram com o sistema e foram removidos, ou estão no repositório.	Came with the system and were removed, or are in the repository.
+Imagem do programa	Program picture
+Desmontar e ejetar?	Unmount and eject?
+Feche os arquivos abertos do pen drive antes. As partições montadas serão desmontadas.	Close the open files of the pen drive first. The mounted partitions will be unmounted.
+Monte uma partição FAT para abrir os arquivos no Shield OS. Ao terminar, ejete antes de remover.	Mount a FAT partition to open its files in Shield OS. When done, eject before removing it.
+Pen drive %s  ·  %s	Pen drive %s  ·  %s

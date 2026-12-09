@@ -41,8 +41,7 @@ public final class SettingsApp extends ShellApp {
                         .add(Ui.nextRow(c, R.drawable.ic_user, T.t("Conta"), T.t("Senha, digital e rosto"), v -> account(null)))
                         .add(Ui.nextRow(c, R.drawable.ic_users, T.t("Contas"), T.t("Quem usa este sistema"), v -> accounts(null))),
                 new Ui.Group(c, null, null)
-                        .add(Ui.nextRow(c, R.drawable.ic_grid, T.t("Aplicativos"), T.t("Desinstalar, permissões e informações"), v -> apps(null)))
-                        .add(Ui.nextRow(c, R.drawable.ic_package, T.t("Programas"), T.t("Instalar programas do repositório"), v -> shell.launch("software", null)))
+                        .add(Ui.nextRow(c, R.drawable.ic_grid, T.t("Aplicativos"), T.t("Instalar, desinstalar, permissões e informações"), v -> apps(null)))
                         .add(Ui.nextRow(c, R.drawable.ic_update, T.t("Atualizações"), T.t("Novas versões do sistema e dos aplicativos"), v -> shell.launch("update-center", null))),
                 new Ui.Group(c, null, null)
                         .add(Ui.nextRow(c, R.drawable.ic_language, T.t("Idioma e região"), (T.lang().equals("en") ? "English" : "Português") + T.t(", fuso horário e formato da hora"), v -> shell.launch("system-locales", null)))
@@ -146,7 +145,16 @@ public final class SettingsApp extends ShellApp {
     private void apps(Page reuse) {
         section = null;
         Page p = reuse != null ? reuse : page(T.t("Aplicativos"));
-        if (reuse == null) detail(p);
+        if (reuse == null) {
+            p.action(R.drawable.ic_plus, T.t("Instalar de um arquivo"), v -> shell.platform.pickFile((n, data) -> {
+                String f = "/tmp/" + n.replaceAll("[^A-Za-z0-9._-]", "_");
+                Session.call(r -> {
+                    if (r.ok()) shell.launch("installer", f);
+                    else shell.toast(r.error());
+                }, "write", f, data);
+            }));
+            detail(p);
+        }
         appsPage = p;
         Session.call(pk -> Session.call(pre -> {
             List<String> factory = java.util.Arrays.asList(pre.text().split("\\s+"));
@@ -158,6 +166,8 @@ public final class SettingsApp extends ShellApp {
             }));
             Ui.Group list = new Ui.Group(c, null, null);
             int n = 0;
+            java.util.Set<String> withWindow = new java.util.HashSet<>();
+            for (String[] a : shell.windowApps()) withWindow.add(a[2]);
             for (String[] a : shell.windowApps()) {
                 boolean system = a[2].isEmpty() || factory.contains(a[2]);
                 if (system && !showSystem) continue;
@@ -172,8 +182,58 @@ public final class SettingsApp extends ShellApp {
                 row.addView(icon, 0, lp);
                 list.add(row);
             }
-            p.body(Ui.page(c, options, n > 0 ? list : Ui.status(c, R.drawable.ic_grid, T.t("Nenhum aplicativo instalado"), T.t("Ligue a opção acima para ver os do sistema."))));
+            // packages without a window (commands of the Terminal) and the ones that can be installed
+            Ui.Group tools = new Ui.Group(c, T.t("Ferramentas de linha de comando"), T.t("Programas usados pelo Terminal.")),
+                    avail = new Ui.Group(c, T.t("Disponíveis para instalar"), T.t("Vieram com o sistema e foram removidos, ou estão no repositório."));
+            int nt = 0, na = 0;
+            List<String[]> rows = new java.util.ArrayList<>(info.values());
+            rows.sort((x, y) -> label(x).compareToIgnoreCase(label(y)));
+            for (String[] x : rows) {
+                boolean have = x[7].equals("installed");
+                if (have && withWindow.contains(x[0])) continue;
+                if (have) {
+                    String[] a = {"", label(x), x[0], shell.required(x[0]) ? "1" : "", ""};
+                    boolean system = factory.contains(x[0]);
+                    tools.add(Ui.nextRow(c, R.drawable.ic_package, label(x), T.t("Versão %s", x[1]) + "  ·  " + (system ? T.t("Sistema") : T.t("Instalado por você")), v -> appInfo(a, x, system)));
+                    nt++;
+                } else {
+                    avail.add(Ui.nextRow(c, R.drawable.ic_download, label(x), x[2], v -> available(x)));
+                    na++;
+                }
+            }
+            p.body(Ui.page(c, options, n > 0 ? list : Ui.status(c, R.drawable.ic_grid, T.t("Nenhum aplicativo instalado"), T.t("Ligue a opção acima para ver os do sistema.")),
+                    nt > 0 ? tools : null, na > 0 ? avail : null));
         }, "read", "/etc/spi/preinstall"), "packages");
+    }
+
+    private static String label(String[] x) { return x[5].isEmpty() ? x[0] : x[5]; }
+
+    /** A package that is not installed: what it is and the button to install it. */
+    private void available(String[] x) {
+        Page p = page(label(x));
+        Ui.Group info = new Ui.Group(c, null, null)
+                .add(Ui.row(c, R.drawable.ic_info, x[2].isEmpty() ? label(x) : x[2], T.t("Versão %s", x[1]) + (x[3].isEmpty() ? "" : "  ·  " + x[3]), null, null));
+        push(p.body(Ui.page(c, info, Ui.button(c, T.t("Instalar"), Ui.SUGGESTED, v -> {
+            pop();
+            shell.launch("installer", x[8]);
+        }))));
+    }
+
+    private static final String[][] PERMS = /* translate */ {{"net", "Rede"}, {"location", "Localização"}, {"sensors", "Sensores"}, {"vibrator", "Vibração"}, {"files", "Arquivos"}, {"commands", "Comandos"}};
+
+    /** Switches of the permissions a package asked for, or null. x is a line of "packages". */
+    static Ui.Group permissions(Shell shell, String[] x, Runnable after) {
+        if (x[4].isEmpty()) return null;
+        Ui.Group perms = new Ui.Group(shell.getContext(), T.t("Permissões"), T.t("O programa só acessa o que você ligar aqui."));
+        for (String[] q : PERMS) {
+            if (!java.util.Arrays.asList(x[4].split("[, ]+")).contains(q[0])) continue;
+            perms.add(Ui.switchRow(shell.getContext(), 0, T.t(q[1]), null, java.util.Arrays.asList(x[6].split(",")).contains(q[0]), on -> shell.admin(T.t("Para mudar as permissões."), r -> {
+                if (r.ok()) shell.toast(on ? T.t("Permissão concedida") : T.t("Permissão retirada"));
+                else if (r.status != Session.EACCES) shell.dialog(T.t("Não foi possível concluir"), r.error(), null).button(T.t("Fechar"), Ui.FLAT, null);
+                after.run();
+            }, "perms", on ? "grant" : "revoke", x[0], q[0])));
+        }
+        return perms;
     }
 
     /** a: id, name and package. x: line of "packages", or null for the ones inside Shield App. */
@@ -193,7 +253,7 @@ public final class SettingsApp extends ShellApp {
                             : system ? T.t("Remover pede a senha de administrador.") : null, null, null));
             for (String b : shell.broken())
                 if (b.startsWith(pkg + ":")) info.add(Ui.row(c, R.drawable.ic_info, T.t("Não abriu"), b.substring(pkg.length() + 1).trim(), null, null));
-            Ui.Group perms = x != null && x[7].equals("installed") ? SoftwareApp.permissions(shell, x, () -> {
+            Ui.Group perms = x != null && x[7].equals("installed") ? permissions(shell, x, () -> {
                 pop();
                 Session.call(pk -> {
                     for (String[] y : pk.rows(9)) if (y[0].equals(pkg)) appInfo(a, y, system);

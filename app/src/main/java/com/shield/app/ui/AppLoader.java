@@ -41,7 +41,7 @@ final class AppLoader {
     static void load(Shell shell, String id, Consumer<ShellApp> cb) {
         Session.call(r -> {
             if (!r.ok()) {
-                refuse(shell, r.status == Session.EPERM ? T.t("O código não tem a assinatura esperada. Remova o aplicativo em Programas e instale de novo.") : r.error());
+                refuse(shell, r.status == Session.EPERM ? T.t("O código não tem a assinatura esperada. Desinstale o aplicativo em Configurações > Aplicativos e instale de novo.") : r.error());
                 return;
             }
             int cut = 0;
