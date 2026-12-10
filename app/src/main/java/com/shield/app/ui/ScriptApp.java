@@ -413,7 +413,11 @@ final class ScriptApp extends ShellApp {
                 e.setMinHeight(Ui.dp(40));
                 boolean before = inside && parent.kids.indexOf(x) > 0, after = inside && parent.kids.indexOf(x) < parent.kids.size() - 1;
                 e.setPadding(before ? Ui.dp(4) : Ui.dp(16), Ui.dp(7), after ? Ui.dp(4) : Ui.dp(16), Ui.dp(7));
-            } else if (x.type.equals("icon") || x.type.equals("more")) ((ImageView) x.view).setImageTintList(android.content.res.ColorStateList.valueOf(fg));
+            } else if (x.type.equals("icon") || x.type.equals("more")) {
+                ImageView i = (ImageView) x.view;
+                i.setImageTintList(android.content.res.ColorStateList.valueOf(fg));
+                if (parent.type.equals("pill")) i.setPadding(Ui.dp(7), Ui.dp(7), Ui.dp(7), Ui.dp(7));  // a 22dp icon inside the field
+            }
             else if (x.type.equals("count")) ((CountButton) x.view).color(fg);
             else if (x.type.equals("text")) ((TextView) x.view).setTextColor(dark ? 0xFFC8C8D0 : Theme.dim());
         }
