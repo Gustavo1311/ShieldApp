@@ -5,6 +5,20 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Véu: ao tocar na barra de pesquisa, um fundo cinza mostra os favoritos e o histórico, cada um com o ícone do site, o nome, o endereço e a hora; o que você digita filtra a lista
+- Véu: dentro de uma página, a barra de pesquisa tem uma estrela no começo para salvar nos favoritos e um botão de recarregar no fim; a barra ficou mais baixa e sem o ícone de pesquisar (o Enter abre)
+- Véu: botão Início na barra inferior, ao lado do Avançar, que volta para a página inicial
+- Véu: o menu abre logo acima da barra inferior, em vez de cobrir a tela toda
+- Véu: o ícone do Instagram ficou do tamanho dos outros atalhos
+### en
+- Véu: tapping the search bar shows the favorites and the history on a gray background, each with the icon of the site, its name, address and time; what you type filters the list
+- Véu: on a page, the search bar has a star at the start to save it to the favorites and a reload button at the end; the bar is lower and has no search icon (Enter opens)
+- Véu: a Home button in the bottom bar, next to Forward, goes back to the home page
+- Véu: the menu opens right above the bottom bar instead of covering the whole screen
+- Véu: the Instagram icon now has the size of the other shortcuts
+
+## build-127
+### pt
 - Véu: tela inicial toda branca, sem a barra de título: no topo fica só a barra de pesquisa, com cantos arredondados, e embaixo dela só aparece um aviso quando há risco (conexão direta ou página sem criptografia)
 - Véu: os atalhos para Instagram, Facebook e DuckDuckGo mostram o ícone de cada site, e os até quatro atalhos seus (botão +) buscam o ícone do site pelo Tor ao salvar
 - Véu: o menu (favoritos, histórico, recarregar e as chaves de privacidade) é uma lista compacta com um ícone para cada opção, e o botão de três pontos do gerenciador de abas fica no topo e abre um menu pequeno logo abaixo dele

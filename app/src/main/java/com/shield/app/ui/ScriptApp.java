@@ -47,10 +47,17 @@ final class ScriptApp extends ShellApp {
     private ImageView fab;          // the floating button, over the content
     private ScrollView scroll;      // what scrolls, and the column inside it (white and without margins for a web page)
     private ViewGroup column;
+    private FrameLayout middle;     // the content, with the floating button and the sheet over it
+    private FrameLayout sheetLayer; // a "sheet": a card above the bottom bar, over the content
+    private Item sheet;
+    private String sheetId = "";
+    private final java.util.Map<String, Bitmap> entryIcons = new java.util.HashMap<>();
     private String menuKey = "";    // the options of the ⋮ button now in the title bar
     private String[] shown;  // last content, to draw again when the theme changes
     /** What the window understands, told to the program when it opens: newer programs check it. */
-    static final int UI_LEVEL = 3;  // 3: "list" with icons, the ⋮ button "more", no title bar with "head"
+    // 3: "list" with icons, the ⋮ button "more", no title bar with "head"
+    // 4: "pill" (a field with buttons inside), "sheet" (a menu above the bottom bar), "entry" and the "focus" event
+    static final int UI_LEVEL = 4;
     /** The element of events that belong to no element: programs made before them ignore it. */
     private static final String NOWHERE = "0:-1";
     private int sent;
@@ -64,6 +71,7 @@ final class ScriptApp extends ShellApp {
         LinearLayout box;
         int typed;
         boolean compact;  // inside a "list": a short row with an icon
+        String parent = "";  // the type of the container it is in
 
         Item(String type) { this.type = type; }
     }
@@ -97,7 +105,9 @@ final class ScriptApp extends ShellApp {
         ScrollView s = Ui.page(c, root.box);
         scroll = s;
         column = (ViewGroup) s.getChildAt(0);
-        FrameLayout middle = new FrameLayout(c);
+        middle = new FrameLayout(c);
+        sheetLayer = null;
+        sheet = null;
         middle.addView(s, new FrameLayout.LayoutParams(-1, -1));
         fab = new ImageView(c);
         fab.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
@@ -205,15 +215,16 @@ final class ScriptApp extends ShellApp {
             x.text = f[i + 2];
             x.extra = f[i + 3];
             parent.kids.add(x);
-            if (x.type.equals("row") || x.type.equals("head") || x.type.equals("foot") || x.type.equals("grid") || x.type.equals("list")) open.add(x);
+            if (x.type.equals("head") || x.type.equals("foot") || x.type.equals("sheet") || box(x.type)) open.add(x);
             if (x.type.equals("error")) failed = true;
         }
         // the bars stay fixed above and below what scrolls
-        Item top = new Item("head"), bottom = new Item("foot");
+        Item top = new Item("head"), bottom = new Item("foot"), over = null;
         boolean bar = false;
         for (int i = now.kids.size() - 1; i >= 0; i--) {
             Item x = now.kids.get(i);
-            if (x.type.equals("head")) {
+            if (x.type.equals("sheet")) over = now.kids.remove(i);
+            else if (x.type.equals("head")) {
                 top = now.kids.remove(i);
                 bar = true;
             } else if (x.type.equals("foot")) bottom = now.kids.remove(i);
@@ -222,7 +233,9 @@ final class ScriptApp extends ShellApp {
         page.plain(bar);
         int ack = Integer.parseInt(f[1]);
         update(root, now, ack);
-        paper(root.kids.size() > 0 && root.kids.get(0).type.equals("page"));
+        Item first = root.kids.isEmpty() ? null : root.kids.get(0);
+        paper(first == null ? 0 : first.type.equals("page") ? 1 : first.type.equals("list") && first.extra.equals("gray") ? 2 : 0);
+        sheet(over, ack);
         update(head, top, ack);
         update(foot, bottom, ack);
         paintBars();
@@ -256,9 +269,11 @@ final class ScriptApp extends ShellApp {
         }
     }
 
-    /** A web page is white paper from edge to edge; the other screens keep the margins of the theme. */
-    private void paper(boolean on) {
-        scroll.setBackgroundColor(on ? 0xFFFFFFFF : 0);
+    /** A web page is white paper from edge to edge (1); suggestions sit on a gray page (2); the other screens keep the
+     * margins of the theme (0). */
+    private void paper(int kind) {
+        boolean on = kind == 1;
+        scroll.setBackgroundColor(on ? 0xFFFFFFFF : kind == 2 ? (dark ? 0xFF1E1E24 : 0xFFF1F3F4) : 0);
         if (on) column.setPadding(0, 0, 0, 0);
         else column.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(14), Ui.dp(28));
         ViewGroup.LayoutParams lp = root.box.getLayoutParams();
@@ -269,6 +284,43 @@ final class ScriptApp extends ShellApp {
                 root.box.setLayoutParams(lp);
             }
         }
+    }
+
+    /** Containers whose children are elements too. */
+    private static boolean box(String type) {
+        return type.equals("row") || type.equals("grid") || type.equals("list") || type.equals("pill");
+    }
+
+    /** The menu over the content, right above the bottom bar; a tap outside it goes back as a tap on the sheet. */
+    private void sheet(Item now, int ack) {
+        if (now == null) {
+            if (sheetLayer != null) middle.removeView(sheetLayer);
+            sheetLayer = null;
+            sheet = null;
+            return;
+        }
+        sheetId = now.id;
+        if (sheetLayer == null) {
+            sheetLayer = new FrameLayout(c);
+            sheetLayer.setBackgroundColor(0x40000000);
+            sheetLayer.setClickable(true);
+            sheetLayer.setOnClickListener(v -> send("tap", sheetId, ""));
+            sheet = new Item("sheet");
+            sheet.box = Ui.column(c);
+            ScrollView sc = new ScrollView(c);
+            sc.addView(sheet.box, new FrameLayout.LayoutParams(-1, -2));
+            FrameLayout card = new FrameLayout(c);
+            card.setBackground(Ui.round(Theme.card(), 16));
+            card.setElevation(Ui.dp(8));
+            card.setClickable(true);
+            Ui.clip(card, 16);
+            card.addView(sc, new FrameLayout.LayoutParams(-1, -2));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+            lp.setMargins(Ui.dp(8), Ui.dp(24), Ui.dp(8), Ui.dp(8));
+            sheetLayer.addView(card, lp);
+            middle.addView(sheetLayer, new FrameLayout.LayoutParams(-1, -1));
+        }
+        update(sheet, now, ack);
     }
 
     private static boolean same(Item a, Item b) {
@@ -288,10 +340,11 @@ final class ScriptApp extends ShellApp {
             for (; found > at; found--) remove(old, at);
             if (found < 0) {
                 x.compact = old.type.equals("list");
+                x.parent = old.type;
                 x.view = make(x);
                 old.kids.add(at, x);
                 old.box.addView(x.view, at, params(old, x));
-                if (x.type.equals("row") || x.type.equals("grid") || x.type.equals("list")) {
+                if (box(x.type)) {
                     Item copy = new Item(x.type);
                     copy.kids.addAll(x.kids);
                     x.kids.clear();
@@ -301,7 +354,7 @@ final class ScriptApp extends ShellApp {
                 Item o = old.kids.get(at);
                 o.id = x.id;
                 o.text = x.text;
-                if (o.type.equals("row") || o.type.equals("grid") || o.type.equals("list")) {
+                if (box(o.type)) {
                     o.extra = x.extra;
                     update(o, x, ack);
                 }
@@ -321,7 +374,12 @@ final class ScriptApp extends ShellApp {
     }
 
     private static LinearLayout.LayoutParams params(Item parent, Item x) {
-        if (parent.type.equals("grid") || parent.type.equals("list")) return new LinearLayout.LayoutParams(-1, -2);  // the grid places them; a list is tight
+        if (parent.type.equals("grid") || parent.type.equals("list") || parent.type.equals("sheet")) return new LinearLayout.LayoutParams(-1, -2);  // the grid places them; a list is tight
+        if (parent.type.equals("pill")) {  // buttons inside the field, the field takes the rest
+            if (x.type.equals("icon")) return new LinearLayout.LayoutParams(Ui.dp(36), Ui.dp(36));
+            return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        }
+        if (parent.type.equals("head") && x.type.equals("pill")) return Ui.wide(0);
         if (x.type.equals("page")) return Ui.wide(0);  // the web page touches the bar
         if (parent.type.equals("foot")) return new LinearLayout.LayoutParams(0, Ui.dp(54), 1);
         if (parent.type.equals("head")) return Ui.wide(x.type.equals("text") ? 2 : 8);
@@ -335,20 +393,26 @@ final class ScriptApp extends ShellApp {
         int bg = dark ? 0xFF2A2A30 : Theme.window(), fg = dark ? 0xFFFFFFFF : Theme.fg();
         head.box.setBackgroundColor(bg);
         foot.box.setBackgroundColor(bg);
-        head.box.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(6));
+        head.box.setPadding(Ui.dp(12), Ui.dp(6), Ui.dp(12), Ui.dp(5));
         for (Item bar : new Item[] {head, foot}) tint(bar, fg);
     }
 
     private void tint(Item parent, int fg) {
         for (Item x : parent.kids) {
             if (x.type.equals("row")) tint(x, fg);
-            else if (x.type.equals("input") && parent != root) {  // the search bar: a pill
+            else if (x.type.equals("pill")) {  // the search bar with its buttons inside
+                x.box.setBackground(Ui.round(dark ? 0xFF3A3A42 : Theme.button(), 20));
+                tint(x, fg);
+            } else if (x.type.equals("input") && parent != root) {  // the search bar: a pill
                 EditText e = (EditText) x.view;
-                e.setBackground(Ui.round(dark ? 0xFF3A3A42 : Theme.button(), 24));
+                boolean inside = parent.type.equals("pill");
+                e.setBackground(inside ? null : Ui.round(dark ? 0xFF3A3A42 : Theme.button(), 20));
                 e.setTextColor(fg);
                 e.setHintTextColor(dark ? 0xFFA8A8B0 : Theme.dim());
-                e.setMinHeight(Ui.dp(44));
-                e.setPadding(Ui.dp(18), Ui.dp(10), Ui.dp(18), Ui.dp(10));
+                e.setTextSize(15);
+                e.setMinHeight(Ui.dp(40));
+                boolean before = inside && parent.kids.indexOf(x) > 0, after = inside && parent.kids.indexOf(x) < parent.kids.size() - 1;
+                e.setPadding(before ? Ui.dp(4) : Ui.dp(16), Ui.dp(7), after ? Ui.dp(4) : Ui.dp(16), Ui.dp(7));
             } else if (x.type.equals("icon") || x.type.equals("more")) ((ImageView) x.view).setImageTintList(android.content.res.ColorStateList.valueOf(fg));
             else if (x.type.equals("count")) ((CountButton) x.view).color(fg);
             else if (x.type.equals("text")) ((TextView) x.view).setTextColor(dark ? 0xFFC8C8D0 : Theme.dim());
@@ -426,6 +490,7 @@ final class ScriptApp extends ShellApp {
                 return;
             }
             case "more": x.view.setContentDescription(x.text); return;
+            case "entry": fillEntry(x); return;
             case "item": {
                 if (x.compact) {  // icon and text side by side
                     View[] v = (View[]) x.view.getTag();
@@ -485,6 +550,12 @@ final class ScriptApp extends ShellApp {
                 t.setGravity(center ? Gravity.CENTER : Gravity.START);
                 t.setPadding(center ? Ui.dp(20) : 0, center ? Ui.dp(60) : 0, center ? Ui.dp(20) : 0, 0);
                 if (center) t.setTextColor(Theme.dim());
+                if (x.compact) {  // the title of a part of a list
+                    t.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(2));
+                    t.setTextSize(13);
+                    t.setTextColor(Theme.dim());
+                    t.setTypeface(null, android.graphics.Typeface.BOLD);
+                }
                 if (!t.getText().toString().equals(x.text)) t.setText(x.text);
                 return;
             }
@@ -521,6 +592,15 @@ final class ScriptApp extends ShellApp {
                 x.box = new Grid(c);
                 fill(x);
                 return x.box;
+            case "pill":  // a field with buttons inside it
+                x.box = new LinearLayout(c);
+                x.box.setGravity(Gravity.CENTER_VERTICAL);
+                x.box.setMinimumHeight(Ui.dp(40));
+                x.box.setPadding(Ui.dp(4), 0, Ui.dp(4), 0);
+                return x.box;
+            case "entry":  // a suggestion: icon, title over the address, and the time
+                x.view = entryRow(x);
+                break;
             case "list":  // a card with short rows
                 x.box = Ui.column(c);
                 x.box.setBackground(Ui.round(Theme.card(), 14));
@@ -564,8 +644,11 @@ final class ScriptApp extends ShellApp {
                 e.setOnEditorActionListener((v, action, ev) -> {  // Enter or the Go key of the keyboard
                     shell.hideKeyboard();
                     send("submit", x.id, x.extra);
+                    if (x.parent.equals("pill")) e.clearFocus();
                     return true;
                 });
+                if (x.parent.equals("pill"))  // the search bar says when it is being typed in
+                    e.setOnFocusChangeListener((v, has) -> send("focus", x.id, has ? "1" : ""));
                 e.addTextChangedListener(new TextWatcher() {
                     @Override
                     public void beforeTextChanged(CharSequence s, int a, int b, int n) {}
@@ -634,6 +717,84 @@ final class ScriptApp extends ShellApp {
         }
         fill(x);
         return x.view;
+    }
+
+    /** A row of suggestions: text is "title \t address", extra "time \t icon" (a path, or "img:WxH:" and RGBA in base64). */
+    private View entryRow(Item x) {
+        LinearLayout r = new LinearLayout(c);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(Ui.dp(58));
+        r.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(16), Ui.dp(6));
+        r.setBackground(Ui.press(null, 0, Theme.fg()));
+        ImageView i = new ImageView(c);
+        i.setBackground(Ui.round(dark ? 0xFF3A3A42 : 0xFFEDEFF2, 18));
+        i.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
+        i.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        r.addView(i, new LinearLayout.LayoutParams(Ui.dp(36), Ui.dp(36)));
+        LinearLayout words = Ui.column(c);
+        words.setPadding(Ui.dp(14), 0, Ui.dp(10), 0);
+        TextView title = Ui.text(c, "", 15, Theme.fg()), link = Ui.text(c, "", 13, Theme.dim());
+        for (TextView t : new TextView[] {title, link}) {
+            t.setSingleLine(true);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            words.addView(t);
+        }
+        r.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView when = Ui.text(c, "", 13, Theme.dim());
+        r.addView(when);
+        r.setTag(new View[] {i, title, link, when});
+        r.setOnClickListener(v -> {
+            shell.hideKeyboard();
+            View f = page.root.findFocus();
+            if (f != null) f.clearFocus();
+            send("tap", x.id, "");
+        });
+        return r;
+    }
+
+    private void fillEntry(Item x) {
+        View[] v = (View[]) x.view.getTag();
+        String[] t = x.text.split("\t", 2), e = x.extra.split("\t", 2);
+        ((TextView) v[1]).setText(t[0]);
+        ((TextView) v[2]).setText(t.length > 1 ? t[1] : "");
+        ((TextView) v[3]).setText(e[0]);
+        String spec = e.length > 1 ? e[1] : "";
+        ImageView i = (ImageView) v[0];
+        if (spec.equals(i.getTag())) return;
+        i.setTag(spec);
+        if (spec.startsWith("img:")) {
+            Bitmap b = entryIcon(spec);
+            i.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(4));
+            if (b != null) i.setImageBitmap(b);
+            else i.setImageDrawable(null);
+        } else {
+            i.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(8), Ui.dp(8));
+            i.setImageDrawable(spec.isEmpty() ? null : icon(spec, Theme.dim()));
+        }
+    }
+
+    /** The picture of a site in a suggestion, decoded once. */
+    private Bitmap entryIcon(String spec) {
+        Bitmap b = entryIcons.get(spec);
+        if (b != null) return b;
+        try {
+            int a = spec.indexOf(':', 4);
+            String[] wh = spec.substring(4, a).split("x");
+            int w = Integer.parseInt(wh[0]), h = Integer.parseInt(wh[1]);
+            if (w <= 0 || h <= 0 || w > 256 || h > 256) return null;
+            byte[] px = Base64.decode(spec.substring(a + 1), Base64.DEFAULT);
+            if (px.length != w * h * 4) return null;
+            int[] argb = new int[w * h];
+            for (int k = 0, j = 0; k < argb.length; k++, j += 4)
+                argb[k] = (px[j + 3] & 0xff) << 24 | (px[j] & 0xff) << 16 | (px[j + 1] & 0xff) << 8 | (px[j + 2] & 0xff);
+            b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            b.setPixels(argb, 0, w, 0, 0, w, h);
+            if (entryIcons.size() > 120) entryIcons.clear();
+            entryIcons.put(spec, b);
+            return b;
+        } catch (RuntimeException | OutOfMemoryError ex) {
+            return null;
+        }
     }
 
     /** The state of a switch: "1" (on) or "" (off), then, after a space, its icon. */
@@ -819,6 +980,12 @@ final class ScriptApp extends ShellApp {
                 if (w == null) return;
                 if (w.app != this) shell.focus(w);
                 if (a.length > 2) ((ScriptApp) w.app).send("message", NOWHERE, a[2]);
+                return;
+            }
+            case "blur": {  // the field typed in is done: the keyboard closes
+                shell.hideKeyboard();
+                View f = page.root.findFocus();
+                if (f != null) f.clearFocus();
                 return;
             }
             case "close": {  // "close <window>", this one included
