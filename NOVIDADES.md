@@ -10,12 +10,16 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: gerenciador de abas com prévia de cada página, X para fechar, botão + flutuante, opção Fechar todas as abas e abas anônimas (sempre pelo Tor, sem histórico)
 - Véu: favoritos e histórico ficam salvos neste aparelho; Nova identidade apaga o histórico
 - Véu: cantos arredondados (border-radius) e cores light-dark() nas páginas
+- O Véu e o Shield GL (sxinfo, sxdemo, sxglgears) agora vêm nos seus pacotes, assinados: as próximas versões deles chegam pela Central de Atualizações, sem precisar de um app novo
+- O app passa a cuidar só do núcleo (sistema, aparelho e o desenho das telas); as telas dos programas, os ícones e o gerenciador de abas vêm dos pacotes
 ### en
 - Véu: new white home screen with the search bar at the top and shortcuts to Instagram, Facebook and DuckDuckGo, plus up to four of your own with the + button
 - Véu: bottom bar with Back, Forward, Menu (favorites, history, reload and the privacy switches) and the tab manager
 - Véu: tab manager with a preview of each page, X to close, a floating + button, a Close all tabs option and anonymous tabs (always through Tor, no history)
 - Véu: favorites and history are kept on this device; New identity erases the history
 - Véu: rounded corners (border-radius) and light-dark() colors in pages
+- Véu and Shield GL (sxinfo, sxdemo, sxglgears) now come in their own signed packages: their next versions arrive through the Update Center, with no new app
+- The app now only takes care of the core (system, device and drawing screens); the screens of programs, their icons and the tab manager come from the packages
 
 ## build-115
 ### pt

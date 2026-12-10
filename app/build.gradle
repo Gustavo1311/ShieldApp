@@ -85,12 +85,16 @@ tasks.register('compileApps', Exec) {
     workingDir rootProject.projectDir
     inputs.dir(rootProject.file('packages'))
     inputs.file(rootProject.file('tools/build_apps.sh'))
+    inputs.file(rootProject.file('tools/build_native.sh'))
+    inputs.dir(file('src/main/cpp/programs'))
+    inputs.dir(file('src/main/cpp/userland'))
+    inputs.dir(file('src/main/cpp/kernel/include'))
     inputs.files(base)
     outputs.dir(appsDir)
     doFirst {
         def t = base.get()
         def cp = [t.destinationDirectory.get().asFile] + t.classpath.files
-        commandLine 'bash', 'tools/build_apps.sh', cp.join(':'), android.sdkDirectory.absolutePath, appsDir.absolutePath
+        commandLine 'bash', 'tools/build_apps.sh', cp.join(':'), android.sdkDirectory.absolutePath, appsDir.absolutePath, android.ndkDirectory.absolutePath
     }
 }
 

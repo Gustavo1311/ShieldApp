@@ -4,6 +4,12 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "What to publish from main: auto (a new app only when the core changed), pacotes (only the packages) or tudo (app and packages)"
+        type: choice
+        options: [auto, pacotes, tudo]
+        default: auto
 
 permissions:
   contents: write
@@ -114,8 +120,27 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+      - name: What to publish (a new app only when the core changed)
+        id: what
+        if: github.event_name != 'pull_request'
+        env:
+          WANT: ${{ github.event.inputs.publish || 'auto' }}
+        run: |
+          core="$(bash tools/core_fingerprint.sh)"
+          last="$(git fetch -q --depth 1 origin packages 2>/dev/null && git show FETCH_HEAD:core.sha 2>/dev/null || true)"
+          mode="$WANT"
+          if [ "$mode" = auto ]; then
+            if [ -n "$last" ] && [ "$core" = "$last" ]; then mode=pacotes; else mode=tudo; fi
+          fi
+          echo "core: $core, last Release: ${last:-none}, publishing: $mode"
+          echo "core=$core" >> "$GITHUB_OUTPUT"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
       - name: Publish the system and the packages (downloaded by the app)
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
+        env:
+          MODE: ${{ steps.what.outputs.mode }}
+          CORE: ${{ steps.what.outputs.core }}
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -126,6 +151,8 @@ jobs:
           cp "$GITHUB_WORKSPACE"/system/* "$ROOTFS_PATH/"
           mv "$ROOTFS_PATH/packages.idx" "$(dirname "$ROOTFS_PATH")/"
           echo "Shield OS system and packages, downloaded by Shield App. Every APK needs the folder of its build: do not delete them." > README.md
+          # the core of the last app published: builds with the same one only publish packages
+          if [ "$MODE" = tudo ] && [ "$GITHUB_REF" = refs/heads/main ]; then echo "$CORE" > core.sha; fi
           git add -A
           git commit -qm "Packages of $ROOTFS_PATH"
           for i in 1 2 3 4 5; do git push origin packages && break; git pull -q --rebase origin packages; done
@@ -134,7 +161,7 @@ jobs:
           curl -fsSL --retry 10 --retry-all-errors --retry-delay 6 "$url" | cmp - "$GITHUB_WORKSPACE/system/shieldos.zip"
 
       - name: Create Release (only the APK; GitHub adds the source code)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.what.outputs.mode == 'tudo'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

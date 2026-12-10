@@ -353,6 +353,32 @@ public final class Hal {
     };
 
     /** Starts Tor (compressed program of the signed package, already checked) and waits for it. Answers its port. */
+    /**
+     * A program library of a package, already checked by the system (signature of the APK key).
+     * Android only runs code that nobody can change: read-only, in the private folder of the app,
+     * named by its SHA-256 so a new version never mixes with the old one. Answers the path.
+     */
+    public static String nativeLibrary(byte[] so, String sha) throws IOException, java.security.NoSuchAlgorithmException {
+        if (!sha.matches("[0-9a-f]{64}")) throw new IOException("sha");
+        File dir = new File(ctx.getCodeCacheDir(), "native"), lib = new File(dir, sha + ".so");
+        Files.createDirectories(dir.toPath());
+        if (lib.exists() && sha.equals(sha256(Files.readAllBytes(lib.toPath())))) return lib.getPath();
+        Files.deleteIfExists(lib.toPath());
+        File part = File.createTempFile("lib", ".part", dir);
+        Files.write(part.toPath(), so);
+        if (!sha.equals(sha256(Files.readAllBytes(part.toPath()))) || !part.setReadOnly() || !part.renameTo(lib)) {
+            Files.deleteIfExists(part.toPath());
+            throw new IOException("library");
+        }
+        return lib.getPath();
+    }
+
+    private static String sha256(byte[] b) throws java.security.NoSuchAlgorithmException {
+        StringBuilder s = new StringBuilder();
+        for (byte x : java.security.MessageDigest.getInstance("SHA-256").digest(b)) s.append(String.format("%02x", x & 0xff));
+        return s.toString();
+    }
+
     public static int torStart(byte[] gz) {
         synchronized (torLock) {
             if (torUsers++ == 0) {

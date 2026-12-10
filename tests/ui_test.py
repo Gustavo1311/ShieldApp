@@ -1745,21 +1745,33 @@ key("KEYCODE_BACK")
 find("Página da web")
 step("Véu: home page with shortcuts, + adds one, menu, direct mode, Enter opens example.com and the history shows it")
 
+def tiles():
+    """The tabs in the tab manager (drawn by Véu itself): the X of each one is "Fechar: <title>"."""
+    return descs("Fechar: ")
+
+
+def tap_tile(x):
+    title = x.get("content-desc")[len("Fechar: "):]
+    tap_node(next(n for n in nodes() if n.get("content-desc") == title))
+
+
 tap("Abas")
 find("Nova aba")
-need(len(descs("Aba: ")) == 1, "the tab manager shows the open tab")
+need(len(tiles()) == 1, "the tab manager shows the open tab")
 tap("Nova aba")
 find("Pesquisar ou digitar endereço", 40)
 tap("Abas")
 find("Nova aba")
 end = time.time() + 10
-while time.time() < end and len(descs("Aba: ")) < 2:
+while time.time() < end and len(tiles()) < 2:
     time.sleep(1)
-need(len(descs("Aba: ")) == 2, "two tabs in the tab manager")
+need(len(tiles()) == 2, "two tabs in the tab manager")
 shot("veu-abas")
-tap_node(descs("Fechar aba")[-1])
-time.sleep(1)
-need(len(descs("Aba: ")) == 1, "the X closes a tab (the current one), and the tab manager stays open")
+tap_node(tiles()[-1])  # the newest tab: this one
+end = time.time() + 10
+while time.time() < end and len(tiles()) != 1:
+    time.sleep(1)
+need(len(tiles()) == 1 and on_screen("Nova aba"), "the X closes a tab (the current one), and the tab manager goes on in the other")
 tap("Abas anônimas")
 text_with("Nenhuma aba anônima")
 tap("Nova aba")
@@ -1771,10 +1783,10 @@ tap("Mais opções")
 tap("Fechar todas as abas")
 tap("Fechar todas")
 text_with("Nenhuma aba anônima", 20)
-tap_node(text_with("Abas  "))  # the button of the normal tabs ("Abas  1"), not the title of the page
+tap_node(text_with("Abas  "))  # the button of the normal tabs ("Abas  1")
 time.sleep(1)
-need(len(descs("Aba: ")) == 1, "closing all anonymous tabs keeps the normal one")
-tap_node(descs("Aba: ")[0])
+need(len(tiles()) == 1, "closing all anonymous tabs keeps the normal one")
+tap_tile(tiles()[0])
 find("Pesquisar ou digitar endereço", 20)
 need(not any("Anônima" in (n.get("text") or "") for n in nodes()), "back in the normal tab")
 home()

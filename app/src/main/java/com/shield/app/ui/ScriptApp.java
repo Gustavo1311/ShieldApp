@@ -39,13 +39,16 @@ import java.util.Map;
  */
 final class ScriptApp extends ShellApp {
     private final String program, name;
-    private final boolean anon;  // an anonymous tab of Véu
+    private final boolean anon;  // another kind of window of the program (an anonymous tab of Véu)
     private long win;
     private boolean opened, closed, failed, dark;
-    private Page page, tabsPage;
+    private Page page;
     private Item root, head, foot;  // the content that scrolls, and the bars fixed above and below it
-    private boolean tabsAnon;       // the kind of tabs the tab manager shows
+    private ImageView fab;          // the floating button, over the content
+    private String menuKey = "";    // the options of the ⋮ button now in the title bar
     private String[] shown;  // last content, to draw again when the theme changes
+    /** What the window understands, told to the program when it opens: newer programs check it. */
+    static final int UI_LEVEL = 2;
     private int sent;
     private final Map<Integer, Bitmap> pictures = new HashMap<>();  // pictures of web pages (Véu), sent once
 
@@ -72,9 +75,6 @@ final class ScriptApp extends ShellApp {
     /** A window of the program, of that kind (normal or anonymous): the tab manager lists them. */
     boolean isTab(String program, boolean anon) { return this.program.equals(program) && this.anon == anon; }
 
-    /** What the window shows in its title, for the tab manager. */
-    String tabTitle() { return shown != null && shown.length > 2 && !shown[2].isEmpty() ? shown[2] : name; }
-
     @Override
     protected boolean splits() { return false; }
 
@@ -90,9 +90,17 @@ final class ScriptApp extends ShellApp {
         foot.box = new LinearLayout(c);
         foot.box.setGravity(Gravity.CENTER_VERTICAL);
         ScrollView s = Ui.page(c, root.box);
+        FrameLayout middle = new FrameLayout(c);
+        middle.addView(s, new FrameLayout.LayoutParams(-1, -1));
+        fab = new ImageView(c);
+        fab.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
+        fab.setBackground(Ui.press(Ui.round(Theme.accent, 28), 28, 0xFFFFFFFF));
+        fab.setElevation(Ui.dp(8));
+        fab.setVisibility(View.GONE);
+        middle.addView(fab, new FrameLayout.LayoutParams(Ui.dp(56), Ui.dp(56), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL) {{ bottomMargin = Ui.dp(22); }});
         LinearLayout all = Ui.column(c);
         all.addView(head.box, new LinearLayout.LayoutParams(-1, -2));
-        all.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
+        all.addView(middle, new LinearLayout.LayoutParams(-1, 0, 1));
         all.addView(foot.box, new LinearLayout.LayoutParams(-1, -2));
         push(page.body(all));
         if (shown != null) draw(shown, false);
@@ -106,7 +114,10 @@ final class ScriptApp extends ShellApp {
             }
             win = Long.parseLong(r.text());
             if (closed) Session.call(null, "win_close", win);
-            else new Thread(this::listen, "window").start();
+            else {
+                send("ui", "", String.valueOf(UI_LEVEL));
+                new Thread(this::listen, "window").start();
+            }
         }, anon ? new Object[] {"win_open", program, "anon"} : new Object[] {"win_open", program});
     }
 
@@ -150,6 +161,8 @@ final class ScriptApp extends ShellApp {
         }
         if (got.length() > 0) send("got", f[0] + ":1", got.toString());
         dark = false;
+        String menu = null, menuDesc = "", fabIcon = null, fabDesc = "", fabId = "";
+        List<String> actions = new ArrayList<>();
         for (int i = 5; i + 3 < f.length; i += 4) {
             if (f[i].equals("pageimg")) continue;
             if (f[i].equals("mode")) {  // the look of the bars: "dark" in anonymous tabs
@@ -157,7 +170,22 @@ final class ScriptApp extends ShellApp {
                 continue;
             }
             if (f[i].equals("action")) {  // something only the system can do, asked once
-                if (fresh) act(f[i + 2]);
+                if (fresh) actions.add(f[i + 2]);
+                continue;
+            }
+            if (f[i].equals("menu")) {  // a ⋮ button in the title bar: the options, one per tab
+                menu = f[0] + ":" + f[i + 1] + "\0" + f[i + 3];
+                menuDesc = f[i + 2];
+                continue;
+            }
+            if (f[i].equals("dialog")) {  // a question, asked once: the answer is the number of the button, or -1
+                if (fresh) ask(f[0] + ":" + f[i + 1], f[i + 2], f[i + 3]);
+                continue;
+            }
+            if (f[i].equals("fab")) {  // the floating button at the bottom
+                fabId = f[0] + ":" + f[i + 1];
+                fabDesc = f[i + 2];
+                fabIcon = f[i + 3];
                 continue;
             }
             Item parent = open.get(open.size() - 1);
@@ -170,7 +198,7 @@ final class ScriptApp extends ShellApp {
             x.text = f[i + 2];
             x.extra = f[i + 3];
             parent.kids.add(x);
-            if (x.type.equals("row") || x.type.equals("head") || x.type.equals("foot")) open.add(x);
+            if (x.type.equals("row") || x.type.equals("head") || x.type.equals("foot") || x.type.equals("grid")) open.add(x);
             if (x.type.equals("error")) failed = true;
         }
         // the bars stay fixed above and below what scrolls
@@ -185,6 +213,9 @@ final class ScriptApp extends ShellApp {
         update(head, top, ack);
         update(foot, bottom, ack);
         paintBars();
+        titleMenu(menu, menuDesc);
+        floating(fabId, fabIcon, fabDesc);
+        for (String a : actions) act(a);
         if (got.length() > 0)
             for (Item x : root.kids)
                 if (x.type.equals("page"))
@@ -231,8 +262,8 @@ final class ScriptApp extends ShellApp {
                 x.view = make(x);
                 old.kids.add(at, x);
                 old.box.addView(x.view, at, params(old, x));
-                if (x.type.equals("row")) {
-                    Item copy = new Item("row");
+                if (x.type.equals("row") || x.type.equals("grid")) {
+                    Item copy = new Item(x.type);
                     copy.kids.addAll(x.kids);
                     x.kids.clear();
                     update(x, copy, ack);
@@ -241,7 +272,10 @@ final class ScriptApp extends ShellApp {
                 Item o = old.kids.get(at);
                 o.id = x.id;
                 o.text = x.text;
-                if (o.type.equals("row")) update(o, x, ack);
+                if (o.type.equals("row") || o.type.equals("grid")) {
+                    o.extra = x.extra;
+                    update(o, x, ack);
+                }
                 else if (o.typed <= ack) {  // otherwise the program is still answering older letters
                     o.extra = x.extra;
                     fill(o);
@@ -258,6 +292,7 @@ final class ScriptApp extends ShellApp {
     }
 
     private static LinearLayout.LayoutParams params(Item parent, Item x) {
+        if (parent.type.equals("grid")) return new LinearLayout.LayoutParams(-1, -2);  // the grid places them
         if (parent.type.equals("foot")) return new LinearLayout.LayoutParams(0, Ui.dp(54), 1);
         if (parent.type.equals("head")) return Ui.wide(x.type.equals("text") ? 2 : 8);
         if (!parent.type.equals("row")) return Ui.wide(x.type.equals("title") || x.type.equals("text") ? 8 : 10);
@@ -278,15 +313,62 @@ final class ScriptApp extends ShellApp {
         for (Item x : parent.kids) {
             if (x.type.equals("row")) tint(x, fg);
             else if (x.type.equals("icon")) ((ImageView) x.view).setImageTintList(android.content.res.ColorStateList.valueOf(fg));
-            else if (x.type.equals("tabs")) ((TabsButton) x.view).color(fg);
+            else if (x.type.equals("count")) ((CountButton) x.view).color(fg);
             else if (x.type.equals("text")) ((TextView) x.view).setTextColor(dark ? 0xFFC8C8D0 : Theme.dim());
         }
     }
 
-    /** Requests of the program that only the system can do. */
-    private void act(String what) {
-        if (what.equals("close-other-tabs"))  // new identity: the other tabs go away with their cookies
-            for (Shell.Window w : allTabs()) if (w.app != this) shell.close(w.app);
+    /** The ⋮ button of the title bar: options separated by tabs; the choice goes back as "menu". */
+    private void titleMenu(String menu, String desc) {
+        String key = menu == null ? "" : menu + "\0" + desc;
+        if (key.equals(menuKey)) return;
+        menuKey = key;
+        page.actions.removeAllViews();
+        if (menu == null) return;
+        String id = menu.substring(0, menu.indexOf('\0'));
+        String[] options = menu.substring(menu.indexOf('\0') + 1).split("\t");
+        page.action(R.drawable.ic_more, desc, v -> {
+            Runnable[] run = new Runnable[options.length];
+            for (int i = 0; i < options.length; i++) {
+                String n = String.valueOf(i);
+                run[i] = () -> send("menu", id, n);
+            }
+            shell.menu(desc, options, null, run);
+        });
+    }
+
+    /** A question with buttons (separated by tabs); the first one is the one that does something. */
+    private void ask(String id, String title, String buttons) {
+        String[] b = buttons.split("\t");
+        Shell.Dialog d = shell.dialog(title, null, null);
+        for (int i = 0; i < b.length; i++) {
+            String n = String.valueOf(i);
+            d.button(b[i], i == 0 && b.length > 1 ? Ui.DESTRUCTIVE : Ui.FLAT, () -> send("dialog", id, n));
+        }
+    }
+
+    private void floating(String id, String icon, String desc) {
+        if (icon == null) {
+            fab.setVisibility(View.GONE);
+            return;
+        }
+        fab.setImageDrawable(icon(icon, 0xFFFFFFFF));
+        fab.setContentDescription(desc);
+        fab.setOnClickListener(v -> {
+            shell.hideKeyboard();
+            send("tap", id, "");
+        });
+        fab.setVisibility(View.VISIBLE);
+    }
+
+    /** An icon of the program: an SVG path ("path:..."), or one of the app by name. ":off" dims it. */
+    private android.graphics.drawable.Drawable icon(String spec, int color) {
+        String s = spec.endsWith(":off") ? spec.substring(0, spec.length() - 4) : spec;
+        if (s.startsWith("path:")) return new PathIcon(s.substring(5), color);
+        int res = c.getResources().getIdentifier("ic_" + s, "drawable", c.getPackageName());
+        android.graphics.drawable.Drawable d = c.getDrawable(res != 0 ? res : R.drawable.ic_package).mutate();
+        d.setTint(color);
+        return d;
     }
 
     private void fill(Item x) {
@@ -314,22 +396,48 @@ final class ScriptApp extends ShellApp {
                 }
                 return;
             case "space": case "row": return;
+            case "grid": {
+                int n = 2;
+                try {
+                    n = Math.max(1, Math.min(6, Integer.parseInt(x.extra.trim())));
+                } catch (NumberFormatException ignored) {
+                }
+                ((Grid) x.box).columns(n);
+                return;
+            }
             case "icon": {
                 ImageView i = (ImageView) x.view;
-                String[] k = x.extra.split(":");
-                int res = c.getResources().getIdentifier("ic_" + k[0], "drawable", c.getPackageName());
-                i.setImageResource(res != 0 ? res : R.drawable.ic_package);
-                boolean off = k.length > 1 && k[1].equals("off");
-                i.setAlpha(off ? 0.3f : 1f);
+                if (!x.extra.equals(i.getTag())) {  // the same icon is not parsed again every frame
+                    i.setImageDrawable(icon(x.extra, dark ? 0xFFFFFFFF : Theme.fg()));
+                    i.setTag(x.extra);
+                }
+                i.setAlpha(x.extra.endsWith(":off") ? 0.3f : 1f);
                 i.setContentDescription(x.text);
                 return;
             }
-            case "tabs":
-                ((TabsButton) x.view).count(shell.tabsOf(program, anon).size());
+            case "count": {
+                int n = 0;
+                try {
+                    n = Integer.parseInt(x.extra.trim());
+                } catch (NumberFormatException ignored) {
+                }
+                ((CountButton) x.view).count(n);
                 x.view.setContentDescription(x.text);
                 return;
+            }
+            case "choice": fillChoice(x); return;
+            case "tile": fillTile(x); return;
             case "canvas": ((Picture) x.view).set(x.text, x.extra); return;
             case "page": ((PageView) x.view).set(x.text, x.extra); return;
+            case "text": {
+                TextView t = (TextView) x.view;
+                boolean center = x.extra.equals("center");  // a message alone on the screen
+                t.setGravity(center ? Gravity.CENTER : Gravity.START);
+                t.setPadding(center ? Ui.dp(20) : 0, center ? Ui.dp(60) : 0, center ? Ui.dp(20) : 0, 0);
+                if (center) t.setTextColor(Theme.dim());
+                if (!t.getText().toString().equals(x.text)) t.setText(x.text);
+                return;
+            }
             default:
                 if (!((TextView) x.view).getText().toString().equals(x.text)) ((TextView) x.view).setText(x.text);  // a frame a second must not lay out the page again
         }
@@ -359,6 +467,10 @@ final class ScriptApp extends ShellApp {
                     send("tap", x.id, "");
                 });
                 break;
+            case "grid":
+                x.box = new Grid(c);
+                fill(x);
+                return x.box;
             case "icon":
                 x.view = Ui.iconButton(c, R.drawable.ic_package, x.text, dark ? 0xFFFFFFFF : Theme.fg(), v -> {
                     if (x.extra.endsWith(":off")) return;
@@ -366,10 +478,17 @@ final class ScriptApp extends ShellApp {
                     send("tap", x.id, "");
                 });
                 break;
-            case "tabs":
-                x.view = new TabsButton(c, dark ? 0xFFFFFFFF : Theme.fg());
-                x.view.setOnClickListener(v -> showTabs());
+            case "count":  // how many of something, like the windows of the program; a picture of the window is kept first
+                x.view = new CountButton(c, dark ? 0xFFFFFFFF : Theme.fg());
+                x.view.setOnClickListener(v -> {
+                    shell.hideKeyboard();
+                    Shell.Window me = myWindow();
+                    if (me != null) shell.snapshot(me);
+                    send("tap", x.id, "");
+                });
                 break;
+            case "choice": x.view = makeChoice(x); break;
+            case "tile": x.view = makeTile(x); break;
             case "input": case "password": {
                 EditText e = Ui.entry(c, x.text, x.type.equals("password"));
                 e.setText(x.extra);
@@ -539,10 +658,6 @@ final class ScriptApp extends ShellApp {
 
     @Override
     public boolean back() {
-        if (tabsPage != null) {
-            closeTabs();
-            return true;
-        }
         if (shown == null || failed || shown[3].equals("1")) return false;
         shell.hideKeyboard();
         send("back", "", "");
@@ -552,17 +667,23 @@ final class ScriptApp extends ShellApp {
     @Override
     public void resumed() {
         send("resume", "", "");
-        refreshTabs();
     }
 
-    // ---------------- tabs (Véu): each tab is a window of its own, with its own process ----------------
+    // ---------------- windows of the same program (tabs, for example) ----------------
 
-    private static final int MAX_TABS = 8;
+    private static final int MAX_WINDOWS = 16;  // of one program; the program may keep fewer
 
-    private List<Shell.Window> allTabs() {
-        List<Shell.Window> all = new ArrayList<>(shell.tabsOf(program, false));
-        all.addAll(shell.tabsOf(program, true));
-        return all;
+    /** The window of this program with that number, or null: a program only reaches its own windows. */
+    private Shell.Window sibling(String id) {
+        long n;
+        try {
+            n = Long.parseLong(id);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        for (Shell.Window w : shell.windows)
+            if (w.app instanceof ScriptApp && ((ScriptApp) w.app).program.equals(program) && ((ScriptApp) w.app).win == n) return w;
+        return null;
     }
 
     private Shell.Window myWindow() {
@@ -570,197 +691,124 @@ final class ScriptApp extends ShellApp {
         return null;
     }
 
-    private void refreshTabs() {
-        if (foot == null) return;
-        for (Item x : foot.kids)
-            if (x.type.equals("tabs")) ((TabsButton) x.view).count(shell.tabsOf(program, anon).size());
-    }
-
-    private void newTab(boolean anonymous) {
-        if (shell.tabsOf(program, anonymous).size() >= MAX_TABS) {
-            shell.toast(T.t("Já há 8 abas abertas. Feche uma para abrir outra."));
-            return;
-        }
-        closeTabs();
-        shell.openTab(program, anonymous);
-        refreshAllTabs();
-    }
-
-    private void closeTabs() {
-        if (tabsPage == null) return;
-        tabsPage = null;
-        pop();
-        refreshAllTabs();
-    }
-
-    /** Closes tabs; when this one goes too, another tab takes its place on the screen. */
-    private void closeTabWindows(List<Shell.Window> gone) {
-        boolean self = false;
-        for (Shell.Window w : gone) {
-            if (w.app == this) self = true;
-            else shell.close(w.app);
-        }
-        if (self) {
-            // this tab goes too: the tab manager stays open in another tab, on the same kind of tabs
-            List<Shell.Window> rest = allTabs();
-            rest.remove(myWindow());
-            List<Shell.Window> same = shell.tabsOf(program, tabsAnon);
-            same.remove(myWindow());
-            Shell.Window next = !same.isEmpty() ? same.get(same.size() - 1) : rest.isEmpty() ? null : rest.get(rest.size() - 1);
-            boolean kind = tabsAnon, managing = tabsPage != null;
-            tabsPage = null;
-            shell.close(this);
-            if (next != null) {
-                shell.focus(next);
-                ScriptApp other = (ScriptApp) next.app;
-                if (managing) other.showTabs(kind);
+    /** Requests of the program that only the system can do, with its own windows. */
+    private void act(String what) {
+        String[] a = what.split(" ");
+        switch (a[0]) {
+            case "open": {  // another window of the program: "open" or "open anon"
+                boolean other = a.length > 1 && a[1].equals("anon");
+                if (shell.tabsOf(program, false).size() + shell.tabsOf(program, true).size() >= MAX_WINDOWS) return;
+                shell.openTab(program, other);
+                return;
             }
-        } else if (tabsPage != null) fillTabs();
-        refreshAllTabs();
+            case "focus": {  // "focus <window> [message]": the message goes to that window
+                Shell.Window w = a.length > 1 ? sibling(a[1]) : null;
+                if (w == null) return;
+                if (w.app != this) shell.focus(w);
+                if (a.length > 2) ((ScriptApp) w.app).send("message", "", a[2]);
+                return;
+            }
+            case "close": {  // "close <window>", this one included
+                Shell.Window w = a.length > 1 ? sibling(a[1]) : null;
+                if (w != null) shell.close(w.app);
+                return;
+            }
+            default:
+        }
     }
 
-    /** The number on the tab button of every tab. */
-    private void refreshAllTabs() {
-        for (Shell.Window w : allTabs()) ((ScriptApp) w.app).refreshTabs();
+    // ---------------- more elements ----------------
+
+    /** Options side by side, one chosen ("choice"): text has them separated by tabs, extra the chosen one
+     * (and " dark" to show it dark). Choosing sends "choice" with its number. */
+    private View makeChoice(Item x) {
+        LinearLayout box = new LinearLayout(c);
+        box.setPadding(0, Ui.dp(4), 0, Ui.dp(4));
+        return box;
     }
 
-    private void showTabs(boolean kind) {
-        showTabs();
-        tabsAnon = kind;
-        fillTabs();
-    }
-
-    private LinearLayout modes, grid;
-
-    /** The tab manager: the two kinds of tabs, a grid of previews and the floating + button. */
-    private void showTabs() {
-        if (tabsPage != null) return;
-        shell.hideKeyboard();
-        Shell.Window me = myWindow();
-        if (me != null) shell.snapshot(me);
-        tabsAnon = anon;
-        Page p = page(T.t("Abas"));
-        p.onBack = () -> {
-            closeTabs();
-            return true;
-        };
-        p.action(R.drawable.ic_more, T.t("Mais opções"), v -> shell.menu(T.t("Abas"), new String[] {T.t("Fechar todas as abas")}, new int[] {R.drawable.ic_close},
-                new Runnable[] {() -> {
-                    List<Shell.Window> tabs = shell.tabsOf(program, tabsAnon);
-                    if (tabs.isEmpty()) return;
-                    shell.dialog(tabsAnon ? T.t("Fechar todas as abas anônimas?") : T.t("Fechar todas as abas?"), null, null)
-                            .button(T.t("Fechar todas"), Ui.DESTRUCTIVE, () -> closeTabWindows(shell.tabsOf(program, tabsAnon)))
-                            .button(T.t("Cancelar"), Ui.FLAT, null);
-                }}));
-        FrameLayout body = new FrameLayout(c);
-        LinearLayout col = Ui.column(c);
-        modes = new LinearLayout(c);
-        modes.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(6));
-        col.addView(modes, new LinearLayout.LayoutParams(-1, -2));
-        grid = Ui.column(c);
-        grid.setPadding(Ui.dp(10), Ui.dp(4), Ui.dp(10), Ui.dp(96));  // room for the floating button
-        ScrollView sc = new ScrollView(c);
-        sc.addView(grid, new ScrollView.LayoutParams(-1, -2));
-        col.addView(sc, new LinearLayout.LayoutParams(-1, 0, 1));
-        body.addView(col, new FrameLayout.LayoutParams(-1, -1));
-        ImageView fab = new ImageView(c);
-        fab.setImageResource(R.drawable.ic_plus);
-        fab.setImageTintList(android.content.res.ColorStateList.valueOf(0xFFFFFFFF));
-        fab.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
-        fab.setBackground(Ui.press(Ui.round(Theme.accent, 28), 28, 0xFFFFFFFF));
-        fab.setElevation(Ui.dp(8));
-        fab.setContentDescription(T.t("Nova aba"));
-        fab.setOnClickListener(v -> newTab(tabsAnon));
-        body.addView(fab, new FrameLayout.LayoutParams(Ui.dp(56), Ui.dp(56), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL) {{ bottomMargin = Ui.dp(22); }});
-        p.body(body);
-        tabsPage = p;
-        push(p);
-        fillTabs();
-    }
-
-    private void fillTabs() {
-        modes.removeAllViews();
-        for (int k = 0; k < 2; k++) {
-            boolean a = k == 1;
-            boolean on = a == tabsAnon;
-            int n = shell.tabsOf(program, a).size();
-            TextView t = Ui.bold(Ui.text(c, (a ? T.t("Abas anônimas") : T.t("Abas")) + "  " + n, 14, on ? 0xFFFFFFFF : Theme.fg()));
+    private void fillChoice(Item x) {
+        LinearLayout box = (LinearLayout) x.view;
+        String[] opts = x.text.split("\t");
+        String[] e = x.extra.trim().split(" ");
+        int chosen = -1;
+        try {
+            chosen = Integer.parseInt(e[0]);
+        } catch (NumberFormatException ignored) {
+        }
+        boolean darkOne = e.length > 1 && e[1].equals("dark");
+        box.removeAllViews();
+        for (int k = 0; k < opts.length; k++) {
+            boolean on = k == chosen;
+            TextView t = Ui.bold(Ui.text(c, opts[k], 14, on ? 0xFFFFFFFF : Theme.fg()));
             t.setGravity(Gravity.CENTER);
             t.setMinHeight(Ui.dp(40));
             t.setPadding(Ui.dp(14), 0, Ui.dp(14), 0);
-            t.setBackground(Ui.press(Ui.round(on ? (a ? 0xFF2A2A30 : Theme.accent) : Theme.button(), 20), 20, Theme.fg()));
-            t.setContentDescription(a ? T.t("Abas anônimas") : T.t("Abas"));
-            t.setOnClickListener(v -> {
-                tabsAnon = a;
-                fillTabs();
-            });
+            t.setBackground(Ui.press(Ui.round(on ? (darkOne ? 0xFF2A2A30 : Theme.accent) : Theme.button(), 20), 20, Theme.fg()));
+            t.setContentDescription(opts[k].replaceAll("\\s+\\d+$", ""));  // without the number at the end
+            t.setSelected(on);
+            String n = String.valueOf(k);
+            t.setOnClickListener(v -> send("choice", x.id, n));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-            if (k == 0) lp.rightMargin = Ui.dp(8);
-            modes.addView(t, lp);
+            if (k < opts.length - 1) lp.rightMargin = Ui.dp(8);
+            box.addView(t, lp);
         }
-        grid.removeAllViews();
-        List<Shell.Window> tabs = shell.tabsOf(program, tabsAnon);
-        if (tabs.isEmpty()) {
-            TextView e = Ui.text(c, tabsAnon ? T.t("Nenhuma aba anônima. Abas anônimas usam sempre o Tor e não gravam histórico.") : T.t("Nenhuma aba."), 15, Theme.dim());
-            e.setGravity(Gravity.CENTER);
-            e.setPadding(Ui.dp(20), Ui.dp(60), Ui.dp(20), 0);
-            grid.addView(e, new LinearLayout.LayoutParams(-1, -2));
-            return;
-        }
-        Shell.Window me = myWindow();
-        LinearLayout row = null;
-        for (int i = 0; i < tabs.size(); i++) {
-            if (i % 2 == 0) {
-                row = new LinearLayout(c);
-                grid.addView(row, new LinearLayout.LayoutParams(-1, -2));
-            }
-            row.addView(card(tabs.get(i), tabs.get(i) == me), new LinearLayout.LayoutParams(0, -2, 1));
-        }
-        if (tabs.size() % 2 == 1) row.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
     }
 
-    /** A tab: a square preview of its page, its name below and an X at the top to close it. */
-    private View card(Shell.Window w, boolean current) {
-        ScriptApp app = (ScriptApp) w.app;
+    /** A square picture with its name below and an X at the top ("tile"). extra: "window:<number>" shows
+     * the last picture of that window of the program; " current" marks it. Tap: "tap"; the X: "close". */
+    private View makeTile(Item x) {
         LinearLayout box = Ui.column(c);
         box.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(10));
         FrameLayout square = new FrameLayout(c) {
             @Override
             protected void onMeasure(int ws, int hs) { super.onMeasure(ws, ws); }  // as tall as it is wide
         };
-        GradientDrawable frame = Ui.round(0xFFFFFFFF, 14);
-        frame.setStroke(Ui.dp(current ? 3 : 1), current ? Theme.accent : Theme.line());
-        square.setBackground(frame);
-        square.setPadding(Ui.dp(current ? 3 : 1), Ui.dp(current ? 3 : 1), Ui.dp(current ? 3 : 1), Ui.dp(current ? 3 : 1));
         ImageView preview = new ImageView(c);
-        Bitmap top = topSquare(w.thumb);
-        if (top != null) {
-            preview.setImageBitmap(top);
-            preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        } else {
-            preview.setImageResource(w.entry.icon);
-            preview.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            preview.setPadding(Ui.dp(36), Ui.dp(36), Ui.dp(36), Ui.dp(36));
-        }
         Ui.clip(preview, 12);
         square.addView(preview, new FrameLayout.LayoutParams(-1, -1));
-        ImageView x = Ui.iconButton(c, R.drawable.ic_close, T.t("Fechar aba") + ": " + app.tabTitle(), 0xFFFFFFFF, v -> closeTabWindows(java.util.Collections.singletonList(w)));
-        x.setBackground(Ui.press(Ui.round(0xA0202124, 18), 18, 0xFFFFFFFF));
-        x.setPadding(Ui.dp(9), Ui.dp(9), Ui.dp(9), Ui.dp(9));
-        square.addView(x, new FrameLayout.LayoutParams(Ui.dp(36), Ui.dp(36), Gravity.TOP | Gravity.END) {{ topMargin = Ui.dp(6); rightMargin = Ui.dp(6); }});
-        square.setContentDescription(T.t("Aba") + ": " + app.tabTitle());
-        square.setOnClickListener(v -> {
-            closeTabs();
-            if (w.app != this) shell.focus(w);
-        });
+        ImageView close = Ui.iconButton(c, R.drawable.ic_close, "", 0xFFFFFFFF, v -> send("close", x.id, ""));
+        close.setBackground(Ui.press(Ui.round(0xA0202124, 18), 18, 0xFFFFFFFF));
+        close.setPadding(Ui.dp(9), Ui.dp(9), Ui.dp(9), Ui.dp(9));
+        square.addView(close, new FrameLayout.LayoutParams(Ui.dp(36), Ui.dp(36), Gravity.TOP | Gravity.END) {{ topMargin = Ui.dp(6); rightMargin = Ui.dp(6); }});
+        square.setOnClickListener(v -> send("tap", x.id, ""));
         box.addView(square, new LinearLayout.LayoutParams(-1, -2));
-        TextView name = Ui.text(c, app.tabTitle(), 13, Theme.fg());
+        TextView name = Ui.text(c, "", 13, Theme.fg());
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         name.setGravity(Gravity.CENTER);
         name.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(4), 0);
         box.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        box.setTag(new View[] {square, preview, close, name});
         return box;
+    }
+
+    private void fillTile(Item x) {
+        View[] v = (View[]) x.view.getTag();
+        FrameLayout square = (FrameLayout) v[0];
+        ImageView preview = (ImageView) v[1];
+        boolean current = (" " + x.extra + " ").contains(" current ");
+        GradientDrawable frame = Ui.round(0xFFFFFFFF, 14);
+        frame.setStroke(Ui.dp(current ? 3 : 1), current ? Theme.accent : Theme.line());
+        square.setBackground(frame);
+        int pad = Ui.dp(current ? 3 : 1);
+        square.setPadding(pad, pad, pad, pad);
+        Bitmap pic = null;
+        Shell.Window w = null;
+        for (String part : x.extra.split(" ")) if (part.startsWith("window:")) w = sibling(part.substring(7));
+        if (w != null) pic = topSquare(w.thumb);
+        if (pic != null) {
+            preview.setImageBitmap(pic);
+            preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            preview.setPadding(0, 0, 0, 0);
+        } else {
+            preview.setImageResource(w != null ? w.entry.icon : R.drawable.ic_package);
+            preview.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            preview.setPadding(Ui.dp(36), Ui.dp(36), Ui.dp(36), Ui.dp(36));
+        }
+        square.setContentDescription(x.text);
+        v[2].setContentDescription(T.t("Fechar") + ": " + x.text);
+        ((TextView) v[3]).setText(x.text);
     }
 
     /** The top of the window, square: the preview shows the start of the page. */
@@ -770,12 +818,58 @@ final class ScriptApp extends ShellApp {
         return Bitmap.createBitmap(b, 0, 0, side, side);
     }
 
-    /** The button of the tab manager: a rounded square with the number of tabs. */
-    static final class TabsButton extends View {
+    /** Places its children in columns of the same width, row after row ("grid"). */
+    static final class Grid extends LinearLayout {
+        private int cols = 2;
+
+        Grid(Context c) {
+            super(c);
+            setOrientation(VERTICAL);
+        }
+
+        void columns(int n) {
+            if (n == cols) return;
+            cols = n;
+            requestLayout();
+        }
+
+        @Override
+        protected void onMeasure(int ws, int hs) {
+            int w = MeasureSpec.getSize(ws), cw = w / cols, h = 0, rowH = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                rowH = Math.max(rowH, v.getMeasuredHeight());
+                if (i % cols == cols - 1 || i == getChildCount() - 1) {
+                    h += rowH;
+                    rowH = 0;
+                }
+            }
+            setMeasuredDimension(w, h + getPaddingTop() + getPaddingBottom());
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int cw = (r - l) / cols, y = getPaddingTop(), rowH = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                int x = (i % cols) * cw;
+                v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight());
+                rowH = Math.max(rowH, v.getMeasuredHeight());
+                if (i % cols == cols - 1) {
+                    y += rowH;
+                    rowH = 0;
+                }
+            }
+        }
+    }
+
+    /** A rounded square with a number ("count"), like the tab button of browsers. */
+    static final class CountButton extends View {
         private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG), digits = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int n = 1;
 
-        TabsButton(Context c, int color) {
+        CountButton(Context c, int color) {
             super(c);
             line.setStyle(Paint.Style.STROKE);
             line.setStrokeWidth(Ui.dp(2));
@@ -803,7 +897,7 @@ final class ScriptApp extends ShellApp {
         protected void onDraw(Canvas cv) {
             float s = Ui.dp(20), x = (getWidth() - s) / 2f, y = (getHeight() - s) / 2f;
             cv.drawRoundRect(x, y, x + s, y + s, Ui.dp(4), Ui.dp(4), line);
-            String t = String.valueOf(Math.max(n, 1));
+            String t = n > 99 ? "99+" : String.valueOf(Math.max(n, 0));
             cv.drawText(t, getWidth() / 2f, y + s / 2f - (digits.descent() + digits.ascent()) / 2f, digits);
         }
     }

@@ -11,6 +11,7 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
+#include <dlfcn.h>
 #include "session.h"
 #include "appwin.h"
 
@@ -27,7 +28,7 @@ extern "C" {
 
 static JavaVM *g_vm = nullptr;
 static jclass g_native = nullptr, g_hal = nullptr;
-static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_usbDevices, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open, m_torStart, m_torStop, m_download, m_javaStart, m_javaStop, m_rawList, m_rawOpen, m_rawRead, m_rawWrite, m_rawClose, m_connOpen;
+static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_usbDevices, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open, m_torStart, m_torStop, m_download, m_javaStart, m_javaStop, m_rawList, m_rawOpen, m_rawRead, m_rawWrite, m_rawClose, m_connOpen, m_nativeLibrary;
 static pthread_key_t g_key;
 
 static void detach_thread(void *) {
@@ -79,6 +80,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     m_appKey = e->GetStaticMethodID(g_hal, "appKey", "()Ljava/lang/String;");
     m_open = e->GetStaticMethodID(g_hal, "openWindow", "(Ljava/lang/String;)V");
     m_torStart = e->GetStaticMethodID(g_hal, "torStart", "([B)I");
+    m_nativeLibrary = e->GetStaticMethodID(g_hal, "nativeLibrary", "([BLjava/lang/String;)Ljava/lang/String;");
     m_torStop = e->GetStaticMethodID(g_hal, "torStop", "()V");
     m_download = e->GetStaticMethodID(g_hal, "download", "(Ljava/lang/String;II)Ljava/lang/String;");
     m_javaStart = e->GetStaticMethodID(g_hal, "javaStart", "(I)I");
@@ -395,6 +397,32 @@ extern "C" int hal_tor_start(const char *lib, size_t n, int (*step)(long done, l
     t_step = nullptr;
     e->DeleteLocalRef(a);
     return check_exc(e) ? -EIO : r;
+}
+
+// a program library of a package, already checked by the kernel: Java writes it where Android runs code
+// from (read-only, private to the app) and the dynamic loader opens it
+extern "C" int hal_native_load(const char *name, const char *sha, const void *data, size_t n, void **sym) {
+    JNIEnv *e = env();
+    if (!e) return -ENODEV;
+    jbyteArray a = e->NewByteArray((jsize)n);
+    if (!a) {
+        check_exc(e);
+        return -ENOMEM;
+    }
+    e->SetByteArrayRegion(a, 0, (jsize)n, (const jbyte *)data);
+    jstring s = e->NewStringUTF(sha);
+    jstring p = (jstring)e->CallStaticObjectMethod(g_hal, m_nativeLibrary, a, s);
+    e->DeleteLocalRef(a);
+    e->DeleteLocalRef(s);
+    if (check_exc(e) || !p) return -EIO;
+    const char *path = e->GetStringUTFChars(p, nullptr);
+    void *h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    if (!h) __android_log_print(ANDROID_LOG_ERROR, "ShieldOS", "%s: %s", name, dlerror());
+    e->ReleaseStringUTFChars(p, path);
+    e->DeleteLocalRef(p);
+    if (!h) return -ENOEXEC;
+    *sym = dlsym(h, "shield_program");
+    return *sym ? 0 : -ENOEXEC;
 }
 
 extern "C" void hal_tor_stop(void) {
