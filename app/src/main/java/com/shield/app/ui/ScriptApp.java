@@ -583,13 +583,14 @@ final class ScriptApp extends ShellApp {
         }
         closeTabs();
         shell.openTab(program, anonymous);
+        refreshAllTabs();
     }
 
     private void closeTabs() {
         if (tabsPage == null) return;
         tabsPage = null;
         pop();
-        refreshTabs();
+        refreshAllTabs();
     }
 
     /** Closes tabs; when this one goes too, another tab takes its place on the screen. */
@@ -600,14 +601,33 @@ final class ScriptApp extends ShellApp {
             else shell.close(w.app);
         }
         if (self) {
+            // this tab goes too: the tab manager stays open in another tab, on the same kind of tabs
             List<Shell.Window> rest = allTabs();
             rest.remove(myWindow());
-            Shell.Window next = rest.isEmpty() ? null : rest.get(rest.size() - 1);
+            List<Shell.Window> same = shell.tabsOf(program, tabsAnon);
+            same.remove(myWindow());
+            Shell.Window next = !same.isEmpty() ? same.get(same.size() - 1) : rest.isEmpty() ? null : rest.get(rest.size() - 1);
+            boolean kind = tabsAnon, managing = tabsPage != null;
             tabsPage = null;
             shell.close(this);
-            if (next != null) shell.focus(next);
+            if (next != null) {
+                shell.focus(next);
+                ScriptApp other = (ScriptApp) next.app;
+                if (managing) other.showTabs(kind);
+            }
         } else if (tabsPage != null) fillTabs();
-        refreshTabs();
+        refreshAllTabs();
+    }
+
+    /** The number on the tab button of every tab. */
+    private void refreshAllTabs() {
+        for (Shell.Window w : allTabs()) ((ScriptApp) w.app).refreshTabs();
+    }
+
+    private void showTabs(boolean kind) {
+        showTabs();
+        tabsAnon = kind;
+        fillTabs();
     }
 
     private LinearLayout modes, grid;
