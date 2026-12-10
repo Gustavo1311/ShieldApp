@@ -28,18 +28,16 @@ Android does not let an app boot its own kernel directly on the hardware. Shield
 
 ## Project structure
 
+Shield OS itself lives in its own repository, [**ShieldOS**](https://github.com/Gustavo1311/ShieldOS), used here as a git submodule in `os/` (clone with `--recurse-submodules`).
+
 | Path | Content |
 |---|---|
-| `app/src/main/cpp/kernel/` | Kernel in C: VFS, processes, console, permissions, security, boot |
-| `app/src/main/cpp/kernel/crypto/` | SHA-256/512, HMAC, PBKDF2, ChaCha20-Poly1305 and Ed25519, written from scratch |
-| `app/src/main/cpp/userland/` | Userland in C++: shell, commands, `spi`, vault, editor, bridge for Java programs |
-| `app/src/main/cpp/jni/` | JNI bridge and Android implementation of the HAL |
 | `app/src/main/java/com/shield/app/` | Android app: interface, terminal, installer, Java HAL, Keystore |
-| `rootfs/` | Base tree of Shield OS (`/etc`, `/boot`, services) |
-| `packages/` | Sources of the `.spi` packages |
-| `shield-tools-src/` | Shield Tools and Shield Compiler, from the [ShieldTools](https://github.com/Gustavo1311/ShieldTools) repository (git submodule: clone with `--recurse-submodules`) |
-| `tools/` | `mkrootfs` (creates the zip) and `spi-build` (creates packages on a computer) |
-| `host/` | Shield OS for a Linux terminal, and the automated tests |
+| `app/src/main/cpp/jni/` | JNI bridge and Android implementation of the HAL |
+| `os/` | [ShieldOS](https://github.com/Gustavo1311/ShieldOS) (submodule): kernel, userland, programs, base tree, packages, build tools and host tests |
+| `os/shield-tools-src/` | Shield Tools and Shield Compiler, from the [ShieldTools](https://github.com/Gustavo1311/ShieldTools) repository (submodule of ShieldOS) |
+| `tests/` | Interface test on the Android emulator and tests of the app's Java |
+| `tools/` | Fingerprint of the APK core, check of the interface translations and creation of the signing keys |
 
 ## Create apps for Shield OS
 
@@ -107,10 +105,11 @@ Open the project folder. The `packRootfs` task creates `shieldos.zip` in `app/bu
 The tests need Java 17 and Python 3.
 
 ```bash
-cmake -S host -B build/host && cmake --build build/host -j
+git submodule update --init --recursive
+cmake -S os/host -B build/host -DSHIELD_APP="$PWD" && cmake --build build/host -j
 ctest --test-dir build/host --output-on-failure
-tools/build_rootfs.sh build/shieldos.zip
-./build/host/shieldos-host --zip build/shieldos.zip --data shield-data
+os/tools/build_rootfs.sh os/build/shieldos.zip
+./build/host/shieldos-host --zip os/build/shieldos.zip --data shield-data
 ```
 
 ## Using Shield OS
@@ -132,7 +131,7 @@ The app opens in a graphical interface for phones, inspired by GNOME. On first l
 - **Gallery:** photos and videos of Shield OS in albums, which are folders inside `Midia`. It imports from the phone and saves copies to it.
 - **Camera:** photos and videos with flash, zoom, tap to focus, timer and grid, with a button for each lens the phone lets apps use. The location is never recorded.
 - **Video and Music:** music keeps playing with the screen off.
-- **Apps:** Files, Terminal, Text Editor, Vault, Monitor, Calculator, Gallery, Camera, Video and Music are `.spi` packages (`packages/app-*`) that can be removed and reinstalled in Settings > Apps. Shortcuts live in `/usr/share/applications` and code in `/usr/lib/apps`. Settings and the Installer live in the APK.
+- **Apps:** Files, Terminal, Text Editor, Vault, Monitor, Calculator, Gallery, Camera, Video and Music are `.spi` packages (`os/packages/app-*`) that can be removed and reinstalled in Settings > Apps. Shortcuts live in `/usr/share/applications` and code in `/usr/lib/apps`. Settings and the Installer live in the APK.
 
 Java apps only open if they are signed with the project key, whose public part is stored in the APK.
 
@@ -200,7 +199,7 @@ spi install my-app-1.0.0.spi
 
 With `relocatable=yes` the package can go to another folder: `sudo spi install --prefix /opt/my-app my-app-1.0.0.spi`. Its scripts cannot depend on fixed paths in `/usr`.
 
-On a computer, use `build/tools/spi-build`.
+On a computer, use `os/build/tools/spi-build`.
 
 The installer checks:
 - **Integrity:** the SHA-256 hash of the package.

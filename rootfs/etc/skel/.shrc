@@ -1,3 +1,0 @@
-# ~/.shrc - runs when the shell opens
-# Tip: the command history stays in memory only (privacy).
-alias ..='cd ..'

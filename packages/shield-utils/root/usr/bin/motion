@@ -1,4 +1,0 @@
-#!shsh
-# reads the accelerometer: requires the 'sensors' permission (sudo perms grant shield-utils sensors)
-echo "Acelerometro (x y z):"
-cat /dev/sensors/accel || echo "sem acesso - conceda com: sudo perms grant shield-utils sensors"

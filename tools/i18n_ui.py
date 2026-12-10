@@ -3,7 +3,7 @@
 import glob, os, re, sys
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 keys = {}
-for f in sorted(glob.glob(f"{R}/app/src/main/java/**/*.java", recursive=True) + glob.glob(f"{R}/packages/*/src/*.java")):
+for f in sorted(glob.glob(f"{R}/app/src/main/java/**/*.java", recursive=True) + glob.glob(f"{R}/os/packages/*/src/*.java")):
     s = open(f).read()
     for k in re.findall(r'T\.t\("((?:[^"\\]|\\.)*)"', s): keys.setdefault(k, os.path.basename(f))
     if f.endswith("/Theme.java"):

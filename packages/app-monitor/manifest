@@ -1,9 +1,0 @@
-name=app-monitor
-version=1.0.@BUILD@
-title=Monitor
-author=Shield OS Team
-license=MIT
-description=Processos, memória e bateria
-relocatable=yes
-title.en=Monitor
-description.en=Processes, memory and battery

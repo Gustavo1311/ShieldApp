@@ -1,2 +1,0 @@
-# firewalld: validates the rules of the outgoing firewall
-echo -n "firewall: " && fw check

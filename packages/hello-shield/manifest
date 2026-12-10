@@ -1,7 +1,0 @@
-name=hello-shield
-version=1.0.0
-author=Shield OS Team
-license=MIT
-description=Programa de exemplo instalado via pacote .spi
-relocatable=yes
-description.en=Sample program installed from a .spi package
