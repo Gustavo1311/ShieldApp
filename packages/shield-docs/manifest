@@ -1,7 +1,0 @@
-name=shield-docs
-version=1.9.0
-author=Shield OS Team
-license=CC-BY-4.0
-description=Manuais do Shield OS (comando man)
-relocatable=yes
-description.en=Shield OS manuals (man command)

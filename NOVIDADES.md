@@ -5,16 +5,24 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
-- Véu: nova tela inicial branca com a barra de pesquisa no topo e atalhos para Instagram, Facebook e DuckDuckGo, mais até quatro atalhos seus no botão +
-- Véu: barra inferior com Voltar, Avançar, Menu (favoritos, histórico, recarregar e as chaves de privacidade) e o gerenciador de abas
+- Véu: tela inicial toda branca, sem a barra de título: no topo fica só a barra de pesquisa, com cantos arredondados, e embaixo dela só aparece um aviso quando há risco (conexão direta ou página sem criptografia)
+- Véu: os atalhos para Instagram, Facebook e DuckDuckGo mostram o ícone de cada site, e os até quatro atalhos seus (botão +) buscam o ícone do site pelo Tor ao salvar
+- Véu: o menu (favoritos, histórico, recarregar e as chaves de privacidade) é uma lista compacta com um ícone para cada opção, e o botão de três pontos do gerenciador de abas fica no topo e abre um menu pequeno logo abaixo dele
+- Véu: barra inferior com Voltar, Avançar, Menu e o gerenciador de abas
+- Java: javac, java e jar como os do JDK no Terminal (spi install java): compile .java em .class, rode classes e .jar com argumentos e entrada do teclado, e crie, liste e extraia .jar. O programa roda no Android Runtime, no processo isolado dos programas Java (man java)
+- O Shield OS agora tem o seu próprio repositório, github.com/Gustavo1311/ShieldOS, usado pelo app como submódulo
 - Véu: gerenciador de abas com prévia de cada página, X para fechar, botão + flutuante, opção Fechar todas as abas e abas anônimas (sempre pelo Tor, sem histórico)
 - Véu: favoritos e histórico ficam salvos neste aparelho; Nova identidade apaga o histórico
 - Véu: cantos arredondados (border-radius) e cores light-dark() nas páginas
 - O Véu e o Shield GL (sxinfo, sxdemo, sxglgears) agora vêm nos seus pacotes, assinados: as próximas versões deles chegam pela Central de Atualizações, sem precisar de um app novo
 - O app passa a cuidar só do núcleo (sistema, aparelho e o desenho das telas); as telas dos programas, os ícones e o gerenciador de abas vêm dos pacotes
 ### en
-- Véu: new white home screen with the search bar at the top and shortcuts to Instagram, Facebook and DuckDuckGo, plus up to four of your own with the + button
-- Véu: bottom bar with Back, Forward, Menu (favorites, history, reload and the privacy switches) and the tab manager
+- Véu: an all-white home screen without the title bar: at the top there is only the search bar, with rounded corners, and under it a warning only shows up when there is a risk (direct connection or a page that is not encrypted)
+- Véu: the shortcuts to Instagram, Facebook and DuckDuckGo show the icon of each site, and up to four of your own (+ button) fetch the icon of the site through Tor when saved
+- Véu: the menu (favorites, history, reload and the privacy switches) is a compact list with an icon for each option, and the three dots button of the tab manager sits at the top and opens a small menu right below it
+- Véu: bottom bar with Back, Forward, Menu and the tab manager
+- Java: javac, java and jar like the ones of the JDK in the Terminal (spi install java): compile .java into .class, run classes and .jar files with arguments and keyboard input, and create, list and extract .jar files. The program runs on the Android Runtime, in the isolated process of Java programs (man java)
+- Shield OS now has its own repository, github.com/Gustavo1311/ShieldOS, used by the app as a submodule
 - Véu: tab manager with a preview of each page, X to close, a floating + button, a Close all tabs option and anonymous tabs (always through Tor, no history)
 - Véu: favorites and history are kept on this device; New identity erases the history
 - Véu: rounded corners (border-radius) and light-dark() colors in pages

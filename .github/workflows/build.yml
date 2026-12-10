@@ -27,7 +27,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          submodules: true
+          submodules: recursive  # os/ (ShieldOS) and, inside it, shield-tools-src (ShieldTools)
 
       - name: Java 17
         uses: actions/setup-java@v4
@@ -47,15 +47,16 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            build/*.jar
-            build/*.aar
-          key: libraries-${{ hashFiles('tools/build_java.sh', 'tools/build_apps.sh') }}
+            os/build/*.jar
+            os/build/*.aar
+          key: libraries-${{ hashFiles('os/tools/build_java.sh', 'os/tools/build_apps.sh') }}
 
       - name: Kernel tests (host)
         run: |
           sudo apt-get install -y zlib1g-dev > /dev/null
           pip install -q --break-system-packages imageio-ffmpeg
-          cmake -S host -B build/host -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          # Shield OS lives in os/ (ShieldOS repository); SHIELD_APP adds the tests of the app's Java
+          cmake -S os/host -B build/host -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSHIELD_APP="$GITHUB_WORKSPACE"
           cmake --build build/host -j"$(nproc)"
           ctest --test-dir build/host --output-on-failure
 
@@ -75,7 +76,7 @@ jobs:
             export SHIELD_KEYSTORE="$RUNNER_TEMP/shield.p12"
           fi
           if [ -n "$SPI_KEY" ]; then
-            mkdir -p build/keys && printf '%s\n' "$SPI_KEY" > build/keys/shield-official.key
+            mkdir -p os/build/keys && printf '%s\n' "$SPI_KEY" > os/build/keys/shield-official.key
           elif [ "$GITHUB_REF" = refs/heads/main ]; then
             echo "Missing Secret SHIELD_SPI_KEY: run tools/create_signing_key.sh"; exit 1
           fi

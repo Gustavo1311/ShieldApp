@@ -79,22 +79,22 @@ def appsDir = layout.buildDirectory.dir('apps').get().asFile
 
 // Apps with a window: compiled against the app, but delivered as .spi packages
 tasks.register('compileApps', Exec) {
-    description = 'Compiles packages/*/src into .dex files'
+    description = 'Compiles os/packages/*/src into .dex files'
     def base = tasks.named('compileReleaseJavaWithJavac', JavaCompile)
     dependsOn base
     workingDir rootProject.projectDir
-    inputs.dir(rootProject.file('packages'))
-    inputs.file(rootProject.file('tools/build_apps.sh'))
-    inputs.file(rootProject.file('tools/build_native.sh'))
-    inputs.dir(file('src/main/cpp/programs'))
-    inputs.dir(file('src/main/cpp/userland'))
-    inputs.dir(file('src/main/cpp/kernel/include'))
+    inputs.dir(rootProject.file('os/packages'))
+    inputs.file(rootProject.file('os/tools/build_apps.sh'))
+    inputs.file(rootProject.file('os/tools/build_native.sh'))
+    inputs.dir(rootProject.file('os/programs'))
+    inputs.dir(rootProject.file('os/userland'))
+    inputs.dir(rootProject.file('os/kernel/include'))
     inputs.files(base)
     outputs.dir(appsDir)
     doFirst {
         def t = base.get()
         def cp = [t.destinationDirectory.get().asFile] + t.classpath.files
-        commandLine 'bash', 'tools/build_apps.sh', cp.join(':'), android.sdkDirectory.absolutePath, appsDir.absolutePath, android.ndkDirectory.absolutePath
+        commandLine 'bash', 'os/tools/build_apps.sh', cp.join(':'), android.sdkDirectory.absolutePath, appsDir.absolutePath, android.ndkDirectory.absolutePath
     }
 }
 
@@ -103,16 +103,16 @@ tasks.register('packRootfs', Exec) {
     dependsOn 'compileApps'
     def number = (project.findProperty('buildNumber') ?: '0').toString()
     workingDir rootProject.projectDir
-    commandLine 'bash', 'tools/build_rootfs.sh', rootfsZip.absolutePath,
+    commandLine 'bash', 'os/tools/build_rootfs.sh', rootfsZip.absolutePath,
             new File(rootfsInfoDir, 'rootfs.info').absolutePath, rootfsUrl, appsDir.absolutePath, number
     inputs.property('url', rootfsUrl)
     inputs.property('number', number)
     inputs.dir(appsDir)
-    inputs.dir(rootProject.file('rootfs'))
-    inputs.dir(rootProject.file('packages'))
-    inputs.dir(rootProject.file('tools'))
-    inputs.file(file('src/main/cpp/userland/commands.def'))
-    inputs.file(file('src/main/cpp/userland/spi_format.cpp'))
+    inputs.dir(rootProject.file('os/rootfs'))
+    inputs.dir(rootProject.file('os/packages'))
+    inputs.dir(rootProject.file('os/tools'))
+    inputs.file(rootProject.file('os/userland/commands.def'))
+    inputs.file(rootProject.file('os/userland/spi_format.cpp'))
     outputs.file(rootfsZip)
     outputs.dir(rootfsInfoDir)
 }

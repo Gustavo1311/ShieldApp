@@ -1271,6 +1271,39 @@ public final class Shell extends FrameLayout {
         layer.addView(sc, p);
     }
 
+    /** Small menu that opens right below the button that called it (the ⋮ of a bar); a tap outside closes it. */
+    public void popup(View anchor, String[] labels, Runnable[] actions) {
+        Context c = getContext();
+        FrameLayout layer = overlay(0x00000000);
+        LinearLayout card = Ui.column(c);
+        card.setBackground(Ui.round(Theme.popover(), 12));
+        card.setElevation(Ui.dp(8));
+        card.setClickable(true);
+        card.setPadding(0, Ui.dp(6), 0, Ui.dp(6));
+        card.setMinimumWidth(Ui.dp(180));
+        for (int i = 0; i < labels.length; i++) {
+            Runnable a = actions[i];
+            TextView t = Ui.text(c, labels[i], 15, Theme.fg());
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setMinHeight(Ui.dp(44));
+            t.setPadding(Ui.dp(16), 0, Ui.dp(24), 0);
+            t.setSingleLine(true);
+            t.setBackground(Ui.press(null, 0, Theme.fg()));
+            t.setOnClickListener(v -> {
+                dismiss(layer);
+                a.run();
+            });
+            card.addView(t, new LinearLayout.LayoutParams(-1, -2));
+        }
+        int[] at = new int[2], me = new int[2];
+        anchor.getLocationInWindow(at);
+        getLocationInWindow(me);
+        LayoutParams p = new LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        p.topMargin = Math.max(0, at[1] - me[1] + anchor.getHeight() - Ui.dp(6));
+        p.rightMargin = Math.max(Ui.dp(8), getWidth() - (at[0] - me[0] + anchor.getWidth()));
+        layer.addView(card, p);
+    }
+
     public void toast(String s) {
         TextView t = Ui.text(getContext(), s, 15, Color.WHITE);
         t.setBackground(Ui.round(0xF02E2E32, 22));

@@ -1,2 +1,0 @@
-# spid: installs the base packages on first boot and checks integrity
-spi preinstall && spi verify --all --quiet

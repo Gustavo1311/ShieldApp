@@ -1,5 +1,0 @@
-#!shsh
-DIR="$(dirname "$(dirname "$0")")/share/man"
-[ "$(locale)" = en ] && DIR="$DIR/en"
-[ -z "$1" ] && echo "uso / usage: man <nome>" && ls "$DIR" | grep txt && exit 1
-[ -f "$DIR/$1.txt" ] && cat "$DIR/$1.txt" || echo "man: $1 ?"

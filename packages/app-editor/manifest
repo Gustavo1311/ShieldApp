@@ -1,9 +1,0 @@
-name=app-editor
-version=1.0.@BUILD@
-title=Editor de Texto
-author=Shield OS Team
-license=MIT
-description=Cria e edita arquivos de texto
-relocatable=yes
-title.en=Text Editor
-description.en=Creates and edits text files

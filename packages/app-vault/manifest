@@ -1,9 +1,0 @@
-name=app-vault
-version=1.0.@BUILD@
-title=Cofre
-author=Shield OS Team
-license=MIT
-description=Guarda arquivos cifrados
-relocatable=yes
-title.en=Vault
-description.en=Keeps files encrypted

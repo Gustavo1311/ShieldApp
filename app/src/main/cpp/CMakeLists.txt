@@ -5,17 +5,19 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-file(GLOB KERNEL_SRC ${CMAKE_CURRENT_SOURCE_DIR}/kernel/*.c ${CMAKE_CURRENT_SOURCE_DIR}/kernel/crypto/*.c)
-file(GLOB USER_SRC ${CMAKE_CURRENT_SOURCE_DIR}/userland/*.cpp)
-# programs delivered in packages as libraries (programs/CMakeLists.txt): never inside the APK
-list(REMOVE_ITEM USER_SRC ${CMAKE_CURRENT_SOURCE_DIR}/userland/browser.cpp ${CMAKE_CURRENT_SOURCE_DIR}/userland/gl_cmds.cpp ${CMAKE_CURRENT_SOURCE_DIR}/userland/sgl.cpp)
+# Shield OS itself (kernel and userland) comes from the ShieldOS repository, a submodule in os/
+set(OS ${CMAKE_CURRENT_SOURCE_DIR}/../../../../os)
+file(GLOB KERNEL_SRC ${OS}/kernel/*.c ${OS}/kernel/crypto/*.c)
+file(GLOB USER_SRC ${OS}/userland/*.cpp)
+# programs delivered in packages as libraries (os/programs/CMakeLists.txt): never inside the APK
+list(REMOVE_ITEM USER_SRC ${OS}/userland/browser.cpp ${OS}/userland/gl_cmds.cpp ${OS}/userland/sgl.cpp)
 
 add_library(shieldos SHARED ${KERNEL_SRC} ${USER_SRC} ${CMAKE_CURRENT_SOURCE_DIR}/jni/shield_jni.cpp)
 
 target_include_directories(shieldos PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/kernel/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/kernel
-    ${CMAKE_CURRENT_SOURCE_DIR}/userland)
+    ${OS}/kernel/include
+    ${OS}/kernel
+    ${OS}/userland)
 
 # hardening: stack canary, FORTIFY, full RELRO and 16 KB pages (Android 15+)
 target_compile_options(shieldos PRIVATE -Wall -Wno-unused-parameter -Wno-format-truncation
