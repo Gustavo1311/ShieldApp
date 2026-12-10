@@ -49,6 +49,8 @@ final class ScriptApp extends ShellApp {
     private String[] shown;  // last content, to draw again when the theme changes
     /** What the window understands, told to the program when it opens: newer programs check it. */
     static final int UI_LEVEL = 2;
+    /** The element of events that belong to no element: programs made before them ignore it. */
+    private static final String NOWHERE = "0:-1";
     private int sent;
     private final Map<Integer, Bitmap> pictures = new HashMap<>();  // pictures of web pages (Véu), sent once
 
@@ -115,7 +117,7 @@ final class ScriptApp extends ShellApp {
             win = Long.parseLong(r.text());
             if (closed) Session.call(null, "win_close", win);
             else {
-                send("ui", "", String.valueOf(UI_LEVEL));
+                send("ui", NOWHERE, String.valueOf(UI_LEVEL));
                 new Thread(this::listen, "window").start();
             }
         }, anon ? new Object[] {"win_open", program, "anon"} : new Object[] {"win_open", program});
@@ -705,7 +707,7 @@ final class ScriptApp extends ShellApp {
                 Shell.Window w = a.length > 1 ? sibling(a[1]) : null;
                 if (w == null) return;
                 if (w.app != this) shell.focus(w);
-                if (a.length > 2) ((ScriptApp) w.app).send("message", "", a[2]);
+                if (a.length > 2) ((ScriptApp) w.app).send("message", NOWHERE, a[2]);
                 return;
             }
             case "close": {  // "close <window>", this one included
