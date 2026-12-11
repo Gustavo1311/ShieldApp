@@ -403,7 +403,11 @@ tap("Começar a usar")
 find(MENU)
 veu_old = installed_version("shield-browser", 60)
 need(veu_old, "the published version has no Véu installed")
-hold("Barra: Terminal")
+for _ in range(3):  # a long press right after the first screen is sometimes taken as a tap: try again
+    hold("Barra: Terminal")
+    if on_screen("Remover da barra"):
+        break
+    time.sleep(2)
 tap("Remover da barra")
 app("Arquivos")
 tap("Pasta pessoal")
