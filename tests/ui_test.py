@@ -182,7 +182,7 @@ def software(settings="Configurações", apps="Aplicativos", system="Mostrar apl
 
 def scroll(t):
     time.sleep(1.5)
-    for _ in range(6):
+    for _ in range(10):  # long lists (Settings > Apps) may need more than 6 swipes
         if on_screen(t):
             return
         swipe(540, 1700, 540, 900)
