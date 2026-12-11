@@ -1743,13 +1743,10 @@ find("Página da web")
 time.sleep(1)
 shot("veu-atalho")
 tap("Menu")
-find("Favoritos")
-find("Histórico")
+for t in ("Favoritos", "Histórico", "Bloqueador de anúncio", "Download", "Conta", "Ajustes", "Fechar menu"):
+    find(t)  # the grid of the menu and the arrow that closes it
 shot("veu-menu")
-for _ in range(6):  # the menu is taller than the space between the bars
-    if on_screen("Conexão direta (sem Tor)"):
-        break
-    swipe(540, 1250, 540, 650)
+tap("Ajustes")  # the switches that were in the menu before
 tap("Conexão direta (sem Tor)")
 tap("Usar conexão direta")
 text_with("os sites veem o seu endereço IP")  # the warning under the search bar
@@ -1814,7 +1811,7 @@ end = time.time() + 10
 while time.time() < end and len(tiles()) != 1:
     time.sleep(1)
 need(len(tiles()) == 1 and on_screen("Nova aba"), "the X closes a tab (the current one), and the tab manager goes on in the other")
-tap("Abas anônimas")
+tap_node(text_with("Anônimas  "))  # the button of the anonymous tabs ("Anônimas  0")
 text_with("Nenhuma aba anônima")
 tap("Nova aba")
 find("Aba anônima: pesquisar ou digitar endereço", 40)
