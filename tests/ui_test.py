@@ -373,6 +373,16 @@ adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
 adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")  # Android notice on the first full screen
 
 # ---------- update from the published version ----------
+def installed_version(pkg, timeout=1):
+    """The version of an installed package, from the list of spi ("" if it is not installed)."""
+    for _ in range(timeout):
+        m = re.search(r"^version=(\S+)", adb("shell", "cat", f"{DATA}/rootfs/var/lib/spi/installed/{pkg}.manifest").decode(errors="ignore"), re.M)
+        if m: return m.group(1)
+        time.sleep(1)
+    return ""
+
+
+VEU_NEW = re.search(r"^version=(\S+)", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "os", "packages", "shield-browser", "manifest")).read(), re.M).group(1)
 old = urllib.request.urlopen(LATEST).url.rsplit("/", 1)[1]
 urllib.request.urlretrieve(f"{LATEST[:-7]}/download/{old}/ShieldApp-{old}.apk", "/tmp/old.apk")
 adb("install", "/tmp/old.apk", check=True)
@@ -387,6 +397,8 @@ find("Você pode mudar isso depois em Configurações.", 60)
 tap("Continuar")
 tap("Começar a usar")
 find(MENU)
+veu_old = installed_version("shield-browser", 60)
+need(veu_old, "the published version has no Véu installed")
 hold("Barra: Terminal")
 tap("Remover da barra")
 app("Arquivos")
@@ -430,6 +442,13 @@ find("Cofre aberto", 60)
 if logs():
     raise SystemExit("FAILED: crashed in the update")
 step(f"updates over {old}, keeping account, bar, files and vault")
+# the browser comes in its own package: the new system installs its new version at boot
+end = time.time() + 60
+while time.time() < end and installed_version("shield-browser") != VEU_NEW:
+    time.sleep(2)
+veu_now = installed_version("shield-browser")
+need(veu_now == VEU_NEW, f"Véu did not receive the update: {veu_old} -> {veu_now}, expected {VEU_NEW}")
+step(f"Véu updated with the system: {veu_old} -> {veu_now}")
 adb("shell", "am", "force-stop", PKG)
 adb("uninstall", PKG, check=True)
 time.sleep(20)  # Android is still ending the old task and would kill the new process
