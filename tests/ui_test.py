@@ -1739,11 +1739,29 @@ while time.time() < end and not (on_screen("https://example.com/") or on_screen(
 time.sleep(2)
 shot("veu-pagina")
 need(on_screen("https://example.com/") and not on_screen("Não abriu"), "example.com opened in Véu (direct mode, Enter in the search bar)")
+tap("Adicionar aos favoritos")  # the star inside the search bar
+find("Remover dos favoritos")
+find("Recarregar")
+tap("https://example.com/")  # typing in the search bar: favorites and history on a gray page
+text_with("Example Domain")
+shot("veu-sugestoes")
+for _ in range(3):  # the first Back may only close the keyboard
+    if not on_screen("Example Domain"):
+        break
+    key("KEYCODE_BACK")
+    time.sleep(1)
+need(not on_screen("Example Domain"), "Back closes the suggestions")
+find("https://example.com/")
 tap("Menu")
 tap("Histórico")
 text_with("Example Domain")
 key("KEYCODE_BACK")
 find("Página da web")
+tap("Início")
+end = time.time() + 20
+while time.time() < end and on_screen("https://example.com/"):
+    time.sleep(1)
+need(not on_screen("https://example.com/"), "the Home button goes back to the home page")
 step("Véu: home page with shortcuts, + adds one, menu, direct mode, Enter opens example.com and the history shows it")
 
 def tiles():
