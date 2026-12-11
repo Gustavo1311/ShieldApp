@@ -10,12 +10,20 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: botão Início na barra inferior, ao lado do Avançar, que volta para a página inicial
 - Véu: o menu abre logo acima da barra inferior, em vez de cobrir a tela toda
 - Véu: o ícone do Instagram ficou do tamanho dos outros atalhos
+- Véu: ao tocar na barra de pesquisa, a página fica cinza e a barra inferior some
+- Véu: o menu é uma grade com Favoritos, Histórico, Bloqueador de anúncio, Download, Conta e Ajustes, e uma seta para baixo que o fecha; imagens, JavaScript, conexão direta, nova identidade e Sobre ficam em Ajustes
+- Véu: no gerenciador de abas, os botões "Abas" e "Anônimas" ficam alinhados
+- Python: o comando python (e python3) no Terminal com spi install python: um Python 3 feito do zero, com classes, exceções, f-strings, arquivos, input() e os módulos math, random, time, sys, os, json, string, functools e itertools (man python)
 ### en
 - Véu: tapping the search bar shows the favorites and the history on a gray background, each with the icon of the site, its name, address and time; what you type filters the list
 - Véu: on a page, the search bar has a star at the start to save it to the favorites and a reload button at the end; the bar is lower and has no search icon (Enter opens)
 - Véu: a Home button in the bottom bar, next to Forward, goes back to the home page
 - Véu: the menu opens right above the bottom bar instead of covering the whole screen
 - Véu: the Instagram icon now has the size of the other shortcuts
+- Véu: tapping the search bar turns the page gray and hides the bottom bar
+- Véu: the menu is a grid with Favorites, History, Ad blocker, Download, Account and Settings, and a down arrow that closes it; images, JavaScript, direct connection, new identity and About moved to Settings
+- Véu: in the tab manager, the "Tabs" and "Anonymous" buttons are aligned
+- Python: the python (and python3) command in the Terminal with spi install python: a Python 3 written from scratch, with classes, exceptions, f-strings, files, input() and the modules math, random, time, sys, os, json, string, functools and itertools (man python)
 
 ## build-127
 ### pt
