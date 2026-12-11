@@ -78,7 +78,11 @@ def swipe(x1, y1, x2, y2):
 def logs():
     log = adb("logcat", "-d").decode("utf-8", "replace")
     open(f"{shots}/logcat.txt", "w").write(log)
-    bad = [l for l in log.splitlines() if re.search(r"FATAL EXCEPTION|Fatal signal|ANR in " + PKG, l)]
+    lines = log.splitlines()
+    # only the processes of the app count: the uiautomator that reads the screen for this test can fall on its own
+    bad = [l for i, l in enumerate(lines)
+           if ("FATAL EXCEPTION" in l and any(f"Process: {PKG}" in x for x in lines[i + 1:i + 4]))
+           or ("Fatal signal" in l and PKG in l) or ("ANR in " + PKG) in l]
     if bad:
         i = log.find(bad[0])
         print(log[i:i + 5000])
