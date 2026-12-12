@@ -1756,13 +1756,12 @@ tap("Ajustes")  # the options in categories: general, privacy, ad blocker, Tor a
 for t in ("Geral", "Abrir páginas no modo desktop", "Privacidade e segurança", "Pedir a digital ao abrir o Véu"):
     find(t)
 shot("veu-ajustes")
-scroll("Bloquear anúncios e rastreadores")
-find("Ocultar avisos de cookies")
+scroll("Ocultar avisos de cookies")  # scroll stops as soon as the text shows, so aim at the last line of each part
+find("Bloquear anúncios e rastreadores")
 shot("veu-ajustes-bloqueador")
 scroll("Reconectar ao Tor")
 find("Pontes: desligadas")
 shot("veu-ajustes-tor")
-scroll("Salvar arquivos sem perguntar")
 scroll("Conexão direta (sem Tor)")
 tap("Conexão direta (sem Tor)")
 tap("Usar conexão direta")
