@@ -21,6 +21,13 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: o Histórico tem o mesmo visual das sugestões da barra de pesquisa, separado por dia, e o botão Apagar histórico fica fixo embaixo, no centro
 - Véu: arraste uma sugestão ou uma visita do histórico para qualquer lado para apagar (aparece um fundo vermelho)
 - Atualizações: só os aplicativos que mudaram recebem uma versão nova; antes, cada versão do sistema atualizava todos os aplicativos
+- Véu: o fundo cinza da barra de pesquisa e do Histórico ficou mais escuro, para não parecer branco; a barra inferior do menu ficou branca
+- Véu: no menu, Desktop e Localizar na página ficam verdes quando estão ligados, e cinza na página inicial (só funcionam numa página)
+- Véu: os Ajustes foram divididos em categorias: Geral, Privacidade e segurança, Bloqueador de anúncios, Rede Tor e Downloads
+- Véu: impressão digital (ou o bloqueio de tela do aparelho) para abrir o Véu, ou só para as abas anônimas
+- Véu: bloqueador de anúncios com liga/desliga, permitir anúncios num site, ver o que foi bloqueado na página, uma lista própria de domínios bloqueados e ocultar avisos de cookies; o botão do menu abre essas opções
+- Véu: Rede Tor com o estado da conexão, país de saída, pontes (endereço:porta) e Reconectar; quem monta e confere a configuração do Tor é o próprio Shield OS
+- Véu: abrir páginas no modo desktop, carregar imagens sempre, apagar o histórico ao fechar e salvar arquivos sem perguntar
 - Python: o comando python (e python3) no Terminal com spi install python: um Python 3 feito do zero, com classes, exceções, f-strings, arquivos, input() e os módulos math, random, time, sys, os, json, string, functools e itertools (man python)
 ### en
 - Véu: tapping the search bar shows the favorites and the history on a gray background, each with the icon of the site, its name, address and time; what you type filters the list
@@ -39,6 +46,13 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: History looks like the suggestions of the search bar, split by day, and the Clear history button stays at the bottom, centered
 - Véu: swipe a suggestion or a visit in the history to either side to delete it (a red background shows)
 - Updates: only the apps that changed get a new version; before, every system version updated all the apps
+- Véu: the gray background of the search bar and of the History is darker, so it no longer looks white; the bottom bar of the menu is white
+- Véu: in the menu, Desktop and Find in page turn green when on, and gray on the home page (they only work on a page)
+- Véu: Settings are split into categories: General, Privacy and security, Ad blocker, Tor network and Downloads
+- Véu: fingerprint (or the device's screen lock) to open Véu, or only for the anonymous tabs
+- Véu: ad blocker with on/off, allow ads on a site, see what was blocked on the page, your own list of blocked domains and hide cookie notices; the menu button opens these options
+- Véu: Tor network with the connection status, exit country, bridges (address:port) and Reconnect; Shield OS itself builds and checks the Tor configuration
+- Véu: open pages in desktop mode, always load images, clear history on close and save files without asking
 - Python: the python (and python3) command in the Terminal with spi install python: a Python 3 written from scratch, with classes, exceptions, f-strings, files, input() and the modules math, random, time, sys, os, json, string, functools and itertools (man python)
 
 ## build-127

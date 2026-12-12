@@ -62,7 +62,8 @@ final class ScriptApp extends ShellApp {
     // 3: "list" with icons, the ⋮ button "more", no title bar with "head"
     // 4: "pill" (a field with buttons inside), "sheet" (a menu above the bottom bar), "entry" and the "focus" event
     // 5: "dock", entries swiped to either side send "remove", icons in a "grid" sit in a circle (":on" colors it)
-    static final int UI_LEVEL = 5;
+    // 6: "auth" (the phone confirms who uses it: fingerprint, face or PIN), icons ":on" green and ":off" gray in a circle
+    static final int UI_LEVEL = 6;
     /** The element of events that belong to no element: programs made before them ignore it. */
     private static final String NOWHERE = "0:-1";
     private int sent;
@@ -289,7 +290,7 @@ final class ScriptApp extends ShellApp {
     private void paper(int kind) {
         paperKind = kind;
         boolean on = kind == 1;
-        scroll.setBackgroundColor(on ? 0xFFFFFFFF : kind == 2 ? (dark ? 0xFF1E1E24 : 0xFFF1F3F4) : 0);
+        scroll.setBackgroundColor(on ? 0xFFFFFFFF : kind == 2 ? gray() : 0);
         if (on) column.setPadding(0, 0, 0, 0);
         else column.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(14), Ui.dp(28));
         ViewGroup.LayoutParams lp = root.box.getLayoutParams();
@@ -304,7 +305,7 @@ final class ScriptApp extends ShellApp {
 
     /** Containers whose children are elements too. */
     /** The gray of the suggestions and the history: the whole screen, bars included. */
-    private int gray() { return dark ? 0xFF1E1E24 : 0xFFF1F3F4; }
+    private int gray() { return dark ? 0xFF1E1E24 : 0xFFDCDFE3; }
 
     private void docked(String id, String text) {
         if (id == null) {
@@ -429,7 +430,7 @@ final class ScriptApp extends ShellApp {
     private void paintBars() {
         int bg = paperKind == 2 ? gray() : dark ? 0xFF2A2A30 : Theme.window(), fg = dark ? 0xFFFFFFFF : Theme.fg();
         head.box.setBackgroundColor(bg);
-        foot.box.setBackgroundColor(bg);
+        foot.box.setBackgroundColor(dark ? 0xFF2A2A30 : 0xFFFFFFFF);  // the bottom bar is always white
         head.box.setPadding(Ui.dp(12), Ui.dp(6), Ui.dp(12), Ui.dp(5));
         for (Item bar : new Item[] {head, foot}) tint(bar, fg);
     }
@@ -569,8 +570,9 @@ final class ScriptApp extends ShellApp {
                     i.setImageDrawable(icon(x.extra, ring || dark ? 0xFFFFFFFF : Theme.fg()));
                     i.setTag(x.extra);
                 }
-                if (ring) ((CircleIcon) i).color(x.extra.endsWith(":on") ? Theme.accent : 0xFF000000);
-                i.setAlpha(x.extra.endsWith(":off") ? 0.3f : 1f);
+                // in a circle: green when it is on, gray when it cannot be used here, black otherwise
+                if (ring) ((CircleIcon) i).color(x.extra.endsWith(":on") ? 0xFF2E9D4A : x.extra.endsWith(":off") ? 0xFFBDBDBD : 0xFF000000);
+                i.setAlpha(x.extra.endsWith(":off") && !ring ? 0.3f : 1f);
                 i.setContentDescription(x.text);
                 return;
             }
@@ -792,7 +794,7 @@ final class ScriptApp extends ShellApp {
         r.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(16), Ui.dp(6));
         r.setBackground(Ui.press(Ui.round(gray(), 0), 0, Theme.fg()));  // opaque: the red only shows where it moved away
         ImageView i = new ImageView(c);
-        i.setBackground(Ui.round(dark ? 0xFF3A3A42 : 0xFFEDEFF2, 18));
+        i.setBackground(Ui.round(dark ? 0xFF3A3A42 : 0xFFFFFFFF, 18));
         i.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
         i.setScaleType(ImageView.ScaleType.FIT_CENTER);
         r.addView(i, new LinearLayout.LayoutParams(Ui.dp(36), Ui.dp(36)));
@@ -1064,6 +1066,13 @@ final class ScriptApp extends ShellApp {
                 shell.hideKeyboard();
                 View f = page.root.findFocus();
                 if (f != null) f.clearFocus();
+                return;
+            }
+            case "auth": {  // "auth <why>": the phone confirms who uses it; the answer goes back as "auth" ok, fail or none
+                String why = what.length() > 5 ? what.substring(5) : name;
+                com.shield.app.hal.Biometric.confirm(c, why, T.t("Cancelar"), (st, token, msg) -> {
+                    if (!closed) send("auth", NOWHERE, st == com.shield.app.hal.Biometric.Status.OK ? "ok" : st == com.shield.app.hal.Biometric.Status.NOT_ENROLLED ? "none" : "fail");
+                });
                 return;
             }
             case "close": {  // "close <window>", this one included
