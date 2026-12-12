@@ -1747,7 +1747,7 @@ find("Página da web")
 time.sleep(1)
 shot("veu-atalho")
 tap("Menu")
-for t in ("Favoritos", "Histórico", "Bloqueador de anúncio", "Download", "Conta", "Ajustes", "Fechar menu"):
+for t in ("Favoritos", "Histórico", "Desktop", "Bloqueador de anúncio", "Download", "Conta", "Ajustes", "Localizar na página", "Fechar menu"):
     find(t)  # the grid of the menu and the arrow that closes it
 shot("veu-menu")
 tap("Ajustes")  # the switches that were in the menu before
@@ -1815,7 +1815,7 @@ end = time.time() + 10
 while time.time() < end and len(tiles()) != 1:
     time.sleep(1)
 need(len(tiles()) == 1 and on_screen("Nova aba"), "the X closes a tab (the current one), and the tab manager goes on in the other")
-tap_node(text_with("Anônimas  "))  # the button of the anonymous tabs ("Anônimas  0")
+tap_node(text_with("Anônimo  "))  # the button of the anonymous tabs ("Anônimo  0")
 text_with("Nenhuma aba anônima")
 tap("Nova aba")
 find("Aba anônima: pesquisar ou digitar endereço", 40)

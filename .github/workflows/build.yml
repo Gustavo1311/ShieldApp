@@ -80,6 +80,11 @@ jobs:
           elif [ "$GITHUB_REF" = refs/heads/main ]; then
             echo "Missing Secret SHIELD_SPI_KEY: run tools/create_signing_key.sh"; exit 1
           fi
+          # the list of packages published last: a package whose content did not change keeps its version
+          prev="$(dirname "$ROOTFS_PATH")/packages.idx"
+          if git fetch -q --depth 1 origin packages 2>/dev/null && git show "FETCH_HEAD:${prev#./}" > "$RUNNER_TEMP/previous.idx" 2>/dev/null; then
+            export SHIELD_PREV_INDEX="$RUNNER_TEMP/previous.idx"
+          fi
           gradle --no-daemon assembleDebug assembleRelease -PbuildNumber="${{ github.run_number }}" -ProotfsTag="$ROOTFS_PATH" -ProotfsRepo="${{ github.repository }}"
 
       - name: Prepare files
