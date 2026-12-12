@@ -13,6 +13,14 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: ao tocar na barra de pesquisa, a página fica cinza e a barra inferior some
 - Véu: o menu é uma grade com Favoritos, Histórico, Bloqueador de anúncio, Download, Conta e Ajustes, e uma seta para baixo que o fecha; imagens, JavaScript, conexão direta, nova identidade e Sobre ficam em Ajustes
 - Véu: no gerenciador de abas, os botões "Abas" e "Anônimas" ficam alinhados
+- Véu: no menu, Desktop (mostra as páginas como num computador) e Localizar na página (destaca e percorre o texto procurado)
+- Véu: o menu tem cantos mais arredondados, os ícones ficam dentro de um círculo preto e os nomes ficam centralizados embaixo deles
+- Véu: os ícones dos atalhos da página inicial ficam todos do mesmo tamanho, inclusive os que você adiciona
+- Véu: no gerenciador de abas, "Anônimas" passou a se chamar "Anônimo"
+- Véu: ao tocar na barra de pesquisa, a tela inteira fica cinza
+- Véu: o Histórico tem o mesmo visual das sugestões da barra de pesquisa, separado por dia, e o botão Apagar histórico fica fixo embaixo, no centro
+- Véu: arraste uma sugestão ou uma visita do histórico para qualquer lado para apagar (aparece um fundo vermelho)
+- Atualizações: só os aplicativos que mudaram recebem uma versão nova; antes, cada versão do sistema atualizava todos os aplicativos
 - Python: o comando python (e python3) no Terminal com spi install python: um Python 3 feito do zero, com classes, exceções, f-strings, arquivos, input() e os módulos math, random, time, sys, os, json, string, functools e itertools (man python)
 ### en
 - Véu: tapping the search bar shows the favorites and the history on a gray background, each with the icon of the site, its name, address and time; what you type filters the list
@@ -23,6 +31,14 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: tapping the search bar turns the page gray and hides the bottom bar
 - Véu: the menu is a grid with Favorites, History, Ad blocker, Download, Account and Settings, and a down arrow that closes it; images, JavaScript, direct connection, new identity and About moved to Settings
 - Véu: in the tab manager, the "Tabs" and "Anonymous" buttons are aligned
+- Véu: Desktop (shows pages as on a computer) and Find in page (highlights and steps through the text you look for) in the menu
+- Véu: the menu has rounder corners, its icons sit in black circles and their names are centered below them
+- Véu: the shortcut icons of the home page all have the same size, the ones you add too
+- Véu: in the tab manager, "Anônimas" is now "Anônimo"
+- Véu: tapping the search bar turns the whole screen gray
+- Véu: History looks like the suggestions of the search bar, split by day, and the Clear history button stays at the bottom, centered
+- Véu: swipe a suggestion or a visit in the history to either side to delete it (a red background shows)
+- Updates: only the apps that changed get a new version; before, every system version updated all the apps
 - Python: the python (and python3) command in the Terminal with spi install python: a Python 3 written from scratch, with classes, exceptions, f-strings, files, input() and the modules math, random, time, sys, os, json, string, functools and itertools (man python)
 
 ## build-127

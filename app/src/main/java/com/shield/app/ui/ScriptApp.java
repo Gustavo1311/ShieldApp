@@ -13,7 +13,9 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.VelocityTracker;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -45,6 +47,8 @@ final class ScriptApp extends ShellApp {
     private Page page;
     private Item root, head, foot;  // the content that scrolls, and the bars fixed above and below it
     private ImageView fab;          // the floating button, over the content
+    private TextView dock;          // a button fixed at the bottom of the content, centered ("dock")
+    private int paperKind;          // what paper() last painted: 0 screens, 1 web page, 2 gray (suggestions, history)
     private ScrollView scroll;      // what scrolls, and the column inside it (white and without margins for a web page)
     private ViewGroup column;
     private FrameLayout middle;     // the content, with the floating button and the sheet over it
@@ -57,7 +61,8 @@ final class ScriptApp extends ShellApp {
     /** What the window understands, told to the program when it opens: newer programs check it. */
     // 3: "list" with icons, the ⋮ button "more", no title bar with "head"
     // 4: "pill" (a field with buttons inside), "sheet" (a menu above the bottom bar), "entry" and the "focus" event
-    static final int UI_LEVEL = 4;
+    // 5: "dock", entries swiped to either side send "remove", icons in a "grid" sit in a circle (":on" colors it)
+    static final int UI_LEVEL = 5;
     /** The element of events that belong to no element: programs made before them ignore it. */
     private static final String NOWHERE = "0:-1";
     private int sent;
@@ -115,6 +120,10 @@ final class ScriptApp extends ShellApp {
         fab.setElevation(Ui.dp(8));
         fab.setVisibility(View.GONE);
         middle.addView(fab, new FrameLayout.LayoutParams(Ui.dp(56), Ui.dp(56), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL) {{ bottomMargin = Ui.dp(22); }});
+        dock = Ui.button(c, "", Ui.DESTRUCTIVE, null);
+        dock.setElevation(Ui.dp(6));
+        dock.setVisibility(View.GONE);
+        middle.addView(dock, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL) {{ bottomMargin = Ui.dp(16); }});
         LinearLayout all = Ui.column(c);
         all.addView(head.box, new LinearLayout.LayoutParams(-1, -2));
         all.addView(middle, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -178,7 +187,7 @@ final class ScriptApp extends ShellApp {
         }
         if (got.length() > 0) send("got", f[0] + ":1", got.toString());
         dark = false;
-        String menu = null, menuDesc = "", fabIcon = null, fabDesc = "", fabId = "";
+        String menu = null, menuDesc = "", fabIcon = null, fabDesc = "", fabId = "", dockId = null, dockText = "";
         List<String> actions = new ArrayList<>();
         for (int i = 5; i + 3 < f.length; i += 4) {
             if (f[i].equals("pageimg")) continue;
@@ -197,6 +206,11 @@ final class ScriptApp extends ShellApp {
             }
             if (f[i].equals("dialog")) {  // a question, asked once: the answer is the number of the button, or -1
                 if (fresh) ask(f[0] + ":" + f[i + 1], f[i + 2], f[i + 3]);
+                continue;
+            }
+            if (f[i].equals("dock")) {  // a button fixed at the bottom, centered
+                dockId = f[0] + ":" + f[i + 1];
+                dockText = f[i + 2];
                 continue;
             }
             if (f[i].equals("fab")) {  // the floating button at the bottom
@@ -241,6 +255,7 @@ final class ScriptApp extends ShellApp {
         paintBars();
         titleMenu(menu, menuDesc);
         floating(fabId, fabIcon, fabDesc);
+        docked(dockId, dockText);
         for (String a : actions) act(a);
         if (got.length() > 0)
             for (Item x : root.kids)
@@ -272,6 +287,7 @@ final class ScriptApp extends ShellApp {
     /** A web page is white paper from edge to edge (1); suggestions sit on a gray page (2); the other screens keep the
      * margins of the theme (0). */
     private void paper(int kind) {
+        paperKind = kind;
         boolean on = kind == 1;
         scroll.setBackgroundColor(on ? 0xFFFFFFFF : kind == 2 ? (dark ? 0xFF1E1E24 : 0xFFF1F3F4) : 0);
         if (on) column.setPadding(0, 0, 0, 0);
@@ -287,6 +303,26 @@ final class ScriptApp extends ShellApp {
     }
 
     /** Containers whose children are elements too. */
+    /** The gray of the suggestions and the history: the whole screen, bars included. */
+    private int gray() { return dark ? 0xFF1E1E24 : 0xFFF1F3F4; }
+
+    private void docked(String id, String text) {
+        if (id == null) {
+            dock.setVisibility(View.GONE);
+            return;
+        }
+        dock.setText(text);
+        dock.setContentDescription(text);
+        dock.setBackground(Ui.press(Ui.round(dark ? 0xFF3A2A2E : 0xFFFDE7E9, 24), 24, Theme.danger()));
+        dock.setOnClickListener(v -> {
+            shell.hideKeyboard();
+            send("tap", id, "");
+        });
+        dock.setVisibility(View.VISIBLE);
+        // the last row is not hidden under it
+        column.setPadding(column.getPaddingLeft(), column.getPaddingTop(), column.getPaddingRight(), Ui.dp(88));
+    }
+
     private static boolean box(String type) {
         return type.equals("row") || type.equals("grid") || type.equals("list") || type.equals("pill");
     }
@@ -310,13 +346,14 @@ final class ScriptApp extends ShellApp {
             ScrollView sc = new ScrollView(c);
             sc.addView(sheet.box, new FrameLayout.LayoutParams(-1, -2));
             FrameLayout card = new FrameLayout(c);
-            card.setBackground(Ui.round(Theme.card(), 16));
+            card.setBackground(Ui.round(Theme.card(), 28));
             card.setElevation(Ui.dp(8));
             card.setClickable(true);
-            Ui.clip(card, 16);
+            Ui.clip(card, 28);
+            sheet.box.setPadding(Ui.dp(8), Ui.dp(14), Ui.dp(8), Ui.dp(4));
             card.addView(sc, new FrameLayout.LayoutParams(-1, -2));
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-            lp.setMargins(Ui.dp(8), Ui.dp(24), Ui.dp(8), Ui.dp(8));
+            lp.setMargins(Ui.dp(12), Ui.dp(24), Ui.dp(12), Ui.dp(12));
             sheetLayer.addView(card, lp);
             middle.addView(sheetLayer, new FrameLayout.LayoutParams(-1, -1));
         }
@@ -390,7 +427,7 @@ final class ScriptApp extends ShellApp {
 
     /** The bars of anonymous tabs are dark, in any theme. */
     private void paintBars() {
-        int bg = dark ? 0xFF2A2A30 : Theme.window(), fg = dark ? 0xFFFFFFFF : Theme.fg();
+        int bg = paperKind == 2 ? gray() : dark ? 0xFF2A2A30 : Theme.window(), fg = dark ? 0xFFFFFFFF : Theme.fg();
         head.box.setBackgroundColor(bg);
         foot.box.setBackgroundColor(bg);
         head.box.setPadding(Ui.dp(12), Ui.dp(6), Ui.dp(12), Ui.dp(5));
@@ -401,7 +438,8 @@ final class ScriptApp extends ShellApp {
         for (Item x : parent.kids) {
             if (x.type.equals("row")) tint(x, fg);
             else if (x.type.equals("pill")) {  // the search bar with its buttons inside
-                x.box.setBackground(Ui.round(dark ? 0xFF3A3A42 : Theme.button(), 20));
+                // on the gray screen the bar stands out in the color of cards
+                x.box.setBackground(Ui.round(dark ? 0xFF3A3A42 : paperKind == 2 ? Theme.card() : Theme.button(), 20));
                 tint(x, fg);
             } else if (x.type.equals("input") && parent != root) {  // the search bar: a pill
                 EditText e = (EditText) x.view;
@@ -468,7 +506,7 @@ final class ScriptApp extends ShellApp {
 
     /** An icon of the program: an SVG path ("path:..."), or one of the app by name. ":off" dims it. */
     private android.graphics.drawable.Drawable icon(String spec, int color) {
-        String s = spec.endsWith(":off") ? spec.substring(0, spec.length() - 4) : spec;
+        String s = spec.endsWith(":off") ? spec.substring(0, spec.length() - 4) : spec.endsWith(":on") ? spec.substring(0, spec.length() - 3) : spec;
         if (s.startsWith("path:")) return new PathIcon(s.substring(5), color);
         int res = c.getResources().getIdentifier("ic_" + s, "drawable", c.getPackageName());
         android.graphics.drawable.Drawable d = c.getDrawable(res != 0 ? res : R.drawable.ic_package).mutate();
@@ -526,10 +564,12 @@ final class ScriptApp extends ShellApp {
             }
             case "icon": {
                 ImageView i = (ImageView) x.view;
+                boolean ring = i instanceof CircleIcon;
                 if (!x.extra.equals(i.getTag())) {  // the same icon is not parsed again every frame
-                    i.setImageDrawable(icon(x.extra, dark ? 0xFFFFFFFF : Theme.fg()));
+                    i.setImageDrawable(icon(x.extra, ring || dark ? 0xFFFFFFFF : Theme.fg()));
                     i.setTag(x.extra);
                 }
+                if (ring) ((CircleIcon) i).color(x.extra.endsWith(":on") ? Theme.accent : 0xFF000000);
                 i.setAlpha(x.extra.endsWith(":off") ? 0.3f : 1f);
                 i.setContentDescription(x.text);
                 return;
@@ -554,6 +594,14 @@ final class ScriptApp extends ShellApp {
                 t.setGravity(center ? Gravity.CENTER : Gravity.START);
                 t.setPadding(center ? Ui.dp(20) : 0, center ? Ui.dp(60) : 0, center ? Ui.dp(20) : 0, 0);
                 if (center) t.setTextColor(Theme.dim());
+                if (x.parent.equals("grid")) {  // the name under an icon of a grid: centered, the same size in every column
+                    t.setGravity(Gravity.CENTER_HORIZONTAL);
+                    t.setPadding(Ui.dp(4), Ui.dp(2), Ui.dp(4), Ui.dp(12));
+                    t.setTextSize(12);
+                    t.setMaxLines(2);
+                    t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    t.setTextColor(Theme.fg());
+                }
                 if (x.compact) {  // the title of a part of a list
                     t.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(2));
                     t.setTextSize(13);
@@ -607,6 +655,7 @@ final class ScriptApp extends ShellApp {
                 break;
             case "list":  // a card with short rows
                 x.box = Ui.column(c);
+                if (x.extra.equals("gray")) return x.box;  // only says the screen is gray: nothing to see
                 x.box.setBackground(Ui.round(Theme.card(), 14));
                 x.box.setPadding(0, Ui.dp(4), 0, Ui.dp(4));
                 Ui.clip(x.box, 14);
@@ -624,6 +673,17 @@ final class ScriptApp extends ShellApp {
                 });
                 break;
             case "icon":
+                if (x.parent.equals("grid")) {  // an option of a menu: a white icon in a black circle
+                    CircleIcon ci = new CircleIcon(c);
+                    ci.setContentDescription(x.text);
+                    ci.setOnClickListener(v -> {
+                        if (x.extra.endsWith(":off")) return;
+                        shell.hideKeyboard();
+                        send("tap", x.id, "");
+                    });
+                    x.view = ci;
+                    break;
+                }
                 x.view = Ui.iconButton(c, R.drawable.ic_package, x.text, dark ? 0xFFFFFFFF : Theme.fg(), v -> {
                     if (x.extra.endsWith(":off")) return;
                     shell.hideKeyboard();
@@ -723,13 +783,14 @@ final class ScriptApp extends ShellApp {
         return x.view;
     }
 
-    /** A row of suggestions: text is "title \t address", extra "time \t icon" (a path, or "img:WxH:" and RGBA in base64). */
+    /** A row of suggestions: text is "title \t address", extra "time \t icon" (a path, or "img:WxH:" and RGBA in base64).
+     * Swiped to either side, it shows red under it and goes away ("remove"). */
     private View entryRow(Item x) {
         LinearLayout r = new LinearLayout(c);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(Ui.dp(58));
         r.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(16), Ui.dp(6));
-        r.setBackground(Ui.press(null, 0, Theme.fg()));
+        r.setBackground(Ui.press(Ui.round(gray(), 0), 0, Theme.fg()));  // opaque: the red only shows where it moved away
         ImageView i = new ImageView(c);
         i.setBackground(Ui.round(dark ? 0xFF3A3A42 : 0xFFEDEFF2, 18));
         i.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
@@ -746,17 +807,30 @@ final class ScriptApp extends ShellApp {
         r.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         TextView when = Ui.text(c, "", 13, Theme.dim());
         r.addView(when);
-        r.setTag(new View[] {i, title, link, when});
         r.setOnClickListener(v -> {
             shell.hideKeyboard();
             View f = page.root.findFocus();
             if (f != null) f.clearFocus();
             send("tap", x.id, "");
         });
-        return r;
+        SwipeRow box = new SwipeRow(c, r, () -> send("remove", x.id, ""));
+        box.setBackgroundColor(0xFFE53935);
+        for (int side : new int[] {Gravity.START, Gravity.END}) {
+            ImageView bin = new ImageView(c);
+            bin.setImageResource(R.drawable.ic_trash);
+            bin.setImageTintList(android.content.res.ColorStateList.valueOf(0xFFFFFFFF));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.dp(24), Ui.dp(24), side | Gravity.CENTER_VERTICAL);
+            lp.setMarginStart(Ui.dp(20));
+            lp.setMarginEnd(Ui.dp(20));
+            box.addView(bin, lp);
+        }
+        box.addView(r, new FrameLayout.LayoutParams(-1, -2));
+        box.setTag(new View[] {i, title, link, when});
+        return box;
     }
 
     private void fillEntry(Item x) {
+        ((SwipeRow) x.view).reset();  // the view may be reused for the next row after one was swiped away
         View[] v = (View[]) x.view.getTag();
         String[] t = x.text.split("\t", 2), e = x.extra.split("\t", 2);
         ((TextView) v[1]).setText(t[0]);
@@ -1100,6 +1174,125 @@ final class ScriptApp extends ShellApp {
         if (b == null || b.getWidth() == 0 || b.getHeight() == 0) return null;
         int side = Math.min(b.getWidth(), b.getHeight());
         return Bitmap.createBitmap(b, 0, 0, side, side);
+    }
+
+    /** An icon of a menu grid: a circle (black, or the accent when it is on) with the icon in white inside it. */
+    static final class CircleIcon extends ImageView {
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        CircleIcon(Context c) {
+            super(c);
+            fill.setColor(0xFF000000);
+            setScaleType(ScaleType.FIT_CENTER);
+            setPadding(0, Ui.dp(16), 0, Ui.dp(16));  // a 24dp icon inside a 48dp circle, in a 56dp row
+            setMinimumHeight(Ui.dp(56));
+            setClickable(true);
+        }
+
+        void color(int c) {
+            if (fill.getColor() == c) return;
+            fill.setColor(c);
+            invalidate();
+        }
+
+        @Override
+        protected void onMeasure(int ws, int hs) {
+            super.onMeasure(ws, hs);
+            setMeasuredDimension(getMeasuredWidth(), Math.max(getMeasuredHeight(), Ui.dp(56)));
+        }
+
+        @Override
+        protected void onDraw(Canvas cv) {
+            float r = Math.min(Ui.dp(24), Math.min(getWidth(), getHeight()) / 2f);
+            cv.drawCircle(getWidth() / 2f, getHeight() / 2f, isPressed() ? r * 0.92f : r, fill);
+            super.onDraw(cv);
+        }
+
+        @Override
+        protected void drawableStateChanged() {
+            super.drawableStateChanged();
+            invalidate();  // the circle shrinks a little while pressed
+        }
+    }
+
+    /** A row that can be swiped to either side: past a third of its width (or flung) it slides out and says so. */
+    static final class SwipeRow extends FrameLayout {
+        private final View row;
+        private final Runnable removed;
+        private final int slop;
+        private float downX, downY;
+        private boolean dragging, gone;
+        private VelocityTracker speed;
+
+        SwipeRow(Context c, View row, Runnable removed) {
+            super(c);
+            this.row = row;
+            this.removed = removed;
+            slop = ViewConfiguration.get(c).getScaledTouchSlop();
+        }
+
+        void reset() {
+            if (dragging) return;
+            gone = false;
+            row.animate().cancel();
+            row.setTranslationX(0);
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = e.getX();
+                    downY = e.getY();
+                    dragging = false;
+                    if (speed != null) speed.recycle();
+                    speed = VelocityTracker.obtain();
+                    speed.addMovement(e);
+                    return false;
+                case MotionEvent.ACTION_MOVE: {
+                    if (speed != null) speed.addMovement(e);
+                    float dx = e.getX() - downX, dy = e.getY() - downY;
+                    if (gone || Math.abs(dx) <= slop || Math.abs(dx) <= Math.abs(dy) * 1.5f) return false;
+                    dragging = true;  // sideways: the row follows the finger and the list does not scroll
+                    downX += Math.signum(dx) * slop;
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            if (!dragging) return super.onTouchEvent(e);
+            if (speed != null) speed.addMovement(e);
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    row.setTranslationX(e.getX() - downX);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL: {
+                    dragging = false;
+                    float tx = row.getTranslationX(), v = 0;
+                    if (speed != null) {
+                        speed.computeCurrentVelocity(1000);
+                        v = speed.getXVelocity();
+                        speed.recycle();
+                        speed = null;
+                    }
+                    boolean flung = Math.abs(v) > Ui.dp(900) && Math.signum(v) == Math.signum(tx);
+                    if (e.getActionMasked() == MotionEvent.ACTION_UP && tx != 0 && (Math.abs(tx) > getWidth() * 0.35f || flung)) {
+                        gone = true;
+                        row.animate().translationX(Math.signum(tx) * getWidth()).setDuration(160).withEndAction(removed).start();
+                    } else row.animate().translationX(0).setDuration(160).start();
+                    return true;
+                }
+                default:
+                    return true;
+            }
+        }
     }
 
     /** Places its children in columns of the same width, row after row ("grid"). */
