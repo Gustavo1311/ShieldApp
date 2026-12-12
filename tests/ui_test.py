@@ -386,7 +386,9 @@ def installed_version(pkg, timeout=1):
     return ""
 
 
-VEU_NEW = re.search(r"^version=(\S+)", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "os", "packages", "shield-browser", "manifest")).read(), re.M).group(1)
+# the version of the Véu in the system being tested (it may be "1.5.@BUILD@" in the manifest: mkrootfs puts the number)
+VEU_NEW = next(re.match(r"shield-browser-(.+)\.spi$", n.split("/")[-1]).group(1) for n in zipfile.ZipFile(rootfs).namelist()
+               if re.match(r"shield-browser-.+\.spi$", n.split("/")[-1]) and "var/cache/spi/" in n)
 old = urllib.request.urlopen(LATEST).url.rsplit("/", 1)[1]
 urllib.request.urlretrieve(f"{LATEST[:-7]}/download/{old}/ShieldApp-{old}.apk", "/tmp/old.apk")
 adb("install", "/tmp/old.apk", check=True)
