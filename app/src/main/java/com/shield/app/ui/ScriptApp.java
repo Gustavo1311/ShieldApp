@@ -363,7 +363,10 @@ final class ScriptApp extends ShellApp {
 
     private static boolean same(Item a, Item b) {
         // the label of a switch is part of its row, and an item is only tappable when it has an action
-        return a.type.equals(b.type) && (!a.type.equals("switch") || a.text.equals(b.text)) && (!a.type.equals("item") || a.id.endsWith(":-1") == b.id.endsWith(":-1"));
+        // a field is only reused for the same field: the search bar in place of Find in page is a new one, not focused
+        boolean field = a.type.equals("input") || a.type.equals("password");
+        return a.type.equals(b.type) && (!a.type.equals("switch") || a.text.equals(b.text)) && (!a.type.equals("item") || a.id.endsWith(":-1") == b.id.endsWith(":-1"))
+                && (!field || a.id.substring(a.id.indexOf(':') + 1).equals(b.id.substring(b.id.indexOf(':') + 1)));  // "<frame>:<id>"
     }
 
     /** Reuses the views already on screen: the field being typed in is never replaced. */
