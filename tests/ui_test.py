@@ -1762,7 +1762,7 @@ shot("veu-ajustes-privacidade")
 key("KEYCODE_BACK")
 tap("Bloqueador de anúncios")  # the chart of the week at the top
 find("Estatísticas")
-find("bloqueados")
+text_with("bloqueados")
 shot("veu-ajustes-bloqueador")
 scroll("Ocultar avisos de cookies")
 find("Bloquear anúncios que abrem outra aba")
