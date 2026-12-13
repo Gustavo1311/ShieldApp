@@ -36,6 +36,9 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: no topo do Bloqueador, um gráfico do que foi bloqueado nos últimos 7 dias, os totais e os sites com mais bloqueios (abas anônimas não entram na conta)
 - Véu: na página inicial, Desktop e Localizar na página ficam com o ícone quase apagado
 - Python: o comando python (e python3) no Terminal com spi install python: um Python 3 feito do zero, com classes, exceções, f-strings, arquivos, input() e os módulos math, random, time, sys, os, json, string, functools e itertools (man python)
+- Véu: a barra inferior voltou a ser cinza, o menu tem fundo branco, e Desktop e Localizar ficam num cinza mais escuro com o ícone quase invisível quando não dá para usar
+- Véu: tocar e segurar o Bloqueador de anúncio no menu abre as opções dele
+- Véu: o próprio navegador escolhe as cores das barras, do menu e dos círculos; as próximas mudanças de visual chegam só com a atualização do Véu
 ### en
 - Véu: tapping the search bar shows the favorites and the history on a gray background, each with the icon of the site, its name, address and time; what you type filters the list
 - Véu: on a page, the search bar has a star at the start to save it to the favorites and a reload button at the end; the bar is lower and has no search icon (Enter opens)
@@ -68,6 +71,9 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: at the top of the Ad blocker, a chart of what was blocked in the last 7 days, the totals and the sites with the most blocked (anonymous tabs are not counted)
 - Véu: on the home page, Desktop and Find in page show their icon almost gone
 - Python: the python (and python3) command in the Terminal with spi install python: a Python 3 written from scratch, with classes, exceptions, f-strings, files, input() and the modules math, random, time, sys, os, json, string, functools and itertools (man python)
+- Véu: the bottom bar is gray again, the menu has a white background, and Desktop and Find in page turn a darker gray with an almost invisible icon where they cannot be used
+- Véu: touch and hold the Ad blocker in the menu to open its options
+- Véu: the browser itself picks the colors of the bars, the menu and the circles; later changes to its look come with the Véu update alone
 
 ## build-127
 ### pt
