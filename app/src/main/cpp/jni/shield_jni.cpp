@@ -28,7 +28,7 @@ extern "C" {
 
 static JavaVM *g_vm = nullptr;
 static jclass g_native = nullptr, g_hal = nullptr;
-static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_usbDevices, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open, m_torStart, m_torStop, m_download, m_javaStart, m_javaStop, m_rawList, m_rawOpen, m_rawRead, m_rawWrite, m_rawClose, m_connOpen, m_nativeLibrary;
+static jmethodID m_onOutput, m_battery, m_sensor, m_location, m_vibrate, m_deviceInfo, m_usbDevices, m_random, m_fetch, m_secret, m_package, m_tool, m_appKey, m_open, m_torStart, m_torStop, m_torConfig, m_download, m_javaStart, m_javaStop, m_rawList, m_rawOpen, m_rawRead, m_rawWrite, m_rawClose, m_connOpen, m_nativeLibrary;
 static pthread_key_t g_key;
 
 static void detach_thread(void *) {
@@ -82,6 +82,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     m_torStart = e->GetStaticMethodID(g_hal, "torStart", "([B)I");
     m_nativeLibrary = e->GetStaticMethodID(g_hal, "nativeLibrary", "([BLjava/lang/String;)Ljava/lang/String;");
     m_torStop = e->GetStaticMethodID(g_hal, "torStop", "()V");
+    m_torConfig = e->GetStaticMethodID(g_hal, "torConfig", "(Ljava/lang/String;)I");
     m_download = e->GetStaticMethodID(g_hal, "download", "(Ljava/lang/String;II)Ljava/lang/String;");
     m_javaStart = e->GetStaticMethodID(g_hal, "javaStart", "(I)I");
     m_javaStop = e->GetStaticMethodID(g_hal, "javaStop", "(I)V");
@@ -430,6 +431,20 @@ extern "C" void hal_tor_stop(void) {
     if (!e) return;
     e->CallStaticVoidMethod(g_hal, m_torStop);
     check_exc(e);
+}
+
+// the torrc of Tor, already checked line by line by the kernel: Java only writes it where Tor reads it
+extern "C" int hal_tor_config(const char *text) {
+    JNIEnv *e = env();
+    if (!e) return -ENODEV;
+    jstring s = e->NewStringUTF(text);
+    if (!s) {
+        check_exc(e);
+        return -ENOMEM;
+    }
+    int r = e->CallStaticIntMethod(g_hal, m_torConfig, s);
+    e->DeleteLocalRef(s);
+    return check_exc(e) ? -EIO : r;
 }
 
 extern "C" int hal_download(const char *url, int fd, int tor, int (*step)(long done, long total), char *reply, size_t n) {

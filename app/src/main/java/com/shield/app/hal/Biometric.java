@@ -129,6 +129,37 @@ public final class Biometric {
         });
     }
 
+    /** Only confirms who is using the phone now (fingerprint, face or the phone's PIN), without keys: Véu asks it to
+     * unlock. NOT_ENROLLED when the phone has no way to confirm (Android 8 has no prompt). */
+    @SuppressWarnings("deprecation")
+    public static void confirm(Context c, String title, String cancel, Done cb) {
+        if (Build.VERSION.SDK_INT < 28) {
+            cb.done(Status.NOT_ENROLLED, null, null);
+            return;
+        }
+        BiometricPrompt.Builder b = new BiometricPrompt.Builder(c).setTitle(title);
+        if (Build.VERSION.SDK_INT >= 30)
+            b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+        else if (Build.VERSION.SDK_INT == 29) b.setDeviceCredentialAllowed(true);
+        else b.setNegativeButton(cancel, c.getMainExecutor(), (d, w) -> cb.done(Status.CANCELLED, null, null));
+        BiometricPrompt.AuthenticationCallback r = new BiometricPrompt.AuthenticationCallback() {
+            @Override
+            public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult x) { cb.done(Status.OK, null, null); }
+
+            @Override
+            public void onAuthenticationError(int code, CharSequence m) {
+                boolean none = code == BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS || code == BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT ||
+                        code == BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE || (Build.VERSION.SDK_INT >= 29 && code == BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL);
+                cb.done(none ? Status.NOT_ENROLLED : Status.CANCELLED, null, null);
+            }
+        };
+        try {
+            b.build().authenticate(new CancellationSignal(), c.getMainExecutor(), r);
+        } catch (RuntimeException e) {  // a phone without any lock at all
+            cb.done(Status.NOT_ENROLLED, null, null);
+        }
+    }
+
     @TargetApi(30)
     private static void prompt(Context c, String kind, Cipher cipher, String title, String cancel, Done cb) {
         BiometricPrompt.Builder b = new BiometricPrompt.Builder(c).setTitle(title)

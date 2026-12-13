@@ -1752,7 +1752,17 @@ tap("Menu")
 for t in ("Favoritos", "Histórico", "Desktop", "Bloqueador de anúncio", "Download", "Conta", "Ajustes", "Localizar na página", "Fechar menu"):
     find(t)  # the grid of the menu and the arrow that closes it
 shot("veu-menu")
-tap("Ajustes")  # the switches that were in the menu before
+tap("Ajustes")  # the options in categories: general, privacy, ad blocker, Tor and downloads
+for t in ("Geral", "Abrir páginas no modo desktop", "Privacidade e segurança", "Pedir a digital ao abrir o Véu"):
+    find(t)
+shot("veu-ajustes")
+scroll("Ocultar avisos de cookies")  # scroll stops as soon as the text shows, so aim at the last line of each part
+find("Bloquear anúncios e rastreadores")
+shot("veu-ajustes-bloqueador")
+scroll("Reconectar ao Tor")
+find("Pontes: desligadas")
+shot("veu-ajustes-tor")
+scroll("Conexão direta (sem Tor)")
 tap("Conexão direta (sem Tor)")
 tap("Usar conexão direta")
 text_with("os sites veem o seu endereço IP")  # the warning under the search bar
@@ -1768,6 +1778,16 @@ need(on_screen("https://example.com/") and not on_screen("Não abriu"), "example
 tap("Adicionar aos favoritos")  # the star inside the search bar
 find("Remover dos favoritos")
 find("Recarregar")
+tap("Menu")  # on a page Find in page works: its field comes in place of the search bar, and its icon turns green
+tap("Localizar na página")
+write("Localizar na página", "Example")
+text_with("1 de ")
+tap("Menu")
+find("Fechar menu")
+shot("veu-localizar")
+tap("Fechar menu")
+tap("Fechar busca")
+find("Remover dos favoritos")
 tap("https://example.com/")  # typing in the search bar: favorites and history on a gray page
 text_with("Example Domain")
 shot("veu-sugestoes")

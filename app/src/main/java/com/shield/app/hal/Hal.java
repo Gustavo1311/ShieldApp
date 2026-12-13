@@ -421,6 +421,19 @@ public final class Hal {
         return -110;  // ETIMEDOUT
     }
 
+    /** Writes the torrc Tor reads when it starts (Shield OS made it and checked every line). Counts from the next start. */
+    public static int torConfig(String text) {
+        try {
+            File dir = TorService.folder(ctx), rc = new File(dir, "torrc"), part = new File(dir, "torrc.part");
+            Files.createDirectories(dir.toPath());
+            Files.write(part.toPath(), text.getBytes(StandardCharsets.UTF_8));
+            Files.move(part.toPath(), rc.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return 0;
+        } catch (IOException e) {
+            return -5;  // EIO
+        }
+    }
+
     public static void torStop() {
         synchronized (torLock) {
             if (--torUsers > 0) return;
