@@ -28,6 +28,13 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: bloqueador de anúncios com liga/desliga, permitir anúncios num site, ver o que foi bloqueado na página, uma lista própria de domínios bloqueados e ocultar avisos de cookies; o botão do menu abre essas opções
 - Véu: Rede Tor com o estado da conexão, país de saída, pontes (endereço:porta) e Reconectar; quem monta e confere a configuração do Tor é o próprio Shield OS
 - Véu: abrir páginas no modo desktop, carregar imagens sempre, apagar o histórico ao fechar e salvar arquivos sem perguntar
+- Véu: Ajustes viraram menus por categoria (Geral, Página inicial, Pesquisa, Abas, Privacidade e segurança, Bloqueador de anúncios, Rede Tor e Downloads); cada um abre a sua tela
+- Véu: a barra de pesquisa só aparece na página inicial e nos sites; nas outras telas o topo tem Voltar e o nome da tela
+- Véu: Pesquisa com a escolha do buscador (DuckDuckGo, Startpage, Mojeek ou Brave Search) e as sugestões da barra liga/desliga; Página inicial com mostrar os atalhos do Véu; Abas com fechar todas e fechar as anônimas junto com a última aba normal
+- Véu: no menu, um toque no Bloqueador de anúncio liga e desliga (verde quando ligado); as opções ficam em Ajustes > Bloqueador de anúncios
+- Véu: bloquear anúncios que abrem outra aba (links e scripts que levam a anúncios, e janelas abertas pela página)
+- Véu: no topo do Bloqueador, um gráfico do que foi bloqueado nos últimos 7 dias, os totais e os sites com mais bloqueios (abas anônimas não entram na conta)
+- Véu: na página inicial, Desktop e Localizar na página ficam com o ícone quase apagado
 - Python: o comando python (e python3) no Terminal com spi install python: um Python 3 feito do zero, com classes, exceções, f-strings, arquivos, input() e os módulos math, random, time, sys, os, json, string, functools e itertools (man python)
 ### en
 - Véu: tapping the search bar shows the favorites and the history on a gray background, each with the icon of the site, its name, address and time; what you type filters the list
@@ -53,6 +60,13 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: ad blocker with on/off, allow ads on a site, see what was blocked on the page, your own list of blocked domains and hide cookie notices; the menu button opens these options
 - Véu: Tor network with the connection status, exit country, bridges (address:port) and Reconnect; Shield OS itself builds and checks the Tor configuration
 - Véu: open pages in desktop mode, always load images, clear history on close and save files without asking
+- Véu: Settings are now menus by category (General, Home page, Search, Tabs, Privacy and security, Ad blocker, Tor network and Downloads); each one opens its screen
+- Véu: the search bar only shows on the home page and on sites; the other screens have Back and their name at the top
+- Véu: Search lets you choose the engine (DuckDuckGo, Startpage, Mojeek or Brave Search) and turn the suggestions off; Home page can hide Véu's shortcuts; Tabs closes them all and can close the anonymous ones with the last normal tab
+- Véu: in the menu, a tap on Ad blocker turns it on and off (green when on); its options are in Settings > Ad blocker
+- Véu: block ads that open another tab (links and scripts that lead to ads, and windows the page opens)
+- Véu: at the top of the Ad blocker, a chart of what was blocked in the last 7 days, the totals and the sites with the most blocked (anonymous tabs are not counted)
+- Véu: on the home page, Desktop and Find in page show their icon almost gone
 - Python: the python (and python3) command in the Terminal with spi install python: a Python 3 written from scratch, with classes, exceptions, f-strings, files, input() and the modules math, random, time, sys, os, json, string, functools and itertools (man python)
 
 ## build-127
