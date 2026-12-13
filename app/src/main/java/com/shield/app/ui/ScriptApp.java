@@ -63,11 +63,17 @@ final class ScriptApp extends ShellApp {
     // 4: "pill" (a field with buttons inside), "sheet" (a menu above the bottom bar), "entry" and the "focus" event
     // 5: "dock", entries swiped to either side send "remove", icons in a "grid" sit in a circle (":on" colors it)
     // 6: "auth" (the phone confirms who uses it: fingerprint, face or PIN), icons ":on" green and ":off" gray in a circle
-    static final int UI_LEVEL = 6;
+    // 7: the program picks the look ("style": colors of the bars, the menu and the circles) and gets "hold" (touch
+    //    and hold an icon); "ui" also says the theme of the phone ("7 dark" or "7 light")
+    static final int UI_LEVEL = 7;
     /** The element of events that belong to no element: programs made before them ignore it. */
     private static final String NOWHERE = "0:-1";
     private int sent;
     private final Map<Integer, Bitmap> pictures = new HashMap<>();  // pictures of web pages (Véu), sent once
+    /** The look the program asked for in its last frame ("style"): what it leaves out keeps the look of the theme. */
+    private final Map<String, Integer> style = new HashMap<>();
+    private boolean hold;  // the program wants "hold" when an icon is touched and held
+    private FrameLayout sheetCard;
 
     /** What the program asked to show, and the view that shows it. */
     private static final class Item {
@@ -131,7 +137,10 @@ final class ScriptApp extends ShellApp {
         all.addView(foot.box, new LinearLayout.LayoutParams(-1, -2));
         push(page.body(all));
         if (shown != null) draw(shown, false);
-        if (opened) return;
+        if (opened) {  // drawn again, maybe because the theme changed: the program picks its look again
+            ui();
+            return;
+        }
         opened = true;
         Session.call(r -> {
             if (!r.ok()) {
@@ -142,7 +151,7 @@ final class ScriptApp extends ShellApp {
             win = Long.parseLong(r.text());
             if (closed) Session.call(null, "win_close", win);
             else {
-                send("ui", NOWHERE, String.valueOf(UI_LEVEL));
+                ui();
                 new Thread(this::listen, "window").start();
             }
         }, anon ? new Object[] {"win_open", program, "anon"} : new Object[] {"win_open", program});
@@ -162,6 +171,34 @@ final class ScriptApp extends ShellApp {
         page.root.post(() -> {
             if (!closed && !failed) shell.close(this);
         });
+    }
+
+    /** What the window understands, and the theme of the phone, for the program to pick its look. */
+    private void ui() { send("ui", NOWHERE, UI_LEVEL + " " + (Theme.dark ? "dark" : "light")); }
+
+    /** A color of the look the program picked, or the one of the theme. */
+    private int look(String key, int theme) {
+        Integer v = style.get(key);
+        return v == null ? theme : v;
+    }
+
+    /** "key=#RRGGBB;key=#AARRGGBB;hold=1": only colors and "hold"; anything else is ignored. */
+    private void parseStyle(String s) {
+        for (String kv : s.split(";")) {
+            int eq = kv.indexOf('=');
+            if (eq <= 0) continue;
+            String k = kv.substring(0, eq).trim(), v = kv.substring(eq + 1).trim();
+            if (k.equals("hold")) {
+                hold = v.equals("1");
+                continue;
+            }
+            if (!v.startsWith("#") || (v.length() != 7 && v.length() != 9)) continue;
+            try {
+                long n = Long.parseLong(v.substring(1), 16);
+                style.put(k, (int) (v.length() == 7 ? 0xFF000000L | n : n));
+            } catch (NumberFormatException ignored) {
+            }
+        }
     }
 
     private void send(String kind, String id, String value) {
@@ -188,12 +225,18 @@ final class ScriptApp extends ShellApp {
         }
         if (got.length() > 0) send("got", f[0] + ":1", got.toString());
         dark = false;
+        style.clear();
+        hold = false;
         String menu = null, menuDesc = "", fabIcon = null, fabDesc = "", fabId = "", dockId = null, dockText = "";
         List<String> actions = new ArrayList<>();
         for (int i = 5; i + 3 < f.length; i += 4) {
             if (f[i].equals("pageimg")) continue;
             if (f[i].equals("mode")) {  // the look of the bars: "dark" in anonymous tabs
                 dark = f[i + 2].equals("dark");
+                continue;
+            }
+            if (f[i].equals("style")) {  // the look the program picks for this frame
+                parseStyle(f[i + 2]);
                 continue;
             }
             if (f[i].equals("action")) {  // something only the system can do, asked once
@@ -347,7 +390,7 @@ final class ScriptApp extends ShellApp {
             ScrollView sc = new ScrollView(c);
             sc.addView(sheet.box, new FrameLayout.LayoutParams(-1, -2));
             FrameLayout card = new FrameLayout(c);
-            card.setBackground(Ui.round(Theme.card(), 28));
+            sheetCard = card;
             card.setElevation(Ui.dp(8));
             card.setClickable(true);
             Ui.clip(card, 28);
@@ -359,6 +402,23 @@ final class ScriptApp extends ShellApp {
             middle.addView(sheetLayer, new FrameLayout.LayoutParams(-1, -1));
         }
         update(sheet, now, ack);
+        sheetCard.setBackground(Ui.round(look("sheet", Theme.card()), 28));
+        if (style.containsKey("sheettext")) tintSheet(sheet, style.get("sheettext"));
+    }
+
+    /** The texts and icons of the menu in the color the program picked; the circles keep theirs. */
+    private void tintSheet(Item parent, int fg) {
+        for (Item x : parent.kids) {
+            if (box(x.type)) tintSheet(x, fg);
+            else if (x.type.equals("text") || x.type.equals("title")) ((TextView) x.view).setTextColor(fg);
+            else if (x.type.equals("icon") && !(x.view instanceof CircleIcon))
+                ((ImageView) x.view).setImageTintList(android.content.res.ColorStateList.valueOf(fg));
+            else if (x.type.equals("item") && x.compact) {
+                View[] v = (View[]) x.view.getTag();
+                ((ImageView) v[0]).setImageTintList(android.content.res.ColorStateList.valueOf(fg));
+                ((TextView) v[1]).setTextColor(fg);
+            }
+        }
     }
 
     private static boolean same(Item a, Item b) {
@@ -431,9 +491,9 @@ final class ScriptApp extends ShellApp {
 
     /** The bars of anonymous tabs are dark, in any theme. */
     private void paintBars() {
-        int bg = paperKind == 2 ? gray() : dark ? 0xFF2A2A30 : Theme.window(), fg = dark ? 0xFFFFFFFF : Theme.fg();
+        int bg = look("head", paperKind == 2 ? gray() : dark ? 0xFF2A2A30 : Theme.window()), fg = look("bar", dark ? 0xFFFFFFFF : Theme.fg());
         head.box.setBackgroundColor(bg);
-        foot.box.setBackgroundColor(dark ? 0xFF2A2A30 : 0xFFFFFFFF);  // the bottom bar is always white
+        foot.box.setBackgroundColor(look("foot", dark ? 0xFF2A2A30 : 0xFFFFFFFF));  // white, unless the program picks
         head.box.setPadding(Ui.dp(12), Ui.dp(6), Ui.dp(12), Ui.dp(5));
         for (Item bar : new Item[] {head, foot}) tint(bar, fg);
     }
@@ -518,6 +578,14 @@ final class ScriptApp extends ShellApp {
         return d;
     }
 
+    /** Touch and hold an icon: "hold" goes to programs that asked for it; the others keep the tap only. */
+    private boolean held(Item x) {
+        if (!hold || x.extra.endsWith(":off")) return false;
+        shell.hideKeyboard();
+        send("hold", x.id, "");
+        return true;
+    }
+
     private void fill(Item x) {
         switch (x.type) {
             case "input": case "password": {
@@ -569,12 +637,15 @@ final class ScriptApp extends ShellApp {
             case "icon": {
                 ImageView i = (ImageView) x.view;
                 boolean ring = i instanceof CircleIcon;
-                if (!x.extra.equals(i.getTag())) {  // the same icon is not parsed again every frame
-                    i.setImageDrawable(icon(x.extra, ring || dark ? 0xFFFFFFFF : Theme.fg()));
-                    i.setTag(x.extra);
+                String state = x.extra.endsWith(":on") ? "on" : x.extra.endsWith(":off") ? "off" : "ring";
+                int color = ring ? look(state + "icon", 0xFFFFFFFF) : dark ? 0xFFFFFFFF : Theme.fg();
+                String key = x.extra + "\0" + color;
+                if (!key.equals(i.getTag())) {  // the same icon is not parsed again every frame
+                    i.setImageDrawable(icon(x.extra, color));
+                    i.setTag(key);
                 }
-                // in a circle: green when it is on, gray when it cannot be used here, black otherwise
-                if (ring) ((CircleIcon) i).color(x.extra.endsWith(":on") ? 0xFF2E9D4A : x.extra.endsWith(":off") ? 0xFFBDBDBD : 0xFF000000);
+                // in a circle: green when it is on, gray when it cannot be used here, black otherwise (or the program's colors)
+                if (ring) ((CircleIcon) i).color(look(state, state.equals("on") ? 0xFF2E9D4A : state.equals("off") ? 0xFFBDBDBD : 0xFF000000));
                 i.setAlpha(x.extra.endsWith(":off") && !ring ? 0.3f : 1f);
                 i.setContentDescription(x.text);
                 return;
@@ -686,6 +757,7 @@ final class ScriptApp extends ShellApp {
                         shell.hideKeyboard();
                         send("tap", x.id, "");
                     });
+                    ci.setOnLongClickListener(v -> held(x));
                     x.view = ci;
                     break;
                 }
@@ -694,6 +766,7 @@ final class ScriptApp extends ShellApp {
                     shell.hideKeyboard();
                     send("tap", x.id, "");
                 });
+                x.view.setOnLongClickListener(v -> held(x));
                 break;
             case "count":  // how many of something, like the windows of the program; a picture of the window is kept first
                 x.view = new CountButton(c, dark ? 0xFFFFFFFF : Theme.fg());

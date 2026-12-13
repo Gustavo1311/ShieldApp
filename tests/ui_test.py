@@ -1752,6 +1752,11 @@ tap("Menu")
 for t in ("Favoritos", "Histórico", "Desktop", "Bloqueador de anúncio", "Download", "Conta", "Ajustes", "Localizar na página", "Fechar menu"):
     find(t)  # the grid of the menu and the arrow that closes it
 shot("veu-menu")
+hold("Bloqueador de anúncio")  # touch and hold opens its options; a tap only turns it on and off
+find("Bloquear anúncios e rastreadores")
+shot("veu-bloqueador-segurar")
+key("KEYCODE_BACK")
+tap("Menu")
 tap("Ajustes")  # menus in categories, each one opens its screen; no search bar there
 for t in ("Geral", "Página inicial", "Pesquisa", "Abas", "Privacidade e segurança", "Bloqueador de anúncios", "Rede Tor", "Downloads"):
     find(t)
