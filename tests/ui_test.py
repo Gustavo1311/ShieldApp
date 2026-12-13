@@ -1752,14 +1752,27 @@ tap("Menu")
 for t in ("Favoritos", "Histórico", "Desktop", "Bloqueador de anúncio", "Download", "Conta", "Ajustes", "Localizar na página", "Fechar menu"):
     find(t)  # the grid of the menu and the arrow that closes it
 shot("veu-menu")
-tap("Ajustes")  # the options in categories: general, privacy, ad blocker, Tor and downloads
-for t in ("Geral", "Abrir páginas no modo desktop", "Privacidade e segurança", "Pedir a digital ao abrir o Véu"):
+tap("Ajustes")  # menus in categories, each one opens its screen; no search bar there
+for t in ("Geral", "Página inicial", "Pesquisa", "Abas", "Privacidade e segurança", "Bloqueador de anúncios", "Rede Tor", "Downloads"):
     find(t)
 shot("veu-ajustes")
-scroll("Ocultar avisos de cookies")  # scroll stops as soon as the text shows, so aim at the last line of each part
-find("Bloquear anúncios e rastreadores")
+tap("Privacidade e segurança")
+find("Pedir a digital ao abrir o Véu")
+shot("veu-ajustes-privacidade")
+key("KEYCODE_BACK")
+tap("Bloqueador de anúncios")  # the chart of the week at the top
+find("Estatísticas")
+find("bloqueados")
 shot("veu-ajustes-bloqueador")
-scroll("Reconectar ao Tor")
+scroll("Ocultar avisos de cookies")
+find("Bloquear anúncios que abrem outra aba")
+shot("veu-ajustes-bloqueador-opcoes")
+key("KEYCODE_BACK")
+tap("Pesquisa")
+find("Startpage")
+shot("veu-ajustes-pesquisa")
+key("KEYCODE_BACK")
+tap("Rede Tor")
 find("Pontes: desligadas")
 shot("veu-ajustes-tor")
 scroll("Conexão direta (sem Tor)")
