@@ -1758,11 +1758,11 @@ shot("veu-bloqueador-segurar")
 key("KEYCODE_BACK")
 tap("Menu")
 tap("Ajustes")  # menus in categories, each one opens its screen; no search bar there
-for t in ("Geral", "Página inicial", "Pesquisa", "Abas", "Privacidade e segurança", "Bloqueador de anúncios", "Rede Tor", "Downloads"):
-    find(t)
+for t in ("Geral", "Pesquisa", "Privacidade e segurança", "Bloqueador de anúncios", "Rede Tor", "Downloads"):
+    find(t)  # Página inicial and Abas are no longer there
 shot("veu-ajustes")
 tap("Privacidade e segurança")
-for t in ("Sem segurança", "Seguro", "Muito seguro", "Permissões de sites", "Ativar cookies", "DNS seguro"):
+for t in ("Sem segurança", "Seguro", "Muito seguro", "Permissões de sites", "Ativar cookies", "DNS seguro", "Modo somente HTTPS"):
     find(t)  # the level at the top, and the options under it
 shot("veu-ajustes-privacidade")
 scroll("Ativar javascript")
@@ -1772,6 +1772,17 @@ find("Sem restrição")
 find("Com restrição")
 shot("veu-ajustes-javascript")
 key("KEYCODE_BACK")
+scroll("Permitir captura de tela")
+tap("Permitir captura de tela")  # the menu in the center: which tabs
+find("Abas anônimas")
+find("Ambos")
+shot("veu-ajustes-captura")
+key("KEYCODE_BACK")
+key("KEYCODE_BACK")
+tap("Downloads")
+find("Pasta de download: Download")
+find("Ver arquivos baixados")
+shot("veu-ajustes-downloads")
 key("KEYCODE_BACK")
 tap("Pesquisa")
 for t in ("Mecanismo de pesquisa", "Startpage", "Mojeek", "Brave Search", "Sugestões de pesquisa", "Sugestões de histórico e favoritos"):

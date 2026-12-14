@@ -5,6 +5,12 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Véu: os círculos dos ícones do menu ficaram cinza muito escuro em vez de pretos
+- Véu: ao tocar na barra de pesquisa, a tela e a barra de status ficam brancas e o histórico e os favoritos ficam em preto (tema claro)
+- Véu: Ajustes > Downloads tem a Pasta de download (escolha onde salvar) e Ver arquivos baixados abre o app Arquivos nessa pasta
+- Véu: os menus Abas e Página inicial saíram dos Ajustes
+- Véu: em Privacidade e segurança, Modo somente HTTPS (site sem HTTPS não abre) e Permitir captura de tela (nas abas, nas anônimas ou em ambas); saiu "Carregar as imagens desta página"
+- Sistema: os programas escolhem as cores da própria janela e da barra de status, se a tela pode ser capturada e podem abrir outros apps; essas mudanças passam a chegar só com a atualização dos pacotes
 - Véu: nos Ajustes, o nome da tela fica grande no topo, ao lado do botão Voltar, no lugar do texto pequeno
 - Véu: em Pesquisa, "Buscador" virou "Mecanismo de pesquisa" e cada site de busca tem o seu ícone
 - Véu: Sugestões de pesquisa (o mecanismo sugere enquanto você digita, pelo Tor; vem desligada) e Sugestões de histórico e favoritos
@@ -47,6 +53,12 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: tocar e segurar o Bloqueador de anúncio no menu abre as opções dele
 - Véu: o próprio navegador escolhe as cores das barras, do menu e dos círculos; as próximas mudanças de visual chegam só com a atualização do Véu
 ### en
+- Véu: the circles of the menu icons are a very dark gray instead of black
+- Véu: tapping the search bar turns the screen and the status bar white, and the history and favorites black (light theme)
+- Véu: Settings > Downloads has the Download folder (choose where to save) and See downloaded files opens the app Files in it
+- Véu: the Tabs and Home page menus left the Settings
+- Véu: in Privacy and security, HTTPS-only mode (a site without HTTPS does not open) and Allow screenshots (in tabs, anonymous tabs or both); "Load the images of this page" was removed
+- System: programs choose the colors of their window and of the status bar, whether the screen can be captured, and can open other apps; such changes now come with package updates only
 - Véu: in Settings, the name of the screen is big at the top, next to the Back button, instead of the small text
 - Véu: in Search, "Search engine" lists each engine with its icon
 - Véu: Search suggestions (the engine suggests as you type, through Tor; off at first) and History and favorites suggestions
