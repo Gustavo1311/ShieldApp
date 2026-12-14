@@ -65,7 +65,9 @@ final class ScriptApp extends ShellApp {
     // 6: "auth" (the phone confirms who uses it: fingerprint, face or PIN), icons ":on" green and ":off" gray in a circle
     // 7: the program picks the look ("style": colors of the bars, the menu and the circles) and gets "hold" (touch
     //    and hold an icon); "ui" also says the theme of the phone ("7 dark" or "7 light")
-    static final int UI_LEVEL = 7;
+    // 8: a "title" in the bar at the top (in the color of the bar), pictures ("img:WxH:") as icons of items, and
+    //    "choose": a menu in the center of the screen whose options have a name and a line under it
+    static final int UI_LEVEL = 8;
     /** The element of events that belong to no element: programs made before them ignore it. */
     private static final String NOWHERE = "0:-1";
     private int sent;
@@ -250,6 +252,10 @@ final class ScriptApp extends ShellApp {
             }
             if (f[i].equals("dialog")) {  // a question, asked once: the answer is the number of the button, or -1
                 if (fresh) ask(f[0] + ":" + f[i + 1], f[i + 2], f[i + 3]);
+                continue;
+            }
+            if (f[i].equals("choose")) {  // a menu in the center, asked once: the answer is the number of the option, or -1
+                if (fresh) choose(f[0] + ":" + f[i + 1], f[i + 2], f[i + 3]);
                 continue;
             }
             if (f[i].equals("dock")) {  // a button fixed at the bottom, centered
@@ -485,6 +491,7 @@ final class ScriptApp extends ShellApp {
         if (parent.type.equals("foot")) return new LinearLayout.LayoutParams(0, Ui.dp(54), 1);
         if (parent.type.equals("head")) return Ui.wide(x.type.equals("text") ? 2 : 8);
         if (!parent.type.equals("row")) return Ui.wide(x.type.equals("title") || x.type.equals("text") ? 8 : 10);
+        if (x.type.equals("title")) return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);  // the name of the screen, next to back
         if (x.type.equals("icon") || x.type.equals("more")) return new LinearLayout.LayoutParams(Ui.dp(48), Ui.dp(48));  // an icon next to a field keeps its size
         return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
     }
@@ -522,6 +529,7 @@ final class ScriptApp extends ShellApp {
             }
             else if (x.type.equals("count")) ((CountButton) x.view).color(fg);
             else if (x.type.equals("text")) ((TextView) x.view).setTextColor(dark ? 0xFFC8C8D0 : Theme.dim());
+            else if (x.type.equals("title")) ((TextView) x.view).setTextColor(fg);  // the name of the screen: big, like the bar
         }
     }
 
@@ -552,6 +560,29 @@ final class ScriptApp extends ShellApp {
             String n = String.valueOf(i);
             d.button(b[i], i == 0 && b.length > 1 ? Ui.DESTRUCTIVE : Ui.FLAT, () -> send("dialog", id, n));
         }
+    }
+
+    /** A menu in the center: options separated by tabs, each "name \x1f line under it"; then Cancel (-1). */
+    private void choose(String id, String title, String options) {
+        String[] o = options.split("\t");
+        LinearLayout list = Ui.column(c);
+        Shell.Dialog[] d = new Shell.Dialog[1];
+        for (int i = 0; i < o.length; i++) {
+            String[] p = o[i].split("\u001f", 2);
+            LinearLayout r = Ui.column(c);
+            r.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
+            r.setBackground(Ui.press(Ui.round(Theme.button(), 14), 14, Theme.fg()));
+            r.addView(Ui.bold(Ui.text(c, p[0], 16, Theme.fg())));
+            if (p.length > 1 && !p[1].isEmpty()) r.addView(Ui.text(c, p[1], 13, Theme.dim()), Ui.wide(2));
+            String n = String.valueOf(i);
+            r.setOnClickListener(v -> {
+                if (d[0] != null) d[0].close();
+                send("dialog", id, n);
+            });
+            list.addView(r, Ui.wide(i == 0 ? 0 : 8));
+        }
+        d[0] = shell.dialog(title, null, list);
+        d[0].button(T.t("Cancelar"), Ui.FLAT, () -> send("dialog", id, "-1"));
     }
 
     private void floating(String id, String icon, String desc) {
@@ -610,7 +641,11 @@ final class ScriptApp extends ShellApp {
                     View[] v = (View[]) x.view.getTag();
                     ImageView i = (ImageView) v[0];
                     if (!x.extra.equals(i.getTag())) {
-                        i.setImageDrawable(x.extra.isEmpty() ? null : icon(x.extra, Theme.fg()));
+                        if (x.extra.startsWith("img:")) {  // a picture, as it is (the icon of a site)
+                            Bitmap b = entryIcon(x.extra);
+                            if (b != null) i.setImageBitmap(b);
+                            else i.setImageDrawable(null);
+                        } else i.setImageDrawable(x.extra.isEmpty() ? null : icon(x.extra, Theme.fg()));
                         i.setTag(x.extra);
                     }
                     if (!((TextView) v[1]).getText().toString().equals(x.text)) ((TextView) v[1]).setText(x.text);
@@ -973,9 +1008,9 @@ final class ScriptApp extends ShellApp {
         i.setTag(iconSpec);
         r.addView(i, new LinearLayout.LayoutParams(Ui.dp(20), Ui.dp(20)));
         TextView t = Ui.text(c, text, 15, Theme.fg());
-        t.setSingleLine(true);
+        t.setMaxLines(3);  // a long name breaks the line instead of being cut
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.setPadding(Ui.dp(16), 0, Ui.dp(8), 0);
+        t.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(8), Ui.dp(8));
         r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         r.setTag(new View[] {i, t});
         return r;

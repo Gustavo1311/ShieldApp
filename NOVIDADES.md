@@ -5,6 +5,13 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Véu: nos Ajustes, o nome da tela fica grande no topo, ao lado do botão Voltar, no lugar do texto pequeno
+- Véu: em Pesquisa, "Buscador" virou "Mecanismo de pesquisa" e cada site de busca tem o seu ícone
+- Véu: Sugestões de pesquisa (o mecanismo sugere enquanto você digita, pelo Tor; vem desligada) e Sugestões de histórico e favoritos
+- Véu: em Privacidade e segurança, uma barra vermelha, amarela e verde mostra o nível (Sem segurança, Seguro, Muito seguro) e o que o baixa
+- Véu: Permissões de sites (tirar o JavaScript ou os anúncios permitidos de um site), Ativar cookies e DNS seguro (na conexão direta, os endereços por DNS sobre HTTPS)
+- Véu: Ativar javascript abre um menu no centro: sem restrição (roda por completo em todos os sites) ou com restrição (sem scripts de outros sites, senhas, abas e relógio preciso)
+- Véu: "Ativar digital ao abrir o navegador" e "Ativar a digital nas abas anônimas"; os textos longos das listas quebram a linha
 - Véu: ao tocar na barra de pesquisa, um fundo cinza mostra os favoritos e o histórico, cada um com o ícone do site, o nome, o endereço e a hora; o que você digita filtra a lista
 - Véu: dentro de uma página, a barra de pesquisa tem uma estrela no começo para salvar nos favoritos e um botão de recarregar no fim; a barra ficou mais baixa e sem o ícone de pesquisar (o Enter abre)
 - Véu: botão Início na barra inferior, ao lado do Avançar, que volta para a página inicial
@@ -40,6 +47,13 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: tocar e segurar o Bloqueador de anúncio no menu abre as opções dele
 - Véu: o próprio navegador escolhe as cores das barras, do menu e dos círculos; as próximas mudanças de visual chegam só com a atualização do Véu
 ### en
+- Véu: in Settings, the name of the screen is big at the top, next to the Back button, instead of the small text
+- Véu: in Search, "Search engine" lists each engine with its icon
+- Véu: Search suggestions (the engine suggests as you type, through Tor; off at first) and History and favorites suggestions
+- Véu: in Privacy and security, a red, yellow and green bar shows the level (Not secure, Secure, Very secure) and what lowers it
+- Véu: Site permissions (remove the JavaScript or the ads allowed on a site), Enable cookies and Secure DNS (on the direct connection, addresses by DNS over HTTPS)
+- Véu: Enable JavaScript opens a menu in the center: unrestricted (runs fully on every site) or restricted (no scripts of other sites, passwords, tabs or precise clock)
+- Véu: "Enable fingerprint when opening the browser" and "Enable fingerprint in anonymous tabs"; long texts in lists break the line
 - Véu: tapping the search bar shows the favorites and the history on a gray background, each with the icon of the site, its name, address and time; what you type filters the list
 - Véu: on a page, the search bar has a star at the start to save it to the favorites and a reload button at the end; the bar is lower and has no search icon (Enter opens)
 - Véu: a Home button in the bottom bar, next to Forward, goes back to the home page
