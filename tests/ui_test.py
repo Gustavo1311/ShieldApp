@@ -1774,7 +1774,7 @@ shot("veu-ajustes-javascript")
 key("KEYCODE_BACK")
 key("KEYCODE_BACK")
 tap("Pesquisa")
-for t in ("Mecanismo de pesquisa", "DuckDuckGo", "Brave Search", "Sugestões de pesquisa", "Sugestões de histórico e favoritos"):
+for t in ("Mecanismo de pesquisa", "Startpage", "Mojeek", "Brave Search", "Sugestões de pesquisa", "Sugestões de histórico e favoritos"):
     find(t)
 shot("veu-ajustes-pesquisa")
 key("KEYCODE_BACK")
