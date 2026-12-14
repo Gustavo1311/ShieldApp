@@ -74,7 +74,9 @@ public final class Conn {
             if (socks > 0) {
                 raw.connect(new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), socks), 10000);
                 tunnel(raw, host, port, isolation);
-            } else raw.connect(new InetSocketAddress(host, port), 20000);
+            } else if (isolation != null && isolation.endsWith("|doh"))  // DNS seguro: the name by DNS over HTTPS, never by the network's DNS
+                raw.connect(new InetSocketAddress(secureResolve(host), port), 20000);
+            else raw.connect(new InetSocketAddress(host, port), 20000);
             if (tls) {
                 SSLSocket t = (SSLSocket) context(isolation).createSocket(raw, host, port, true);
                 SSLParameters p = t.getSSLParameters();
@@ -91,6 +93,68 @@ public final class Conn {
         }
         pump(s, local);
         return 0;
+    }
+
+    // ---------------- DNS seguro: DNS over HTTPS ----------------
+    // The servers are reached by their IP address (no DNS to find them), and their certificate has to be for it.
+    // The answer is in JSON; the TLS of the site still checks its own name (SNI and certificate), not the address.
+    private static final String[] DOH = {"https://1.1.1.1/dns-query?type=%s&name=", "https://8.8.8.8/resolve?type=%s&name="};
+    private static final Map<String, Object[]> resolved = new LinkedHashMap<String, Object[]>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Object[]> e) { return size() > 200; }
+    };
+
+    static InetAddress secureResolve(String host) throws IOException {
+        if (host.startsWith("[") || host.matches("[0-9.]+")) return InetAddress.getByName(host.replace("[", "").replace("]", ""));  // already an address
+        String key = host.toLowerCase(java.util.Locale.ROOT);
+        synchronized (resolved) {
+            Object[] c = resolved.get(key);
+            if (c != null && System.currentTimeMillis() < (long) c[1]) return (InetAddress) c[0];
+        }
+        for (String type : new String[] {"A", "AAAA"}) {
+            for (String server : DOH) {
+                InetAddress a;
+                try {
+                    a = askDoh(String.format(server, type) + java.net.URLEncoder.encode(key, "UTF-8"), type.equals("A") ? 1 : 28);
+                } catch (IOException | RuntimeException e) {
+                    continue;  // the next server
+                }
+                if (a == null) break;  // the server answered: no address of this type
+                synchronized (resolved) {
+                    resolved.put(key, new Object[] {a, System.currentTimeMillis() + 300_000});
+                }
+                return a;
+            }
+        }
+        throw new UnknownHostException(host);
+    }
+
+    private static InetAddress askDoh(String url, int type) throws IOException {
+        javax.net.ssl.HttpsURLConnection h = (javax.net.ssl.HttpsURLConnection) new java.net.URL(url).openConnection(Proxy.NO_PROXY);
+        try {
+            h.setConnectTimeout(10000);
+            h.setReadTimeout(10000);
+            h.setUseCaches(false);
+            h.setRequestProperty("Accept", "application/dns-json");
+            if (h.getResponseCode() != 200) throw new IOException("doh " + h.getResponseCode());
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (InputStream in = h.getInputStream()) {
+                byte[] buf = new byte[4096];
+                for (int n; (n = in.read(buf)) > 0 && out.size() < 65536; ) out.write(buf, 0, n);
+            }
+            org.json.JSONObject o = new org.json.JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+            org.json.JSONArray answers = o.optJSONArray("Answer");
+            for (int i = 0; answers != null && i < answers.length(); i++) {
+                org.json.JSONObject r = answers.getJSONObject(i);
+                if (r.optInt("type") != type) continue;  // CNAMEs come first: the address is after them
+                String ip = r.optString("data");
+                if (type == 1 ? ip.matches("[0-9.]+") : ip.matches("[0-9A-Fa-f:]+")) return InetAddress.getByName(ip);
+            }
+            return null;
+        } catch (org.json.JSONException e) {
+            throw new IOException(e);
+        } finally {
+            h.disconnect();
+        }
     }
 
     private static int code(Throwable e) {

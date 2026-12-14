@@ -1762,8 +1762,21 @@ for t in ("Geral", "Página inicial", "Pesquisa", "Abas", "Privacidade e seguran
     find(t)
 shot("veu-ajustes")
 tap("Privacidade e segurança")
-find("Pedir a digital ao abrir o Véu")
+for t in ("Sem segurança", "Seguro", "Muito seguro", "Permissões de sites", "Ativar cookies", "DNS seguro"):
+    find(t)  # the level at the top, and the options under it
 shot("veu-ajustes-privacidade")
+scroll("Ativar javascript")
+find("Ativar digital ao abrir o navegador")
+tap("Ativar javascript")  # the menu in the center: the two ways
+find("Sem restrição")
+find("Com restrição")
+shot("veu-ajustes-javascript")
+key("KEYCODE_BACK")
+key("KEYCODE_BACK")
+tap("Pesquisa")
+for t in ("Mecanismo de pesquisa", "DuckDuckGo", "Brave Search", "Sugestões de pesquisa", "Sugestões de histórico e favoritos"):
+    find(t)
+shot("veu-ajustes-pesquisa")
 key("KEYCODE_BACK")
 tap("Bloqueador de anúncios")  # the chart of the week at the top
 find("Estatísticas")
