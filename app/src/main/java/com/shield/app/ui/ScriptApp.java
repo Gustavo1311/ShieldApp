@@ -67,7 +67,12 @@ final class ScriptApp extends ShellApp {
     //    and hold an icon); "ui" also says the theme of the phone ("7 dark" or "7 light")
     // 8: a "title" in the bar at the top (in the color of the bar), pictures ("img:WxH:") as icons of items, and
     //    "choose": a menu in the center of the screen whose options have a name and a line under it
-    static final int UI_LEVEL = 8;
+    // 9: the program decides, the app only obeys while its window is in front: every color of the window is a key of
+    //    "style" ("gray" the gray paper and its rows, "pill" the search field on it, "entrytext"/"entrydim" the lines
+    //    of an "entry", "text" loose texts, besides the older head, bar, foot, sheet, sheettext, ring, on, off and
+    //    their "...icon"); "status" the color of the status bar of the system; "capture=1" lets the screen be captured;
+    //    the action "launch <app> [argument]" opens an installed app
+    static final int UI_LEVEL = 9;
     /** The element of events that belong to no element: programs made before them ignore it. */
     private static final String NOWHERE = "0:-1";
     private int sent;
@@ -75,6 +80,7 @@ final class ScriptApp extends ShellApp {
     /** The look the program asked for in its last frame ("style"): what it leaves out keeps the look of the theme. */
     private final Map<String, Integer> style = new HashMap<>();
     private boolean hold;  // the program wants "hold" when an icon is touched and held
+    private boolean capture;  // the program lets the screen be captured while its window is in front
     private FrameLayout sheetCard;
 
     /** What the program asked to show, and the view that shows it. */
@@ -194,6 +200,10 @@ final class ScriptApp extends ShellApp {
                 hold = v.equals("1");
                 continue;
             }
+            if (k.equals("capture")) {
+                capture = v.equals("1");
+                continue;
+            }
             if (!v.startsWith("#") || (v.length() != 7 && v.length() != 9)) continue;
             try {
                 long n = Long.parseLong(v.substring(1), 16);
@@ -229,6 +239,7 @@ final class ScriptApp extends ShellApp {
         dark = false;
         style.clear();
         hold = false;
+        capture = false;
         String menu = null, menuDesc = "", fabIcon = null, fabDesc = "", fabId = "", dockId = null, dockText = "";
         List<String> actions = new ArrayList<>();
         for (int i = 5; i + 3 < f.length; i += 4) {
@@ -303,6 +314,8 @@ final class ScriptApp extends ShellApp {
         update(head, top, ack);
         update(foot, bottom, ack);
         paintBars();
+        shell.statusBar(this, style.get("status"));  // the bar of the system, while this window is in front
+        shell.capture(this, capture);
         titleMenu(menu, menuDesc);
         floating(fabId, fabIcon, fabDesc);
         docked(dockId, dockText);
@@ -354,7 +367,7 @@ final class ScriptApp extends ShellApp {
 
     /** Containers whose children are elements too. */
     /** The gray of the suggestions and the history: the whole screen, bars included. */
-    private int gray() { return dark ? 0xFF1E1E24 : 0xFFDCDFE3; }
+    private int gray() { return look("gray", dark ? 0xFF1E1E24 : 0xFFDCDFE3); }
 
     private void docked(String id, String text) {
         if (id == null) {
@@ -510,7 +523,7 @@ final class ScriptApp extends ShellApp {
             if (x.type.equals("row")) tint(x, fg);
             else if (x.type.equals("pill")) {  // the search bar with its buttons inside
                 // on the gray screen the bar stands out in the color of cards
-                x.box.setBackground(Ui.round(dark ? 0xFF3A3A42 : paperKind == 2 ? Theme.card() : Theme.button(), 20));
+                x.box.setBackground(Ui.round(look("pill", dark ? 0xFF3A3A42 : paperKind == 2 ? Theme.card() : Theme.button()), 20));
                 tint(x, fg);
             } else if (x.type.equals("input") && parent != root) {  // the search bar: a pill
                 EditText e = (EditText) x.view;
@@ -704,7 +717,7 @@ final class ScriptApp extends ShellApp {
                 boolean center = x.extra.equals("center");  // a message alone on the screen
                 t.setGravity(center ? Gravity.CENTER : Gravity.START);
                 t.setPadding(center ? Ui.dp(20) : 0, center ? Ui.dp(60) : 0, center ? Ui.dp(20) : 0, 0);
-                if (center) t.setTextColor(Theme.dim());
+                t.setTextColor(center ? Theme.dim() : look("text", Theme.fg()));
                 if (x.parent.equals("grid")) {  // the name under an icon of a grid: centered, the same size in every column
                     t.setGravity(Gravity.CENTER_HORIZONTAL);
                     t.setPadding(Ui.dp(4), Ui.dp(2), Ui.dp(4), Ui.dp(12));
@@ -903,7 +916,6 @@ final class ScriptApp extends ShellApp {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(Ui.dp(58));
         r.setPadding(Ui.dp(14), Ui.dp(6), Ui.dp(16), Ui.dp(6));
-        r.setBackground(Ui.press(Ui.round(gray(), 0), 0, Theme.fg()));  // opaque: the red only shows where it moved away
         ImageView i = new ImageView(c);
         i.setBackground(Ui.round(dark ? 0xFF3A3A42 : 0xFFFFFFFF, 18));
         i.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
@@ -938,7 +950,7 @@ final class ScriptApp extends ShellApp {
             box.addView(bin, lp);
         }
         box.addView(r, new FrameLayout.LayoutParams(-1, -2));
-        box.setTag(new View[] {i, title, link, when});
+        box.setTag(new View[] {i, title, link, when, r});  // r: painted in fillEntry, the program may change its colors
         return box;
     }
 
@@ -946,6 +958,14 @@ final class ScriptApp extends ShellApp {
         ((SwipeRow) x.view).reset();  // the view may be reused for the next row after one was swiped away
         View[] v = (View[]) x.view.getTag();
         String[] t = x.text.split("\t", 2), e = x.extra.split("\t", 2);
+        int bg = gray();
+        if (!Integer.valueOf(bg).equals(v[4].getTag())) {  // opaque: the red only shows where it moved away
+            v[4].setBackground(Ui.press(Ui.round(bg, 0), 0, Theme.fg()));
+            v[4].setTag(bg);
+        }
+        ((TextView) v[1]).setTextColor(look("entrytext", Theme.fg()));
+        ((TextView) v[2]).setTextColor(look("entrydim", Theme.dim()));
+        ((TextView) v[3]).setTextColor(look("entrydim", Theme.dim()));
         ((TextView) v[1]).setText(t[0]);
         ((TextView) v[2]).setText(t.length > 1 ? t[1] : "");
         ((TextView) v[3]).setText(e[0]);
@@ -1184,6 +1204,12 @@ final class ScriptApp extends ShellApp {
                 com.shield.app.hal.Biometric.confirm(c, why, T.t("Cancelar"), (st, token, msg) -> {
                     if (!closed) send("auth", NOWHERE, st == com.shield.app.hal.Biometric.Status.OK ? "ok" : st == com.shield.app.hal.Biometric.Status.NOT_ENROLLED ? "none" : "fail");
                 });
+                return;
+            }
+            case "launch": {  // "launch <app> [argument]": an installed app with a window, opened with the argument
+                if (a.length < 2) return;
+                String arg = what.length() > 8 + a[1].length() ? what.substring(8 + a[1].length()).trim() : null;
+                shell.launchInstalled(a[1], arg == null || arg.isEmpty() ? null : arg);
                 return;
             }
             case "close": {  // "close <window>", this one included

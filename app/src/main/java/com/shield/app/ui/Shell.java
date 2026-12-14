@@ -431,7 +431,7 @@ public final class Shell extends FrameLayout {
             if (!vs.isEmpty() && vs.get(0)[1].equals("1")) addIndicator(R.drawable.ic_unlock, T.t("Cofre aberto"));
             int u = usbCount();
             if (u > 0) {
-                View plug = Ui.icon(getContext(), R.drawable.ic_usb, Color.WHITE, 16);
+                View plug = Ui.icon(getContext(), R.drawable.ic_usb, barText, 16);
                 plug.setContentDescription(u == 1 ? T.t("USB: 1 dispositivo") : T.t("USB: %s dispositivos", u));
                 ((LinearLayout.LayoutParams) plug.getLayoutParams()).rightMargin = Ui.dp(8);
                 plug.setOnClickListener(x -> {
@@ -441,10 +441,10 @@ public final class Shell extends FrameLayout {
             }
             int n = notify != null && ready ? notify.count() : 0;
             if (n > 0) {
-                View bell = Ui.icon(getContext(), R.drawable.ic_bell, Color.WHITE, 16);
+                View bell = Ui.icon(getContext(), R.drawable.ic_bell, barText, 16);
                 bell.setContentDescription(T.t("Notificações: %s", n));
                 indicators.addView(bell);
-                TextView count = Ui.bold(Ui.text(getContext(), String.valueOf(n), 12, Color.WHITE));
+                TextView count = Ui.bold(Ui.text(getContext(), String.valueOf(n), 12, barText));
                 count.setPadding(Ui.dp(2), 0, Ui.dp(8), 0);
                 count.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
                 indicators.addView(count);
@@ -842,6 +842,46 @@ public final class Shell extends FrameLayout {
     }
 
     /** Tells the app that left the screen and the one that entered it. */
+    // what the app in front asks of the system: the color of the status bar, and letting the screen be captured
+    private final Map<ShellApp, Integer> barColors = new java.util.WeakHashMap<>();
+    private final Map<ShellApp, Boolean> captures = new java.util.WeakHashMap<>();
+    private int barText = Color.WHITE;
+
+    /** The color of the status bar while this app is in front; null gives it back to the system. */
+    public void statusBar(ShellApp app, Integer color) {
+        if (java.util.Objects.equals(barColors.get(app), color)) return;
+        if (color == null) barColors.remove(app);
+        else barColors.put(app, color);
+        if (app == active) paintStatus();
+    }
+
+    /** Lets the screen be captured (screenshots, recording) while this app is in front. */
+    public void capture(ShellApp app, boolean on) {
+        if (Boolean.valueOf(on).equals(captures.get(app))) return;
+        captures.put(app, on);
+        if (app == active) com.shield.app.MainActivity.secure(!on);
+    }
+
+    private void paintStatus() {
+        Integer c = active == null ? null : barColors.get(active);
+        bar.setBackgroundColor(c == null ? 0 : c);
+        // on a light color, the clock and the icons go dark
+        boolean light = c != null && Color.luminance(c) > 0.5f;
+        int fg = light ? 0xFF202124 : Color.WHITE;
+        if (fg == barText) return;
+        barText = fg;
+        clock.setTextColor(fg);
+        battery.setTextColor(fg);
+        refreshStatus();
+    }
+
+    /** Opens an installed app that has a window, with an argument (a program asked it); unknown ids do nothing. */
+    public void launchInstalled(String id, Object arg) {
+        Entry e = entry(id);
+        if (e == null || e.command != null || !e.opens) return;
+        launch(e, arg);
+    }
+
     private void sync() {
         ShellApp want = current != null && lock == null && boot == null && !away ? current.app : null;
         if (want == active) return;
@@ -849,6 +889,8 @@ public final class Shell extends FrameLayout {
         active = want;
         if (full) fullscreen(false, false);
         orient();
+        paintStatus();
+        com.shield.app.MainActivity.secure(want == null || !Boolean.TRUE.equals(captures.get(want)));
         if (old != null) old.paused();
         Window t = find("terminal");
         if (t != null && t.app == old) refreshApps();  // something may have been installed there

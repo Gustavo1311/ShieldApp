@@ -55,7 +55,16 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     private static final int MAX_IMPORT = 32 * 1024 * 1024;
 
     private static Thread bootThread;
-    private static MainActivity self;  // current screen: the boot may finish after it is recreated
+    private static MainActivity self;
+    private static boolean testing;  // the automated tests capture the screen: never secure
+
+    /** No screenshots nor thumbnail (true), or the app in front lets the screen be captured (false). */
+    public static void secure(boolean on) {
+        MainActivity m = self;
+        if (m == null || testing) return;
+        if (on) m.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        else m.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    }  // current screen: the boot may finish after it is recreated
     private static boolean resetOnHalt;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -105,8 +114,8 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         // privacy: no screenshots and no thumbnail in "recent apps".
         // Only the debug variant accepts turning this off, for the automated tests.
         boolean debug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
-        if (!(debug && getIntent().getBooleanExtra("ui_test", false)))
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        testing = debug && getIntent().getBooleanExtra("ui_test", false);
+        if (!testing) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         Shell.fakeCutout = debug && "center".equals(getIntent().getStringExtra("cutout"));
         getWindow().setNavigationBarColor(0);
         if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
