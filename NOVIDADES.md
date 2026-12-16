@@ -5,6 +5,9 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Véu: a tela Download mostra só os arquivos, do mais novo para o mais antigo, com um ícone para cada formato, a hora e o tamanho; vazia, mostra "Nenhum download baixado" no centro
+- Véu: a Pasta de download é escolhida no app Arquivos, e Ver arquivos baixados mostra só essa pasta
+- Véu: telas de Pesquisa, Privacidade e segurança e Bloqueador de anúncios sem os textos que sobravam
 - Véu: os círculos dos ícones do menu ficaram cinza muito escuro em vez de pretos
 - Véu: ao tocar na barra de pesquisa, a tela e a barra de status ficam brancas e o histórico e os favoritos ficam em preto (tema claro)
 - Véu: Ajustes > Downloads tem a Pasta de download (escolha onde salvar) e Ver arquivos baixados abre o app Arquivos nessa pasta
@@ -17,7 +20,7 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: em Privacidade e segurança, uma barra vermelha, amarela e verde mostra o nível (Sem segurança, Seguro, Muito seguro) e o que o baixa
 - Véu: Permissões de sites (tirar o JavaScript ou os anúncios permitidos de um site), Ativar cookies e DNS seguro (na conexão direta, os endereços por DNS sobre HTTPS)
 - Véu: Ativar javascript abre um menu no centro: sem restrição (roda por completo em todos os sites) ou com restrição (sem scripts de outros sites, senhas, abas e relógio preciso)
-- Véu: "Ativar digital ao abrir o navegador" e "Ativar a digital nas abas anônimas"; os textos longos das listas quebram a linha
+- Véu: "Ativar digital ao abrir o navegador" e "Ativar digital nas abas anônimas"; os textos longos das listas quebram a linha
 - Véu: ao tocar na barra de pesquisa, um fundo cinza mostra os favoritos e o histórico, cada um com o ícone do site, o nome, o endereço e a hora; o que você digita filtra a lista
 - Véu: dentro de uma página, a barra de pesquisa tem uma estrela no começo para salvar nos favoritos e um botão de recarregar no fim; a barra ficou mais baixa e sem o ícone de pesquisar (o Enter abre)
 - Véu: botão Início na barra inferior, ao lado do Avançar, que volta para a página inicial
@@ -53,6 +56,9 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: tocar e segurar o Bloqueador de anúncio no menu abre as opções dele
 - Véu: o próprio navegador escolhe as cores das barras, do menu e dos círculos; as próximas mudanças de visual chegam só com a atualização do Véu
 ### en
+- Véu: the Download screen shows only the files, newest first, with an icon for each format, the time and the size; when empty, it shows "No downloads yet" in the center
+- Véu: the Download folder is chosen in the app Files, and See downloaded files shows only that folder
+- Véu: the Search, Privacy and security and Ad blocker screens without the extra texts
 - Véu: the circles of the menu icons are a very dark gray instead of black
 - Véu: tapping the search bar turns the screen and the status bar white, and the history and favorites black (light theme)
 - Véu: Settings > Downloads has the Download folder (choose where to save) and See downloaded files opens the app Files in it
