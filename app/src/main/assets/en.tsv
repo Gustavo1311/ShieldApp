@@ -1189,3 +1189,14 @@ Nenhuma aba anônima. Abas anônimas usam sempre o Tor e não gravam histórico.
 Nenhuma aba.	No tabs.
 Fechar aba	Close tab
 Aba	Tab
+o pacote ainda não está instalado	the package is not installed yet
+assinatura inválida	invalid signature
+arquivo danificado	damaged file
+não terminou de iniciar	it did not finish starting
+não combina com este app	it does not fit this app
+Núcleo	Kernel
+Um núcleo novo foi instalado. Ele vale depois de reiniciar.	A new kernel was installed. It applies after restarting.
+Do pacote shield-kernel	From the package shield-kernel
+Cópia de reserva do app	Backup copy in the app
+Em uso porque: %s	In use because: %s
+Reiniciar para usar o núcleo novo	Restart to use the new kernel

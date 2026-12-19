@@ -1,7 +1,8 @@
 package com.shield.app;
 
 /**
- * Bridge to the Shield OS kernel (libshieldos.so, written in C/C++).
+ * Bridge to the Shield OS kernel (written in C/C++). The APK only carries the loader (libshieldloader.so): the kernel
+ * comes in the package shield-kernel, checked with the key of the APK, or from the copy inside the APK.
  * The kernel runs in its own threads; console output arrives through {@link #onOutput}.
  */
 public final class ShieldNative {
@@ -9,7 +10,7 @@ public final class ShieldNative {
     public static final int POWER_REBOOT = 2;
 
     static {
-        System.loadLibrary("shieldos");
+        System.loadLibrary("shieldloader");
     }
 
     public interface Listener {
@@ -40,10 +41,10 @@ public final class ShieldNative {
         return booted;
     }
 
-    /** Starts the kernel. Returns 0 on success. */
-    public static synchronized int boot(String rootfs, String data) {
+    /** Starts the kernel; key: the key of the APK, that signs the kernel of the package. Returns 0 on success. */
+    public static synchronized int boot(String rootfs, String data, String key) {
         if (booted) return 0;
-        int r = nativeBoot(rootfs, data);
+        int r = nativeBoot(rootfs, data, key);
         if (r == 0) booted = true;
         return r;
     }
@@ -88,7 +89,12 @@ public final class ShieldNative {
     /** Progress of a download, reported by the thread the kernel called. */
     static native void downloaded(long done, long total);
 
-    private static native int nativeBoot(String rootfs, String data);
+    /** Which kernel runs: "pacote"/"reserva", its build, its id or why the copy of the APK runs, and " novo" when
+     * another kernel was installed since it started (it applies after restarting). */
+    public static String kernel() { return booted ? kernelInfo() : ""; }
+
+    private static native String kernelInfo();
+    private static native int nativeBoot(String rootfs, String data, String key);
     private static native int nativeWait();
     private static native void nativeInput(int tab, byte[] data);
     private static native void nativeResize(int tab, int cols, int rows);

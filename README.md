@@ -10,12 +10,15 @@ The interface is available in Portuguese and English.
 
 Android does not let an app boot its own kernel directly on the hardware. Shield OS is therefore a **userspace OS**: its own kernel (`shieldk`) runs inside the app and provides processes, a file system, users and permissions. The hardware arrives through JNI bridges.
 
+The APK only keeps what Android requires: the manifest and its permissions, the loader (JNI and HAL), the installer of the base system, and backup copies. The kernel is updated like any package (`shield-kernel`, applied after restarting). If it is missing, badly signed, does not fit the loader (`kernel_abi.h`) or did not finish starting twice in a row, the app uses the copy of the kernel it carries, and Configurações > Sobre says so.
+
 ```
 ┌──────────────────────── Shield App (Java) ────────────────────────┐
 │ Graphical interface (ui/) · Terminal · RootfsInstaller             │
 │ HAL: battery, sensors, GPS, vibration, network, Keystore, entropy  │
 └──────────────────────────────┬─────────────────────────────────────┘
-                               │ JNI (libshieldos.so)
+                               │ JNI loader (libshieldloader.so)
+                               │ the kernel below comes in the package shield-kernel
 ┌──────────────────────── Userland (C++) ────────────────────────────┐
 │ init · login · shsh (shell) · 70+ commands · spi · vault · fw      │
 └──────────────────────────────┬─────────────────────────────────────┘
@@ -33,7 +36,7 @@ Shield OS itself lives in its own repository, [**ShieldOS**](https://github.com/
 | Path | Content |
 |---|---|
 | `app/src/main/java/com/shield/app/` | Android app: interface, terminal, installer, Java HAL, Keystore |
-| `app/src/main/cpp/jni/` | JNI bridge and Android implementation of the HAL |
+| `app/src/main/cpp/jni/` | The loader: JNI bridge, Android implementation of the HAL, and the choice of the kernel (the one of the package `shield-kernel`, checked with the key of the APK, or the copy inside the APK) |
 | `os/` | [ShieldOS](https://github.com/Gustavo1311/ShieldOS) (submodule): kernel, userland, programs, base tree, packages, build tools and host tests |
 | `os/shield-tools-src/` | Shield Tools and Shield Compiler, from the [ShieldTools](https://github.com/Gustavo1311/ShieldTools) repository (submodule of ShieldOS) |
 | `tests/` | Interface test on the Android emulator and tests of the app's Java |
@@ -234,6 +237,6 @@ After installation, a package program that was modified does not run.
 ## Known limitations
 
 - Shield OS runs inside the app. It does not replace Android or boot on the hardware, and the Android Linux kernel is still underneath.
-- Native programs are embedded in `libshieldos.so`. Android 10+ forbids running downloaded binaries (W^X rule), except for libraries like Tor, so `.spi` packages bring shell scripts, Shield language apps, settings and data.
+- Android 10+ forbids running downloaded binaries (W^X rule), but not libraries. So the kernel and the native commands come as a library in the package `shield-kernel`, and Véu, Shield GL, Python and Tor as libraries of their packages, all signed with the key of the APK. Other `.spi` packages bring shell scripts, Shield language apps, settings and data.
 - The shell is its own and simpler than bash. It has `if`, `while`, `for`, pipes, redirections, `$(...)` and `$((...))`, but no functions or `case`.
 - Sensors, GPS and vibration only work on the phone. In the terminal version they appear as unavailable.

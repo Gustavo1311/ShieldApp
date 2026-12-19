@@ -224,7 +224,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
             File data = new File(base, "private");
             //noinspection ResultOfMethodCallIgnored
             data.mkdirs();
-            int r = ShieldNative.boot(RootfsInstaller.rootfs(base).getAbsolutePath(), data.getAbsolutePath());
+            int r = ShieldNative.boot(RootfsInstaller.rootfs(base).getAbsolutePath(), data.getAbsolutePath(), key);
             if (r != 0) {
                 onUi(a -> a.shell.bootError(T.t("O núcleo não iniciou (código %s).", r), a::startSystem));
                 return;

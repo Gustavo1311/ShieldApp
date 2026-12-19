@@ -803,6 +803,9 @@ step("camera: photo, front and back, video with sound, permission, privacy, lock
 app("Configurações")
 scroll("Sobre")
 tap("Sobre")
+find("Núcleo")  # the kernel in use: of the package shield-kernel, or the copy of the APK and why
+need(on_screen("Do pacote shield-kernel") or on_screen("Cópia de reserva do app"), "the kernel in use is not shown")
+shot("about-kernel")
 for name, some in [("Aparelho", "Marca"), ("Android e segurança", "Compilação"), ("Processador", "Núcleos"), ("Gráficos", "OpenGL ES"),
                    ("Memória e armazenamento", "Total"), ("Tela", "Resolução"), ("Bateria", "Temperatura"), ("Rede", "Acesso à internet"),
                    ("Câmeras", "Foto"), ("Sensores e recursos", "NFC")]:
@@ -2173,6 +2176,14 @@ finger()
 find(MENU)
 adb("shell", "locksettings", "clear", "--old", "1234")
 step("fingerprint unlocks and starts the session")
+# after a restart the kernel is the one of the package (spi installed it at the first start), not the copy of the APK
+app("Configurações")
+scroll("Sobre")
+tap("Sobre")
+find("Do pacote shield-kernel")
+shot("about-kernel-package")
+home()
+step("the kernel comes in the package shield-kernel, checked with the key of the APK")
 
 # ---------- language change and new installation in English ----------
 app("Configurações")

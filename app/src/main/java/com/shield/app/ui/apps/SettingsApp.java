@@ -399,7 +399,17 @@ public final class SettingsApp extends ShellApp {
             info(dev, R.drawable.ic_net, T.t("Rede"), T.t("Conexão, endereços e operadora"), i::network);
             info(dev, R.drawable.ic_camera, T.t("Câmeras"), T.t("Resolução, lentes e recursos"), i::cameras);
             info(dev, R.drawable.ic_sensors, T.t("Sensores e recursos"), T.t("NFC, Bluetooth, GPS e outros"), i::sensors);
-            p.body(Ui.page(c, Ui.status(c, R.drawable.ic_shield, "Shield OS", r.text().trim()), dev,
+            // the kernel: the one of the package shield-kernel, or the copy inside the app (and why)
+            String[] k = (com.shield.app.ShieldNative.kernel() + "    ").split(" ");
+            boolean fresh = k.length > 3 && k[3].equals("novo");
+            String why = k[2].equals("ausente") ? T.t("o pacote ainda não está instalado") : k[2].equals("assinatura") ? T.t("assinatura inválida")
+                    : k[2].equals("danificado") ? T.t("arquivo danificado") : k[2].equals("falhou") ? T.t("não terminou de iniciar")
+                    : k[2].equals("incompativel") ? T.t("não combina com este app") : k[2];
+            Ui.Group kernel = new Ui.Group(c, T.t("Núcleo"), fresh ? T.t("Um núcleo novo foi instalado. Ele vale depois de reiniciar.") : null)
+                    .add(Ui.row(c, R.drawable.ic_package, k[0].equals("pacote") ? T.t("Do pacote shield-kernel") : T.t("Cópia de reserva do app"),
+                            k[0].equals("pacote") ? T.t("Versão %s", k[1]) : T.t("Em uso porque: %s", why), null, null));
+            if (fresh) kernel.add(Ui.nextRow(c, R.drawable.ic_restart, T.t("Reiniciar para usar o núcleo novo"), null, v -> shell.confirmPower()));
+            p.body(Ui.page(c, Ui.status(c, R.drawable.ic_shield, "Shield OS", r.text().trim()), kernel, dev,
                     Ui.button(c, T.t("Desligar ou reiniciar"), Ui.FLAT, v -> shell.confirmPower()),
                     shell.isAdmin() ? Ui.button(c, T.t("Apagar tudo e reinstalar"), Ui.DESTRUCTIVE, v -> shell.confirmReset()) : null));
         }, "read", "/sys/kernel/version");

@@ -7,22 +7,25 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Shield OS itself (kernel and userland) comes from the ShieldOS repository, a submodule in os/
 set(OS ${CMAKE_CURRENT_SOURCE_DIR}/../../../../os)
-file(GLOB KERNEL_SRC ${OS}/kernel/*.c ${OS}/kernel/crypto/*.c)
-file(GLOB USER_SRC ${OS}/userland/*.cpp)
-# programs delivered in packages as libraries (os/programs/CMakeLists.txt): never inside the APK
-list(REMOVE_ITEM USER_SRC ${OS}/userland/browser.cpp ${OS}/userland/gl_cmds.cpp ${OS}/userland/sgl.cpp)
-
-add_library(shieldos SHARED ${KERNEL_SRC} ${USER_SRC} ${CMAKE_CURRENT_SOURCE_DIR}/jni/shield_jni.cpp)
-
-target_include_directories(shieldos PRIVATE
-    ${OS}/kernel/include
-    ${OS}/kernel
-    ${OS}/userland)
+find_library(log-lib log)
 
 # hardening: stack canary, FORTIFY, full RELRO and 16 KB pages (Android 15+)
-target_compile_options(shieldos PRIVATE -Wall -Wno-unused-parameter -Wno-format-truncation
-    -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fvisibility=hidden)
-target_link_options(shieldos PRIVATE -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,-z,max-page-size=16384)
+set(HARDEN_C -Wall -Wno-unused-parameter -Wno-format-truncation -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fvisibility=hidden)
+set(HARDEN_LD -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,-z,max-page-size=16384)
 
-find_library(log-lib log)
-target_link_libraries(shieldos ${log-lib} z dl)
+# The loader (os/loader, kernel_abi.h): JNI and HAL. It is all the APK keeps of the native part; the kernel
+# comes in the package shield-kernel and is checked with the key of the APK before it runs.
+add_library(shieldloader SHARED ${CMAKE_CURRENT_SOURCE_DIR}/jni/shield_jni.cpp ${OS}/loader/kernel_loader.c
+    ${OS}/kernel/crypto/sha.c ${OS}/kernel/crypto/ed25519.c)
+target_include_directories(shieldloader PRIVATE ${OS}/kernel/include ${OS}/loader)
+target_compile_options(shieldloader PRIVATE ${HARDEN_C})
+target_link_options(shieldloader PRIVATE ${HARDEN_LD})
+target_link_libraries(shieldloader ${log-lib} z dl)
+
+# The copy of the kernel inside the APK: used only when the one of the package cannot be (the same build as
+# os/programs/CMakeLists.txt makes for the package). Loaded by the loader, never by Java.
+include(${OS}/kernel/entry/kernel_lib.cmake)
+shield_kernel_library(shieldkernel ${OS})
+target_compile_options(shieldkernel PRIVATE ${HARDEN_C})
+target_link_options(shieldkernel PRIVATE ${HARDEN_LD})
+target_link_libraries(shieldkernel ${log-lib} z dl)
