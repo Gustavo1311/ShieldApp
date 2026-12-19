@@ -616,10 +616,8 @@ final class ScriptApp extends ShellApp {
     private android.graphics.drawable.Drawable icon(String spec, int color) {
         String s = spec.endsWith(":off") ? spec.substring(0, spec.length() - 4) : spec.endsWith(":on") ? spec.substring(0, spec.length() - 3) : spec;
         if (s.startsWith("path:")) return new PathIcon(s.substring(5), color);
-        int res = c.getResources().getIdentifier("ic_" + s, "drawable", c.getPackageName());
-        android.graphics.drawable.Drawable d = c.getDrawable(res != 0 ? res : R.drawable.ic_package).mutate();
-        d.setTint(color);
-        return d;
+        android.graphics.drawable.Drawable d = Icons.named(c, s, color);  // of the system, or of the APK
+        return d != null ? d : Icons.of(c, R.drawable.ic_package, color);
     }
 
     /** Touch and hold an icon: "hold" goes to programs that asked for it; the others keep the tap only. */

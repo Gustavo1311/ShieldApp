@@ -67,7 +67,7 @@ public final class Ui {
 
     public static ImageView icon(Context c, int res, int color, int sizeDp) {
         ImageView i = new ImageView(c);
-        i.setImageResource(res);
+        i.setImageDrawable(Icons.of(c, res, color));  // the one of the system when it has one with this name
         i.setImageTintList(ColorStateList.valueOf(color));
         i.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
         return i;

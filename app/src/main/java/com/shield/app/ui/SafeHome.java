@@ -87,7 +87,7 @@ final class SafeHome extends ScrollView implements Modules.Home {
         r.setPadding(Ui.dp(8), Ui.dp(6), Ui.dp(8), Ui.dp(6));
         r.setBackground(Ui.press(Ui.round(0x40000000, 14), 14, Color.WHITE));
         ImageView i = new ImageView(c);
-        i.setImageDrawable(new AppIcon(c, e.icon, e.color));
+        i.setImageDrawable(new AppIcon(c, e, e.color));
         r.addView(i, new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40)));
         TextView t = Ui.text(c, e.name, 16, Color.WHITE);
         t.setPadding(Ui.dp(12), 0, 0, 0);

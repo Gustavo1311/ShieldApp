@@ -6,6 +6,7 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 ## Nova versão
 ### pt
 - Sistema: o núcleo agora vem no pacote shield-kernel e é atualizado pela central de atualizações, sem app novo; vale depois de reiniciar. O app guarda uma cópia de reserva e volta para ela sozinho se o núcleo do pacote não iniciar. Configurações > Sobre mostra qual está em uso
+- Sistema: as traduções e os ícones da interface vêm no pacote shield-base; textos e ícones novos chegam sem app novo
 - Véu: a tela Download mostra só os arquivos, do mais novo para o mais antigo, com um ícone para cada formato, a hora e o tamanho; vazia, mostra "Nenhum download baixado" no centro
 - Véu: a Pasta de download é escolhida no app Arquivos, e Ver arquivos baixados mostra só essa pasta
 - Véu: telas de Pesquisa, Privacidade e segurança e Bloqueador de anúncios sem os textos que sobravam
@@ -58,6 +59,7 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: o próprio navegador escolhe as cores das barras, do menu e dos círculos; as próximas mudanças de visual chegam só com a atualização do Véu
 ### en
 - System: the kernel now comes in the package shield-kernel and is updated by the update center, without a new app; it applies after restarting. The app keeps a backup copy and goes back to it by itself if the kernel of the package does not start. Settings > About shows which one is in use
+- System: the translations and the icons of the interface come in the package shield-base; new texts and icons arrive without a new app
 - Véu: the Download screen shows only the files, newest first, with an icon for each format, the time and the size; when empty, it shows "No downloads yet" in the center
 - Véu: the Download folder is chosen in the app Files, and See downloaded files shows only that folder
 - Véu: the Search, Privacy and security and Ad blocker screens without the extra texts

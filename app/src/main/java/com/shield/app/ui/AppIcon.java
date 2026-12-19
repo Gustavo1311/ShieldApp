@@ -16,8 +16,14 @@ public final class AppIcon extends Drawable {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public AppIcon(Context c, int res, int color) {
-        glyph = c.getDrawable(res).mutate();
-        glyph.setTint(0xFFFFFFFF);
+        glyph = Icons.of(c, res, 0xFFFFFFFF);
+        this.color = color;
+    }
+
+    /** The icon of an app: the one of the system by the name its shortcut gives, or the one of the APK. */
+    public AppIcon(Context c, Shell.Entry e, int color) {
+        Drawable d = e.iconName != null && Icons.has(e.iconName) ? Icons.named(c, e.iconName, 0xFFFFFFFF) : null;
+        glyph = d != null ? d : Icons.of(c, e.icon, 0xFFFFFFFF);
         this.color = color;
     }
 

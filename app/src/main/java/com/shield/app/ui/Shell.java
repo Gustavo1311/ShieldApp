@@ -71,6 +71,7 @@ public final class Shell extends FrameLayout {
     public static final class Entry {
         public final String id, name, command;
         public final int icon, color, order;
+        public String iconName;  // icon of the system by name (a package may bring one the APK does not have)
         public boolean hidden;
         public String pkg;  // owner package, when it can be uninstalled
         String module;      // part of the system loaded at startup (Modules), or null
@@ -200,7 +201,7 @@ public final class Shell extends FrameLayout {
         // redone here because the language may have changed
         bar.setContentDescription(T.t("Barra superior"));
         handle.setContentDescription(T.t("Visão geral"));
-        Session.call(apps -> Session.call(cmds -> Session.call(need -> {
+        loadBase(() -> Session.call(apps -> Session.call(cmds -> Session.call(need -> {
             required.clear();
             for (String l : need.text().split("\n")) if (!l.trim().isEmpty() && !l.trim().startsWith("#")) required.add(l.trim());
             baseEntries();
@@ -208,9 +209,11 @@ public final class Shell extends FrameLayout {
                 if (x[0].equals("settings")) continue;
                 Map<String, String> d = AppLoader.parse(x[1]);
                 int icon = getResources().getIdentifier("ic_" + d.get("icon"), "drawable", getContext().getPackageName());
+                String iconName = d.get("icon");
                 String name = d.get(T.lang().equals("en") && d.containsKey("name.en") ? "name.en" : "name");
                 Entry a = new Entry(x[0], name == null ? x[0] : name, icon != 0 ? icon : R.drawable.ic_package,
                         0xFF000000 | AppLoader.number(d.get("color"), 16, 0x6F8396), "program".equals(d.get("type")) ? s -> new ScriptApp(s, x[0], name) : null, null, AppLoader.number(d.get("order"), 10, 50));
+                a.iconName = iconName;
                 a.pkg = d.containsKey("package") ? d.get("package") : x[0].startsWith("shield-") ? x[0] : "app-" + x[0];
                 a.module = d.get("module");
                 a.part = required.contains(a.pkg);
@@ -228,7 +231,7 @@ public final class Shell extends FrameLayout {
             entries.sort((p, q) -> p.order != q.order ? p.order - q.order : p.name.compareToIgnoreCase(q.name));
             desk.rebuild();
             if (then != null) then.run();
-        }, "read", "/etc/spi/required"), "commands"), "apps");
+        }, "read", "/etc/spi/required"), "commands"), "apps"));
     }
 
     /** Opens a program that is still being made ("shield-tools run"), replacing its previous window. */
@@ -271,7 +274,7 @@ public final class Shell extends FrameLayout {
 
     public android.graphics.drawable.Drawable appIcon(String id) {
         Entry e = find(entries, id);
-        return e == null ? null : new AppIcon(getContext(), e.icon, e.color);
+        return e == null ? null : new AppIcon(getContext(), e, e.color);
     }
 
     private static Entry find(List<Entry> in, String id) {
@@ -488,14 +491,24 @@ public final class Shell extends FrameLayout {
         Session.call(r -> {
             String[] f = r.text().split("\0");
             if (!f[0].equals("1")) postDelayed(this::booted, 300);
-            else loadModules(() -> {
+            else loadBase(() -> loadModules(() -> {
                 if (f.length < 2) bootScreen().setup();
                 else {
                     showLock(nextUser != null && java.util.Arrays.asList(f).subList(1, f.length).contains(nextUser) ? nextUser : f[1]);
                     nextUser = null;
                 }
-            });
+            }));
         }, "state");
+    }
+
+    /** Translations and icons of the system (package shield-base): over the copies of the APK. Read again when
+     * packages change, so a package that brings texts or icons works without a new app. */
+    void loadBase(Runnable then) {
+        Session.call(t -> Session.call(i -> {
+            if (t.ok()) T.system(t.text());
+            Icons.load(i);
+            if (then != null) then.run();
+        }, "base", "icons"), "base", "i18n");
     }
 
     // ---------------- parts of the system ----------------
@@ -1083,6 +1096,7 @@ public final class Shell extends FrameLayout {
         Entry e = new Entry((base != null ? base.id : program) + (anon ? "#anon" : "#") + (++tabSerial), name, base != null ? base.icon : R.drawable.ic_package,
                 base != null ? base.color : 0xFF6F8396, s -> new ScriptApp(s, program, name, anon), null, base != null ? base.order : 100);
         e.pkg = base != null ? base.pkg : null;
+        e.iconName = base != null ? base.iconName : null;
         e.hidden = true;
         launch(e, null);
     }

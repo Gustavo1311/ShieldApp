@@ -116,5 +116,13 @@ tasks.register('packRootfs', Exec) {
     outputs.file(rootfsZip)
     outputs.dir(rootfsInfoDir)
 }
+// the translations come from the package shield-base (os/packages); the APK keeps a copy of them for the
+// screens shown before the system starts, and for a system without the package
+def baseAssetsDir = layout.buildDirectory.dir('generated/baseAssets').get().asFile
+android.sourceSets.main.assets.srcDir(baseAssetsDir)
+tasks.register('copyBase', Copy) {
+    from rootProject.file('os/packages/shield-base/root/usr/share/shield/i18n/en.tsv')
+    into baseAssetsDir
+}
 // the system needs the compiled app classes and has to be ready before the assets
-tasks.matching { it.name ==~ /merge(Debug|Release)Assets/ }.configureEach { dependsOn 'packRootfs' }
+tasks.matching { it.name ==~ /merge(Debug|Release)Assets/ }.configureEach { dependsOn 'packRootfs', 'copyBase' }

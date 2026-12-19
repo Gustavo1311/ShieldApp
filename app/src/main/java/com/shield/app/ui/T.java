@@ -11,7 +11,9 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Interface language. The Portuguese text is the key; assets/en.tsv has the English one. */
+/** Interface language. The Portuguese text is the key; the English one comes from the system
+ * (/usr/share/shield/i18n/*.tsv: package shield-base and any package with texts of its own), over the copy
+ * in assets/en.tsv, which is used until the system starts. */
 public final class T {
     private static final Map<String, String> EN = new HashMap<>();
     private static SharedPreferences prefs;
@@ -37,6 +39,14 @@ public final class T {
         }
         lang = prefs.getString("lang", upgrading || Locale.getDefault().getLanguage().equals("pt") ? "pt" : "en");
         applyZone();
+    }
+
+    /** The translations of the system, over the ones of the APK (a line of the system wins). */
+    static void system(String tsv) {
+        for (String l : tsv.split("\n")) {
+            int tab = l.indexOf('\t');
+            if (tab > 0 && tab < l.length() - 1) EN.put(l.substring(0, tab).replace("\\n", "\n"), l.substring(tab + 1).replace("\\n", "\n"));
+        }
     }
 
     public static boolean chosen() { return prefs.contains("lang"); }
