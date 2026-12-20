@@ -2184,6 +2184,7 @@ time.sleep(1)
 key("KEYCODE_ESCAPE")
 shot("full-lock")
 # after restarting, only the strong fingerprint can log in
+adb("logcat", "-c")  # the checks of the kernel and the interface below look only at this start (the first one, before spi installs them, uses the copies of the APK)
 adb("shell", "am", "force-stop", PKG)
 launch("--ez", "ui_test", "true")
 find("Deslize para cima para desbloquear", 60)
