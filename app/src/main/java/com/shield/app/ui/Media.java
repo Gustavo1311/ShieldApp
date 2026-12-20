@@ -155,5 +155,5 @@ public final class Media {
     }
 
     /** Nothing of the previous account stays in memory. */
-    static void forget() { cache.evictAll(); }
+    public static void forget() { cache.evictAll(); }
 }

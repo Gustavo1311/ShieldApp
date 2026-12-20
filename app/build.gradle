@@ -121,6 +121,10 @@ tasks.register('packRootfs', Exec) {
 // the package is found first only if the APK has no class with its name).
 def reserveJavaDir = layout.buildDirectory.dir('generated/reserveJava').get().asFile
 android.sourceSets.main.java.srcDir(reserveJavaDir)
+// the interface (Shell, windows, lock screen) comes in the package shield-shell, loaded once the kernel runs
+// (host/ShellLoader.java); the APK is built with the same sources, as the copy for the boot screens and for
+// when the package cannot be used
+android.sourceSets.main.java.srcDir(rootProject.file('os/packages/shield-shell/src'))
 tasks.register('copyReserve', Copy) {
     from(rootProject.file('os/packages/app-settings/src')) { include 'SettingsApp.java' }
     from(rootProject.file('os/packages/app-installer/src')) { include 'InstallerApp.java' }

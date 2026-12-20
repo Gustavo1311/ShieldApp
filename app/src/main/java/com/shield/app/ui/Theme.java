@@ -13,11 +13,11 @@ public final class Theme {
     public static int accent = ACCENTS[0];
     public static int wallpaper = 0;
     /** Screen upright; otherwise it lies on its side. */
-    static boolean portrait = true;
+    public static boolean portrait = true;
     /** From 0 to 1, only inside Shield App; negative follows the phone. */
-    static float brightness = -1;
+    public static float brightness = -1;
     /** The light sensor chooses the brightness. */
-    static boolean autoBrightness = false;
+    public static boolean autoBrightness = false;
     /** Size of the text chosen in Settings > Appearance, 1 = normal. */
     public static float textScale = 1f;
     public static final float[] TEXT_SCALES = {0.85f, 1f, 1.15f, 1.3f, 1.5f};

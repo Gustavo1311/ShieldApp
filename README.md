@@ -14,7 +14,8 @@ The APK only keeps what Android requires: the manifest and its permissions, the 
 
 ```
 ┌──────────────────────── Shield App (Java) ────────────────────────┐
-│ Graphical interface (ui/) · Terminal · RootfsInstaller             │
+│ Host: Activity, host/ (ShellLoader) · RootfsInstaller · services   │
+│ Interface (package shield-shell; a copy in the APK for the boot)   │
 │ HAL: battery, sensors, GPS, vibration, network, Keystore, entropy  │
 └──────────────────────────────┬─────────────────────────────────────┘
                                │ JNI loader (libshieldloader.so)
@@ -35,7 +36,7 @@ Shield OS itself lives in its own repository, [**ShieldOS**](https://github.com/
 
 | Path | Content |
 |---|---|
-| `app/src/main/java/com/shield/app/` | Android app: interface, terminal, installer, Java HAL, Keystore |
+| `app/src/main/java/com/shield/app/` | Android app: the Activity, the contract with the interface (`host/`), installer of the base system, Java HAL, Keystore. The interface itself is in `os/packages/shield-shell` |
 | `app/src/main/cpp/jni/` | The loader: JNI bridge, Android implementation of the HAL, and the choice of the kernel (the one of the package `shield-kernel`, checked with the key of the APK, or the copy inside the APK) |
 | `os/` | [ShieldOS](https://github.com/Gustavo1311/ShieldOS) (submodule): kernel, userland, programs, base tree, packages, build tools and host tests |
 | `os/shield-tools-src/` | Shield Tools and Shield Compiler, from the [ShieldTools](https://github.com/Gustavo1311/ShieldTools) repository (submodule of ShieldOS) |
