@@ -1,0 +1,40 @@
+package com.shield.app.host;
+
+import android.view.KeyEvent;
+import android.view.View;
+
+/**
+ * What the Activity asks of the interface (the Shell). The interface comes in the package shield-shell, loaded
+ * by ShellLoader once the kernel runs; until then, and when the package cannot be used, the copy of the APK.
+ * Part of the APK: it only grows, so an older package keeps working with a newer app.
+ */
+public interface Desk {
+    /** The view to show (the Shell itself). */
+    View view();
+    /** Stops what the interface does by itself: another one took its place. */
+    void close();
+
+    void bootProgress(String text, int pct);
+    void bootLanguage(Runnable next);
+    void bootError(String text, Runnable retry);
+    /** The key of the APK, that signs the code of the packages. */
+    void appKey(String key);
+    /** Shown once the system is up (for example: what changed in the update). */
+    void notice(String text);
+    /** The kernel runs: account creation or the lock screen. */
+    void booted();
+
+    void openProgram(String path);
+    void usbChanged(boolean attached, String[] device);
+    void driveChanged(boolean on, String name);
+    void lock();
+    void away(boolean away);
+    void background();
+    void back();
+    boolean keyShortcut(KeyEvent e);
+    void toast(String text);
+    /** Android refused a permission: explains it. */
+    boolean permission(String name, String what);
+    /** Tests only: pretends a new version of the system is available. */
+    void pretendUpdate(int build, String news);
+}

@@ -2182,9 +2182,11 @@ scroll("Sobre")
 tap("Sobre")
 find("Do pacote shield-kernel")
 shot("about-kernel-package")
+find("Interface do pacote shield-shell")  # the windows and the lock screen came from the package, not the APK
 home()
 # Settings and Installer come from their packages, not from the copies in the APK
 said = adb("logcat", "-d", "-s", "Shield").decode("utf-8", "replace")
+need("interface: package shield-shell" in said, "the interface did not come from the package shield-shell")
 need("using the copy of the APK" not in said, "an app of a package fell back to the copy of the APK: " +
      "\n".join(l for l in said.splitlines() if "copy of the APK" in l))
 step("the kernel comes in the package shield-kernel, checked with the key of the APK")
