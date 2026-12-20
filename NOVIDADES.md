@@ -5,6 +5,16 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Sistema: o núcleo agora vem no pacote shield-kernel e é atualizado pela central de atualizações, sem app novo; vale depois de reiniciar. O app guarda uma cópia de reserva e volta para ela sozinho se o núcleo do pacote não iniciar. Configurações > Sobre mostra qual está em uso
+- Sistema: as traduções e os ícones da interface vêm no pacote shield-base; textos e ícones novos chegam sem app novo
+- Sistema: Configurações e Instalador vêm nos pacotes app-settings e app-installer; o app guarda uma cópia, usada se o pacote faltar
+- Sistema: a interface (janelas, barra, tela de bloqueio) vem no pacote shield-shell e é atualizada sem app novo; vale depois de reiniciar
+- Véu: torrent, sempre direto e nunca pelo Tor. Ajustes > Torrent tem ativar (com o aviso de que os outros participantes veem o seu IP), limites de download e de upload, máximo de conexões, enviar enquanto baixa, DHT e abrir magnet; links magnet e arquivos .torrent baixam para a pasta de download, e Download mostra o progresso (toque pausa ou continua). Novo comando torrent; sudo fw p2p off proíbe o torrent no sistema
+- Véu: em Download, arraste um arquivo para o lado para mandá-lo para a Lixeira
+- Véu: Favoritos vazio mostra "Nenhum favorito salvo" no centro, com o ícone em cima
+- Véu: Permissões de sites vazia mostra "Nenhum site com permissões permitidas" no centro; tocar num site mostra as permissões dele em interruptores, e desligar a última tira o site da lista
+- Véu: o nível de segurança conta todas as opções e a barra enche na cor do nível
+- Véu: com a barra de pesquisa em foco, o histórico fica todo em preto
 - Véu: a tela Download mostra só os arquivos, do mais novo para o mais antigo, com um ícone para cada formato, a hora e o tamanho; vazia, mostra "Nenhum download baixado" no centro
 - Véu: a Pasta de download é escolhida no app Arquivos, e Ver arquivos baixados mostra só essa pasta
 - Véu: telas de Pesquisa, Privacidade e segurança e Bloqueador de anúncios sem os textos que sobravam
@@ -56,6 +66,16 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: tocar e segurar o Bloqueador de anúncio no menu abre as opções dele
 - Véu: o próprio navegador escolhe as cores das barras, do menu e dos círculos; as próximas mudanças de visual chegam só com a atualização do Véu
 ### en
+- System: the kernel now comes in the package shield-kernel and is updated by the update center, without a new app; it applies after restarting. The app keeps a backup copy and goes back to it by itself if the kernel of the package does not start. Settings > About shows which one is in use
+- System: the translations and the icons of the interface come in the package shield-base; new texts and icons arrive without a new app
+- System: Settings and Installer come in the packages app-settings and app-installer; the app keeps a copy, used if the package is missing
+- System: the interface (windows, bar, lock screen) comes in the package shield-shell and is updated without a new app; it applies after restarting
+- Véu: torrent, always direct and never through Tor. Settings > Torrent has turn on (with the warning that the other participants see your IP), download and upload limits, maximum connections, upload while downloading, DHT and open magnet; magnet links and .torrent files download to the download folder, and Download shows the progress (a tap pauses or resumes). New torrent command; sudo fw p2p off forbids torrent on the system
+- Véu: in Download, swipe a file to the side to send it to the Trash
+- Véu: empty Favorites shows "No saved favorites" in the center, with the icon above
+- Véu: empty Site permissions shows "No sites with allowed permissions" in the center; tapping a site shows its permissions as switches, and turning the last one off removes the site from the list
+- Véu: the security level counts all the options and the bar fills in the color of the level
+- Véu: with the search bar focused, the history is all black
 - Véu: the Download screen shows only the files, newest first, with an icon for each format, the time and the size; when empty, it shows "No downloads yet" in the center
 - Véu: the Download folder is chosen in the app Files, and See downloaded files shows only that folder
 - Véu: the Search, Privacy and security and Ad blocker screens without the extra texts

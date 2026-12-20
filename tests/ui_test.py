@@ -803,6 +803,9 @@ step("camera: photo, front and back, video with sound, permission, privacy, lock
 app("Configurações")
 scroll("Sobre")
 tap("Sobre")
+find("Núcleo")  # the kernel in use: of the package shield-kernel, or the copy of the APK and why
+need(on_screen("Do pacote shield-kernel") or on_screen("Cópia de reserva do app"), "the kernel in use is not shown")
+shot("about-kernel")
 for name, some in [("Aparelho", "Marca"), ("Android e segurança", "Compilação"), ("Processador", "Núcleos"), ("Gráficos", "OpenGL ES"),
                    ("Memória e armazenamento", "Total"), ("Tela", "Resolução"), ("Bateria", "Temperatura"), ("Rede", "Acesso à internet"),
                    ("Câmeras", "Foto"), ("Sensores e recursos", "NFC")]:
@@ -1312,7 +1315,7 @@ need(not on_screen("Desinstalar"), "a part of the system can be uninstalled")
 shot("settings-system-part")
 key("KEYCODE_BACK")
 for part in ("Centro de atualização", "Notificações", "Rede"):
-    for _ in range(4): swipe(540, 900, 540, 1700)  # back to the top of the list
+    for _ in range(10): swipe(540, 900, 540, 1700)  # back to the top of the list (longer with the packages of the system)
     scroll(part)
     tap(part)
     find("Necessário para o sistema: não pode ser removido.")
@@ -1820,6 +1823,22 @@ tap("Download")
 tap("Usar esta pasta")
 find("Pasta de download: Download")
 key("KEYCODE_BACK")
+scroll("Torrent")
+tap("Torrent")  # always direct, never through Tor: off, and on only after the warning
+find("Ativar torrent")
+text_with("veem o seu IP")
+tap("Ativar torrent")
+text_with("Os outros participantes do torrent veem o seu IP")
+shot("veu-torrent-aviso")
+tap("Ativar")
+find("Limite de download: Sem limite")
+find("Enviar enquanto baixa")
+shot("veu-ajustes-torrent")
+tap("Ativar torrent")  # off again
+time.sleep(1)
+need(not on_screen("Enviar enquanto baixa"), "torrent did not turn off")
+key("KEYCODE_BACK")
+for _ in range(3): swipe(540, 900, 540, 1700)
 tap("Pesquisa")
 for t in ("Mecanismo de pesquisa", "Startpage", "Mojeek", "Brave Search", "Sugestões de pesquisa", "Sugestões de histórico e favoritos"):
     find(t)
@@ -2165,6 +2184,7 @@ time.sleep(1)
 key("KEYCODE_ESCAPE")
 shot("full-lock")
 # after restarting, only the strong fingerprint can log in
+adb("logcat", "-c")  # the checks of the kernel and the interface below look only at this start (the first one, before spi installs them, uses the copies of the APK)
 adb("shell", "am", "force-stop", PKG)
 launch("--ez", "ui_test", "true")
 find("Deslize para cima para desbloquear", 60)
@@ -2173,6 +2193,20 @@ finger()
 find(MENU)
 adb("shell", "locksettings", "clear", "--old", "1234")
 step("fingerprint unlocks and starts the session")
+# after a restart the kernel is the one of the package (spi installed it at the first start), not the copy of the APK
+app("Configurações")
+scroll("Sobre")
+tap("Sobre")
+find("Do pacote shield-kernel")
+shot("about-kernel-package")
+find("Interface do pacote shield-shell")  # the windows and the lock screen came from the package, not the APK
+home()
+# Settings and Installer come from their packages, not from the copies in the APK
+said = adb("logcat", "-d", "-s", "Shield").decode("utf-8", "replace")
+need("interface: package shield-shell" in said, "the interface did not come from the package shield-shell")
+need("using the copy of the APK" not in said, "an app of a package fell back to the copy of the APK: " +
+     "\n".join(l for l in said.splitlines() if "copy of the APK" in l))
+step("the kernel comes in the package shield-kernel, checked with the key of the APK")
 
 # ---------- language change and new installation in English ----------
 app("Configurações")
