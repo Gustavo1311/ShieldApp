@@ -1,5 +1,7 @@
-// Shield OS - JNI bridge between the Android app (Java) and the kernel (C/C++).
-// It also implements the HAL: each hal_* function calls a static method of com.shield.app.hal.Hal.
+// Shield OS - the loader: JNI bridge between the Android app (Java) and the kernel (C/C++).
+// It implements the HAL (each hal_* calls a static method of com.shield.app.hal.Hal) and hands it to the kernel,
+// which comes in the package shield-kernel or, when that one cannot be used, from the copy inside the APK
+// (os/kernel/include/shield/kernel_abi.h, os/loader/kernel_loader.h).
 #include <jni.h>
 #include <android/log.h>
 #include <pthread.h>
@@ -12,15 +14,12 @@
 #include <sys/time.h>
 #include <unistd.h>
 #include <dlfcn.h>
-#include "session.h"
-#include "appwin.h"
 
 extern "C" {
-#include "shield/kernel.h"
 #include "shield/hal.h"
-#include "shield/syscall.h"
-#include "shield/session.h"
 #include "shield/crypto.h"
+#include "shield/kernel_abi.h"
+#include "kernel_loader.h"
 }
 
 #define TAG "ShieldOS"
@@ -96,34 +95,122 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     return JNI_VERSION_1_6;
 }
 
+// ---------------- the kernel ----------------
+
+static const ShieldKernelV1 *g_k;  // the kernel running; null before the boot
+static std::string g_source = "reserva", g_why, g_id, g_rootfs;
+
+static const char *arch() {
+#if defined(__aarch64__)
+    return "arm64";
+#elif defined(__arm__)
+    return "arm";
+#else
+    return "x64";
+#endif
+}
+
+extern "C" {
+// every hal_* of this file is defined below
+#define SHIELD_HAL(ret, name, params, args) ret hal_##name params;
+#include "shield/kernel_hal.inc"
+#undef SHIELD_HAL
+}
+
+static const ShieldHalV1 g_hal_table = {
+    SHIELD_KERNEL_ABI, sizeof(ShieldHalV1),
+#define SHIELD_HAL(ret, name, params, args) hal_##name,
+#include "shield/kernel_hal.inc"
+#undef SHIELD_HAL
+};
+
+// the table of a kernel library, or null when it does not fit this app
+static const ShieldKernelV1 *table_of(void *h) {
+    if (!h) return nullptr;
+    auto f = (shield_kernel_fn)dlsym(h, SHIELD_KERNEL_SYMBOL);
+    const ShieldKernelV1 *k = f ? f(&g_hal_table) : nullptr;
+    if (!k || k->abi != SHIELD_KERNEL_ABI || k->size < SHIELD_KERNEL_MIN_SIZE) return nullptr;
+    return k;
+}
+
+// where Android runs code from (read-only, private to the app): written by Java, as the libraries of programs
+static std::string library_file(JNIEnv *e, const char *data, size_t n, const char *sha);
+
+static int load_kernel(JNIEnv *e, const char *root, const char *data, const char *key) {
+    kl_kernel k;
+    const char *why = "";
+    g_rootfs = root;
+    if (kl_pick(root, data, arch(), key, &k, &why)) {
+        std::string path = library_file(e, k.so, k.so_len, k.so_sha);
+        secure_zero(k.so, k.so_len);
+        free(k.so);
+        void *h = path.empty() ? nullptr : dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+        if (!h && !path.empty()) LOGE("kernel: %s", dlerror());
+        g_k = table_of(h);
+        if (g_k) {
+            g_source = "pacote";
+            g_id = k.id;
+            return 1;
+        }
+        if (h) dlclose(h);
+        kl_reject(data, k.id);
+        why = KL_UNFIT;
+    }
+    // the copy inside the APK
+    g_k = table_of(dlopen("libshieldkernel.so", RTLD_NOW | RTLD_LOCAL));
+    g_source = "reserva";
+    g_why = why;
+    g_id.clear();
+    if (!g_k) LOGE("kernel: the copy of the APK does not load: %s", dlerror());
+    return g_k ? 0 : -1;
+}
+
 // ---------------- native methods called by Java ----------------
 
-extern "C" JNIEXPORT jint JNICALL Java_com_shield_app_ShieldNative_nativeBoot(JNIEnv *e, jclass, jstring root, jstring data) {
+extern "C" JNIEXPORT jint JNICALL Java_com_shield_app_ShieldNative_nativeBoot(JNIEnv *e, jclass, jstring root, jstring data, jstring key) {
     const char *r = e->GetStringUTFChars(root, nullptr);
     const char *d = e->GetStringUTFChars(data, nullptr);
-    userland_init();
-    kernel_set_gui(1);
-    int rc = kernel_boot(r, d);
+    const char *k = e->GetStringUTFChars(key, nullptr);
+    int rc = -ENOEXEC;
+    if (!g_k) {
+        int from_package = load_kernel(e, r, d, k);
+        if (g_k) {
+            rc = g_k->boot(r, d);
+            if (from_package == 1) {
+                if (rc == 0) kl_started(d);
+                else kl_reject(d, g_id.c_str());  // the next start uses the copy of the APK
+            }
+        }
+    }
     e->ReleaseStringUTFChars(root, r);
     e->ReleaseStringUTFChars(data, d);
+    e->ReleaseStringUTFChars(key, k);
     return rc;
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_com_shield_app_ShieldNative_nativeWait(JNIEnv *, jclass) { return kernel_wait(); }
+// "pacote <build> <id>" or "reserva <build> <why>"; and whether another kernel was installed since the start
+extern "C" JNIEXPORT jstring JNICALL Java_com_shield_app_ShieldNative_kernelInfo(JNIEnv *e, jclass) {
+    std::string s = g_source + " " + (g_k ? g_k->version() : "-") + " " + (g_source == "pacote" ? g_id : g_why.empty() ? "-" : g_why);
+    if (g_k && kl_changed(g_rootfs.c_str(), arch(), g_source == "pacote" ? g_id.c_str() : nullptr)) s += " novo";
+    return e->NewStringUTF(s.c_str());
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_com_shield_app_ShieldNative_nativeWait(JNIEnv *, jclass) { return g_k ? g_k->wait() : -1; }
 
 extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_nativeInput(JNIEnv *e, jclass, jint tty, jbyteArray data) {
+    if (!g_k) return;
     jsize n = e->GetArrayLength(data);
     jbyte *b = e->GetByteArrayElements(data, nullptr);
-    tty_input(tty, (const char *)b, (size_t)n);
+    g_k->input(tty, (const char *)b, (size_t)n);
     e->ReleaseByteArrayElements(data, b, JNI_ABORT);
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_nativeResize(JNIEnv *, jclass, jint tty, jint cols, jint rows) {
-    tty_set_size(tty, cols, rows);
+    if (g_k) g_k->resize(tty, cols, rows);
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_nativeShutdown(JNIEnv *, jclass, jint mode) {
-    kernel_shutdown(mode);
+    if (g_k) g_k->shutdown(mode);
 }
 
 // request from the graphical interface: answer = status (little-endian int32) + data
@@ -137,31 +224,43 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_com_shield_app_ShieldNative_nativeS
         e->DeleteLocalRef(b);
         a.push_back(s);
     }
-    std::string out;
-    int st = session_call(a, out);
+    std::vector<const char *> ptrs;
+    std::vector<size_t> lens;
+    for (auto &s : a) ptrs.push_back(s.data()), lens.push_back(s.size());
+    char *out = nullptr;
+    size_t out_n = 0;
+    int st = g_k ? g_k->session((int)a.size(), ptrs.data(), lens.data(), &out, &out_n) : -ENOSYS;
     for (auto &s : a)
         if (!s.empty()) secure_zero(&s[0], s.size());  // may contain passwords
     std::string res;
     for (int i = 0; i < 4; i++) res += (char)(((uint32_t)st >> (8 * i)) & 0xff);
-    res += out;
+    if (out) {
+        res.append(out, out_n);
+        secure_zero(out, out_n);
+        g_k->release(out);
+    }
     jbyteArray r = e->NewByteArray((jsize)res.size());
     if (r) e->SetByteArrayRegion(r, 0, (jsize)res.size(), (const jbyte *)res.data());
+    if (!res.empty()) secure_zero(&res[0], res.size());
     return r;
 }
 
 // Windows of programs built with Shield Tools. Any thread may wait for them.
 extern "C" JNIEXPORT jbyteArray JNICALL Java_com_shield_app_ShieldNative_windowFrame(JNIEnv *e, jclass, jlong id, jint seen, jint ms) {
-    std::string f;
-    if (!appwin::wait_frame(id, seen, ms, f)) return nullptr;
-    jbyteArray r = e->NewByteArray((jsize)f.size());
-    if (r) e->SetByteArrayRegion(r, 0, (jsize)f.size(), (const jbyte *)f.data());
+    char *f = nullptr;
+    size_t n = 0;
+    if (!g_k || !g_k->window_frame(id, seen, ms, &f, &n)) return nullptr;
+    jbyteArray r = e->NewByteArray((jsize)n);
+    if (r) e->SetByteArrayRegion(r, 0, (jsize)n, (const jbyte *)f);
+    g_k->release(f);
     return r;
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_windowEvent(JNIEnv *e, jclass, jlong id, jbyteArray data) {
+    if (!g_k) return;
     std::string s((size_t)e->GetArrayLength(data), '\0');
     if (!s.empty()) e->GetByteArrayRegion(data, 0, (jsize)s.size(), (jbyte *)&s[0]);
-    appwin::send(id, s);
+    g_k->window_event(id, s.data(), s.size());
 }
 
 // ---------------- HAL ----------------
@@ -364,7 +463,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_shield_app_ShieldNative_downloaded(JN
     if (t_progress) t_progress((long)done, (long)total);
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_com_shield_app_ShieldNative_installProgress(JNIEnv *, jclass) { return spi_progress(); }
+extern "C" JNIEXPORT jint JNICALL Java_com_shield_app_ShieldNative_installProgress(JNIEnv *, jclass) { return g_k ? g_k->install_progress() : -1; }
 
 extern "C" int hal_pkg_fetch(const char *name, int build, void (*progress)(long done, long total), char **out, size_t *len) {
     JNIEnv *e = env();
@@ -398,6 +497,25 @@ extern "C" int hal_tor_start(const char *lib, size_t n, int (*step)(long done, l
     t_step = nullptr;
     e->DeleteLocalRef(a);
     return check_exc(e) ? -EIO : r;
+}
+
+static std::string library_file(JNIEnv *e, const char *data, size_t n, const char *sha) {
+    jbyteArray a = e->NewByteArray((jsize)n);
+    if (!a) {
+        check_exc(e);
+        return "";
+    }
+    e->SetByteArrayRegion(a, 0, (jsize)n, (const jbyte *)data);
+    jstring s = e->NewStringUTF(sha);
+    jstring p = (jstring)e->CallStaticObjectMethod(g_hal, m_nativeLibrary, a, s);
+    e->DeleteLocalRef(a);
+    e->DeleteLocalRef(s);
+    if (check_exc(e) || !p) return "";
+    const char *c = e->GetStringUTFChars(p, nullptr);
+    std::string path = c;
+    e->ReleaseStringUTFChars(p, c);
+    e->DeleteLocalRef(p);
+    return path;
 }
 
 // a program library of a package, already checked by the kernel: Java writes it where Android runs code

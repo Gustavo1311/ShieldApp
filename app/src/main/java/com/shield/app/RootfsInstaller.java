@@ -43,6 +43,16 @@ final class RootfsInstaller {
         long size = -1;
     }
 
+    /** The key of the APK (signs the code of the packages), or null if it cannot be read. */
+    static String appKey(Context ctx) {
+        try {
+            String k = readInfo(ctx).appkey;
+            return k.isEmpty() ? null : k;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     static Info readInfo(Context ctx) throws IOException {
         Info info = new Info();
         try (BufferedReader br = new BufferedReader(new InputStreamReader(ctx.getAssets().open(INFO_ASSET), StandardCharsets.UTF_8))) {

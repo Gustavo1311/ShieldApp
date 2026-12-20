@@ -31,8 +31,11 @@ import com.shield.app.hal.Biometric;
 import com.shield.app.hal.Hal;
 import com.shield.app.hal.Usb;
 import com.shield.app.ui.Media;
-import com.shield.app.ui.Modules;
 import com.shield.app.ui.Session;
+import com.shield.app.host.Desk;
+import com.shield.app.host.Picked;
+import com.shield.app.host.Platform;
+import com.shield.app.host.ShellLoader;
 import com.shield.app.ui.Shell;
 import com.shield.app.ui.T;
 import com.shield.app.ui.Theme;
@@ -48,7 +51,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /** Installs and starts Shield OS and hosts the graphical interface. */
-public final class MainActivity extends Activity implements Shell.Platform, Hal.PermissionRequester {
+public final class MainActivity extends Activity implements Platform, Hal.PermissionRequester {
     private static final int REQ_FILE = 41, REQ_PERMS = 42, REQ_IMPORT = 43, REQ_EXPORT = 44, REQ_USB = 45;
     /** Tests only (debug variant): pretends a USB device came or went. */
     private static final String TEST_USB = "com.shield.app.TEST_USB", TEST_UPDATE = "com.shield.app.TEST_UPDATE", TEST_DRIVE = "com.shield.app.TEST_DRIVE";
@@ -68,8 +71,10 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     private static boolean resetOnHalt;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private Shell shell;
-    private Shell.Picked picked;
+    private Desk shell;  // the interface: the copy of the APK until the one of the package shield-shell takes its place
+    private boolean fromPackage;
+    private String key;
+    private Picked picked;
     private Function<String, String> importFolder;
     private Consumer<List<String>> importDone;
     private String usbAsking;
@@ -87,8 +92,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
             } else if (a.equals(TEST_DRIVE)) {
                 com.shield.app.hal.UsbDrive.test(c, !i.getBooleanExtra("gone", false));
             } else if (a.equals(TEST_UPDATE)) {
-                Modules.Update u = shell.updater();
-                if (u != null) u.pretend(i.getIntExtra("build", 9999), "## build-9999\n### pt\n- Novidade de teste: modo escuro mais bonito\n- Outra novidade de teste\n### en\n- Test news: nicer dark mode\n- Another test news\n");
+                shell.pretendUpdate(i.getIntExtra("build", 9999), "## build-9999\n### pt\n- Novidade de teste: modo escuro mais bonito\n- Outra novidade de teste\n### en\n- Test news: nicer dark mode\n- Another test news\n");
             } else if (a.equals(TEST_USB)) {
                 String kind = i.getStringExtra("kind") != null ? i.getStringExtra("kind") : "storage", name = String.valueOf(i.getStringExtra("name"));
                 boolean on = !i.getBooleanExtra("gone", false);
@@ -116,7 +120,6 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         boolean debug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         testing = debug && getIntent().getBooleanExtra("ui_test", false);
         if (!testing) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        Shell.fakeCutout = debug && "center".equals(getIntent().getStringExtra("cutout"));
         getWindow().setNavigationBarColor(0);
         if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
         if (Build.VERSION.SDK_INT >= 28) {
@@ -130,7 +133,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         boolean installed = RootfsInstaller.isInstalled(baseDir());
         T.init(this, installed);
         shell = new Shell(this, this);
-        setContentView(shell);
+        setContentView(shell.view());
         hideStatusBar();
         registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
         IntentFilter devices = new IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED);
@@ -146,7 +149,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
             tests.addAction(TEST_DRIVE);
             registerReceiver(usbEvents, tests, Context.RECEIVER_EXPORTED);
         }
-        if (ShieldNative.isBooted()) shell.booted();
+        if (ShieldNative.isBooted()) useSystemShell(() -> shell.booted());
         else if (!installed && !T.chosen()) shell.bootLanguage(this::startSystem);
         else startSystem();
     }
@@ -211,6 +214,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
                 return;
             }
             onUi(a -> {
+                a.key = key;
                 a.shell.appKey(key);
                 Hal.setOfficial(key, new Hal.Official() {
                     @Override
@@ -224,20 +228,44 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
             File data = new File(base, "private");
             //noinspection ResultOfMethodCallIgnored
             data.mkdirs();
-            int r = ShieldNative.boot(RootfsInstaller.rootfs(base).getAbsolutePath(), data.getAbsolutePath());
+            int r = ShieldNative.boot(RootfsInstaller.rootfs(base).getAbsolutePath(), data.getAbsolutePath(), key);
             if (r != 0) {
                 onUi(a -> a.shell.bootError(T.t("O núcleo não iniciou (código %s).", r), a::startSystem));
                 return;
             }
-            onUi(a -> {
+            onUi(a -> a.useSystemShell(() -> {
                 a.shell.notice(notice);
                 a.shell.booted();
-            });
+            }));
             int mode = ShieldNative.waitForHalt();
             if (resetOnHalt) RootfsInstaller.factoryReset(base);
             onUi(a -> a.halted(mode == ShieldNative.POWER_REBOOT || resetOnHalt));
         }, "shield-boot");
         bootThread.start();
+    }
+
+    /** With the kernel running: the interface of the package shield-shell in place of the copy of the APK, which
+     * stays when the package cannot be used (missing, badly signed, made for another app). */
+    private void useSystemShell(Runnable then) {
+        if (fromPackage) {
+            then.run();
+            return;
+        }
+        if (key == null) key = RootfsInstaller.appKey(this);
+        if (key == null) {
+            then.run();
+            return;
+        }
+        ShellLoader.load(this, this, key, (d, why) -> {
+            if (d != null && self == this) {
+                shell.close();
+                shell = d;
+                fromPackage = true;
+                d.appKey(key);
+                setContentView(d.view());
+            }
+            then.run();
+        });
     }
 
     private interface OnUi { void run(MainActivity a); }
@@ -255,7 +283,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         ui.postDelayed(() -> Runtime.getRuntime().exit(0), restart ? 0 : 300);
     }
 
-    // ---------------- Shell.Platform ----------------
+    // ---------------- Platform ----------------
 
     @Override
     public void power(int mode) {
@@ -280,7 +308,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
     public void restartUi() { recreate(); }
 
     @Override
-    public void pickFile(Shell.Picked cb) {
+    public void pickFile(Picked cb) {
         picked = cb;
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -319,7 +347,7 @@ public final class MainActivity extends Activity implements Shell.Platform, Hal.
         }
         if (req != REQ_FILE || result != RESULT_OK || data == null || data.getData() == null || picked == null) return;
         Uri uri = data.getData();
-        Shell.Picked cb = picked;
+        Picked cb = picked;
         new Thread(() -> {
             String name = nameOf(uri);
             try (InputStream in = getContentResolver().openInputStream(uri)) {
