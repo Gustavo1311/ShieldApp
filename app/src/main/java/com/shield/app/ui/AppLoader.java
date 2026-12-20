@@ -1,5 +1,7 @@
 package com.shield.app.ui;
 
+import android.util.Log;
+
 import dalvik.system.InMemoryDexClassLoader;
 
 import java.nio.ByteBuffer;
@@ -38,8 +40,16 @@ final class AppLoader {
         }
     }
 
-    static void load(Shell shell, String id, Consumer<ShellApp> cb) {
+    static void load(Shell shell, String id, Consumer<ShellApp> cb) { load(shell, id, cb, null); }
+
+    /** reserve: what to do instead of refusing, when the code of the package cannot be used (a copy in the APK). */
+    static void load(Shell shell, String id, Consumer<ShellApp> cb, Runnable reserve) {
         Session.call(r -> {
+            if (!r.ok() && reserve != null) {
+                Log.w("Shield", "app " + id + ": " + r.error() + "; using the copy of the APK");
+                reserve.run();
+                return;
+            }
             if (!r.ok()) {
                 refuse(shell, r.status == Session.EPERM ? T.t("O código não tem a assinatura esperada. Desinstale o aplicativo em Configurações > Aplicativos e instale de novo.") : r.error());
                 return;
@@ -48,16 +58,25 @@ final class AppLoader {
             while (cut < r.data.length && r.data[cut] != 0) cut++;
             Map<String, String> d = parse(new String(r.data, 0, cut, StandardCharsets.UTF_8));
             if (number(d.get("api"), 10, 0) != API) {
-                refuse(shell, T.t("Esta versão não combina com o sistema. Conecte à internet e abra o Shield App de novo para atualizar."));
+                if (reserve != null) reserve.run();
+                else refuse(shell, T.t("Esta versão não combina com o sistema. Conecte à internet e abra o Shield App de novo para atualizar."));
                 return;
             }
+            ShellApp app;
             try {
                 ByteBuffer dex = ByteBuffer.wrap(Arrays.copyOfRange(r.data, cut + 1, r.data.length));
                 Class<?> c = new InMemoryDexClassLoader(dex, Shell.class.getClassLoader()).loadClass(d.get("class"));
-                cb.accept((ShellApp) c.getConstructor(Shell.class).newInstance(shell));
+                app = (ShellApp) c.getConstructor(Shell.class).newInstance(shell);
             } catch (ReflectiveOperationException | LinkageError | ClassCastException e) {
-                refuse(shell, T.t("O aplicativo não pôde ser iniciado: %s", e));
+                if (reserve != null) {
+                    Log.w("Shield", "app " + id + ": " + e + "; using the copy of the APK");
+                    reserve.run();
+                } else {
+                    refuse(shell, T.t("O aplicativo não pôde ser iniciado: %s", e));
+                }
+                return;
             }
+            cb.accept(app);
         }, "app", id, key);
     }
 

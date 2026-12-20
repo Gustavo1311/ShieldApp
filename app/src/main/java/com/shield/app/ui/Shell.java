@@ -28,8 +28,8 @@ import android.widget.TextView;
 
 import com.shield.app.R;
 import com.shield.app.hal.Hal;
-import com.shield.app.ui.apps.InstallerApp;
-import com.shield.app.ui.apps.SettingsApp;
+import com.shield.app.ui.apps.reserve.InstallerApp;
+import com.shield.app.ui.apps.reserve.SettingsApp;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -78,6 +78,7 @@ public final class Shell extends FrameLayout {
         boolean part;       // part of the system: cannot be removed (/etc/spi/required)
         boolean opens = true;
         final Function<Shell, ShellApp> make;
+        Function<Shell, ShellApp> reserve;  // the copy inside the APK, when the package cannot be loaded
 
         Entry(String id, String name, int icon, int color, Function<Shell, ShellApp> make, String command, int order) {
             this.id = id;
@@ -187,11 +188,17 @@ public final class Shell extends FrameLayout {
 
     private void baseEntries() {
         entries.clear();
-        // without these there would be no way to reinstall the others (Settings > Apps), so they live in the APK
+        // without these there would be no way to reinstall the others (Settings > Apps): the APK keeps a copy of
+        // them, replaced by the packages app-settings and app-installer once they are installed
         entries.add(new Entry("settings", T.t("Configurações"), R.drawable.ic_settings, 0xFF6F8396, SettingsApp::new, null, 4));
         Entry installer = new Entry("installer", T.t("Instalador"), R.drawable.ic_package, 0xFF26A269, InstallerApp::new, null, 4);
         installer.hidden = true;
         entries.add(installer);
+    }
+
+    /** The copy in the APK of an app that also comes in a package (Settings, Installer). */
+    private static Function<Shell, ShellApp> reserveOf(String id) {
+        return id.equals("settings") ? SettingsApp::new : id.equals("installer") ? InstallerApp::new : null;
     }
 
     /** Builds the grid with what is installed: apps with a window and package commands. */
@@ -206,7 +213,8 @@ public final class Shell extends FrameLayout {
             for (String l : need.text().split("\n")) if (!l.trim().isEmpty() && !l.trim().startsWith("#")) required.add(l.trim());
             baseEntries();
             for (String[] x : apps.rows(2)) {
-                if (x[0].equals("settings")) continue;
+                Function<Shell, ShellApp> reserve = reserveOf(x[0]);
+                if (reserve != null) entries.remove(find(entries, x[0]));  // the package replaces the copy of the APK
                 Map<String, String> d = AppLoader.parse(x[1]);
                 int icon = getResources().getIdentifier("ic_" + d.get("icon"), "drawable", getContext().getPackageName());
                 String iconName = d.get("icon");
@@ -214,6 +222,7 @@ public final class Shell extends FrameLayout {
                 Entry a = new Entry(x[0], name == null ? x[0] : name, icon != 0 ? icon : R.drawable.ic_package,
                         0xFF000000 | AppLoader.number(d.get("color"), 16, 0x6F8396), "program".equals(d.get("type")) ? s -> new ScriptApp(s, x[0], name) : null, null, AppLoader.number(d.get("order"), 10, 50));
                 a.iconName = iconName;
+                a.reserve = reserve;
                 a.pkg = d.containsKey("package") ? d.get("package") : x[0].startsWith("shield-") ? x[0] : "app-" + x[0];
                 a.module = d.get("module");
                 a.part = required.contains(a.pkg);
@@ -959,7 +968,7 @@ public final class Shell extends FrameLayout {
         }
         if (find(e.id) != null) present(e, null, arg);
         else if (e.make != null) present(e, e.make.apply(this), arg);
-        else AppLoader.load(this, e.id, app -> present(e, app, arg));
+        else AppLoader.load(this, e.id, app -> present(e, app, arg), e.reserve == null ? null : () -> present(e, e.reserve.apply(this), arg));
     }
 
     private void present(Entry e, ShellApp app, Object arg) {
