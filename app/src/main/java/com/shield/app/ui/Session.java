@@ -29,7 +29,7 @@ public final class Session {
         public final int status;
         public final byte[] data;
 
-        Result(byte[] raw) {
+        public Result(byte[] raw) {
             if (raw == null || raw.length < 4) {
                 status = -5;
                 data = new byte[0];
@@ -82,7 +82,7 @@ public final class Session {
     }
 
     /** Answer used when the person cancels the password confirmation. */
-    static final Result DENIED = new Result(new byte[] {EACCES, -1, -1, -1});
+    public static final Result DENIED = new Result(new byte[] {EACCES, -1, -1, -1});
 
     private static final Handler worker;
     private static final Handler main = new Handler(Looper.getMainLooper());

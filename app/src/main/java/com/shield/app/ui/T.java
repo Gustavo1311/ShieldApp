@@ -42,7 +42,7 @@ public final class T {
     }
 
     /** The translations of the system, over the ones of the APK (a line of the system wins). */
-    static void system(String tsv) {
+    public static void system(String tsv) {
         for (String l : tsv.split("\n")) {
             int tab = l.indexOf('\t');
             if (tab > 0 && tab < l.length() - 1) EN.put(l.substring(0, tab).replace("\\n", "\n"), l.substring(tab + 1).replace("\\n", "\n"));
