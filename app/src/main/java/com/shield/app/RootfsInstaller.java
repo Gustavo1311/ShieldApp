@@ -326,6 +326,16 @@ final class RootfsInstaller {
         return hex(md.digest());
     }
 
+    /** Shield Boot > Recuperação > Reparar o sistema: the next install downloads the system and writes its files
+     * again (update(): accounts, files and the vault stay). */
+    static void markRepair(File base) {
+        try {
+            writeMarker(new File(base, ".installed"), "reparar");
+        } catch (IOException e) {
+            android.util.Log.e("Shield", "repair", e);
+        }
+    }
+
     static void factoryReset(File base) {
         deleteTree(base);
     }

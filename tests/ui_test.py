@@ -129,6 +129,30 @@ def tap_last(t, timeout=25):
     tap_node([n for n in nodes() if match(n, t)][-1])
 
 
+def boot_animation(name):
+    """The start: the logo and the name on black, with no text, until the lock screen."""
+    end = time.time() + 90
+    while time.time() < end:
+        ns = nodes()
+        if any(match(n, "Deslize para cima para desbloquear") for n in ns):
+            break
+        if any(match(n, "Shield OS") for n in ns) and not any(match(n, "Shield Boot 1.0") for n in ns):
+            shot(name)
+            texts = [n.get("text") for n in ns if n.get("text")]
+            need(all(t == "Shield OS" for t in texts), f"the start shows text besides the name: {texts}")
+            return
+        time.sleep(0.2)
+    need(False, "the start did not show the logo and the name")
+
+
+def side_swipe(n, dx=600):
+    """Drags a row to the side, slowly, like a finger."""
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+    y = (y1 + y2) // 2
+    adb("shell", "input", "swipe", *map(str, (x1 + 40, y, min(x1 + 40 + dx, 1070), y, 400)))
+    time.sleep(1)
+
+
 def bell():
     """The top bar shows the bell of the notifications."""
     return any((n.get("content-desc") or "").startswith("Notificações: ") for n in nodes())
@@ -524,13 +548,23 @@ for _ in range(20):
 need(".png" in pic, "the screenshot was not saved")
 adb("shell", f"rm -r {DATA}/rootfs/home/ana/Midia/Capturas")  # the gallery is tested empty
 starting("Notificações: ")
+find("Captura salva na Galeria", 8)  # at the top of the screen for a few seconds, as on phones
+shot("notification-banner")
 tap(BAR)
 find("Captura salva na Galeria")
-shot("notification-center")
-tap("Limpar tudo")
 time.sleep(1)
-need(not bell(), "'Clear all' did not empty the list")
-step("screenshot notifies; the list in the panel is cleared")
+need(len([n for n in nodes() if match(n, "Captura salva na Galeria")]) == 1, "the banner stays at the top with the panel open")
+shot("notification-center")
+side_swipe(starting("Notificação: Captura salva na Galeria"))
+time.sleep(1)
+need(not on_screen("Captura salva na Galeria"), "a notification dragged to the side does not go away")
+if on_screen("Limpar tudo"):
+    tap("Limpar tudo")
+    time.sleep(1)
+else:
+    key("KEYCODE_BACK")
+need(not bell(), "the list was not emptied")
+step("screenshot notifies at the top; the panel takes its place; dragged to the side, it goes away")
 tap(BAR)
 tap("Bloquear")
 swipe(500, 1500, 500, 600)
@@ -1273,6 +1307,7 @@ time.sleep(3)
 tap("Barra superior")
 tap("Desligar")
 tap("Reiniciar")
+boot_animation("reboot-animation")
 find("Deslize para cima para desbloquear", 90)
 adb("shell", "am", "force-stop", PKG)
 launch("--ez", "ui_test", "true")
@@ -1865,10 +1900,12 @@ find("Startpage")
 shot("veu-ajustes-pesquisa")
 key("KEYCODE_BACK")
 # the theme of the whole browser, whatever the one of the system
-for name, pic in (("Claro", "claro"), ("Escuro", "escuro")):
+for name, pic, now in (("Claro", "claro", "Manter tema do sistema"), ("Escuro", "escuro", "Claro")):
     tap_last("Geral")
     tap_node(starting("Tema: "))
-    find("Igual ao sistema")
+    find("Tema do navegador")
+    find(f"{now}, selecionado")  # its circle is blue
+    need(on_screen("Manter tema do sistema"), "Manter tema do sistema is not in the choice")
     shot(f"veu-tema-{pic}-escolha")
     tap(name)
     find(f"Tema: {name}")
@@ -1888,20 +1925,42 @@ for name, pic in (("Claro", "claro"), ("Escuro", "escuro")):
 # Tor: off at first, with only the switch; on, the options and a notification that stays
 tap("Rede Tor")
 find("Ativar tor")
+lead = center("Ativar a rede tor para navegar em segurança.")
+need(abs(lead[0] - 540) < 60, f"the line of Rede Tor is not centered: {lead}")
 need(not on_screen("Pontes: desligadas"), "the Tor options only show with Tor on")
 shot("veu-ajustes-tor-desligado")
 tap("Ativar tor")
 find("Pontes: desligadas")
+going = starting("Conectando à rede tor · ", 30)  # at the top, with how far it is
+need(re.search(r" · \d+%$", going.get("text") or going.get("content-desc") or ""), f"no percentage: {going.attrib}")
+shot("veu-tor-aviso-conectando")
 shot("veu-ajustes-tor-conectando")
 find("Estado: Conectado ao Tor", 180)
 shot("veu-ajustes-tor")
 tap(BAR)
-find("Notificação: Conectado à rede tor")
+row = find("Notificação: Conectado à rede tor")
+time.sleep(1)
+need(not any((n.get("text") or "").startswith("Conectando à rede tor") for n in nodes()), "the banner stays at the top with the panel open")
 shot("veu-tor-notificacao")
+before = row.get("bounds")
+side_swipe(row)
+need(find("Notificação: Conectado à rede tor").get("bounds") == before, "the notification of Tor does not come back after dragged")
+shot("veu-tor-notificacao-arrastada")
 if on_screen("Limpar tudo"):
     tap("Limpar tudo")
     tap(BAR)
     find("Notificação: Conectado à rede tor")  # it stays
+# the panel follows the theme: white with the dark theme off
+tap("Tema escuro: ligado")  # the tile closes the panel
+tap(BAR)
+find("Tema escuro: desligado")
+find("Notificação: Conectado à rede tor")
+shot("painel-claro")
+tap("Tema escuro: desligado")
+tap(BAR)
+find("Tema escuro: ligado")
+find("Notificação: Conectado à rede tor")
+shot("painel-escuro")
 key("KEYCODE_BACK")
 tap("Ativar tor")
 end = time.time() + 15
@@ -1914,7 +1973,7 @@ key("KEYCODE_BACK")
 key("KEYCODE_BACK")
 key("KEYCODE_BACK")
 find("Pesquisar ou digitar endereço")
-step("Véu: light and dark theme, Ativar tor with its options and the notification that stays")
+step("Véu: theme with round marks, Ativar tor with the percentage at the top, the notification that stays and comes back, the light panel")
 write("Pesquisar ou digitar endereço", "example.com")
 key("KEYCODE_ENTER")
 end = time.time() + 90
@@ -2280,6 +2339,81 @@ need("interface: package shield-shell" in said, "the interface did not come from
 need("using the copy of the APK" not in said, "an app of a package fell back to the copy of the APK: " +
      "\n".join(l for l in said.splitlines() if "copy of the APK" in l))
 step("the kernel comes in the package shield-kernel, checked with the key of the APK")
+
+# ---------- Shield Boot: the boot loader, its menu, safe mode and the backup kernel ----------
+def restart(*extra):
+    adb("shell", "am", "force-stop", PKG)
+    launch("--ez", "ui_test", "true", *extra)
+
+
+def enter():
+    find("Deslize para cima para desbloquear", 90)
+    swipe(500, 1500, 500, 600)
+    finger()
+    find(MENU)
+
+
+OUTSIDE = f"{DATA}/rootfs/usr/share/applications/teste-fora.app"
+adb("shell", f"echo name=Teste de fora > {OUTSIDE} && chown $(stat -c %u:%g {DATA}/rootfs/usr/share/applications) {OUTSIDE}", check=True)
+restart("--ei", "boot_loader_ms", "20000")  # the screen stays longer, for the test to read it
+find("Shield Boot 1.0", 90)
+said = [n.get("text") for n in nodes() if n.get("text")]
+need(any(t.startswith("Núcleo: pacote build ") and t.endswith(" · assinatura conferida") for t in said), f"the boot loader does not say the kernel: {said}")
+need("Modo: normal" in said and "Toque e segure para abrir o menu de inicialização" in said, f"the boot loader: {said}")
+shot("shield-boot")
+hold("Shield Boot 1.0")
+find("Shield Boot · menu de inicialização")
+for t in ("Iniciar normalmente", "Modo de segurança", "Núcleo de reserva (do APK)", "Recuperação"):
+    need(on_screen(t), f"'{t}' is not in the boot menu")
+shot("shield-boot-menu")
+tap("Recuperação")
+find("Reparar o sistema")
+find("Apagar tudo e reinstalar")
+shot("shield-boot-recovery")
+tap("Voltar")
+tap("Modo de segurança")
+boot_animation("boot-animation-safe")
+enter()
+tap(MENU)
+find("Calculadora")
+need(not on_screen("Teste de fora"), "safe mode shows an app installed from outside")
+shot("safe-mode-menu")
+home()
+tap(BAR)
+find("Notificação: Modo de segurança: só o que veio com o sistema. Reinicie para sair.")
+shot("safe-mode-notification")
+key("KEYCODE_BACK")
+step("Shield Boot: the screen says the kernel; held, the menu; safe mode shows only what came with the system")
+restart("--ez", "boot_menu", "true")
+find("Shield Boot · menu de inicialização", 90)
+tap("Núcleo de reserva (do APK)")
+enter()
+app("Configurações")
+scroll("Sobre")
+tap("Sobre")
+find("Cópia de reserva do app")
+find("Em uso porque: escolhido no menu")
+shot("about-kernel-reserve")
+home()
+step("Shield Boot: the backup kernel of the APK, chosen in the menu")
+adb("logcat", "-c")
+restart()
+boot_animation("boot-animation")
+enter()
+tap(MENU)
+find("Teste de fora")  # a normal start again: all of it
+home()
+tap(BAR)
+time.sleep(1)
+need(not on_screen("Notificação: Modo de segurança: só o que veio com o sistema. Reinicie para sair."), "safe mode stayed after restarting")
+key("KEYCODE_BACK")
+app("Configurações")
+scroll("Sobre")
+tap("Sobre")
+find("Do pacote shield-kernel")  # the package again: the backup chosen once is not marked as failed
+home()
+adb("shell", f"rm {OUTSIDE}", check=True)
+step("Shield Boot: restarting goes back to normal, with the kernel of the package")
 
 # ---------- language change and new installation in English ----------
 app("Configurações")

@@ -136,6 +136,9 @@ static const ShieldKernelV1 *table_of(void *h) {
 // where Android runs code from (read-only, private to the app): written by Java, as the libraries of programs
 static std::string library_file(JNIEnv *e, const char *data, size_t n, const char *sha);
 
+static int load_reserve(const char *why);
+static bool g_booted;  // the kernel was started: the choice of the boot loader can no longer change
+
 static int load_kernel(JNIEnv *e, const char *root, const char *data, const char *key) {
     kl_kernel k;
     const char *why = "";
@@ -156,7 +159,11 @@ static int load_kernel(JNIEnv *e, const char *root, const char *data, const char
         kl_reject(data, k.id);
         why = KL_UNFIT;
     }
-    // the copy inside the APK
+    return load_reserve(why);
+}
+
+// the copy inside the APK
+static int load_reserve(const char *why) {
     g_k = table_of(dlopen("libshieldkernel.so", RTLD_NOW | RTLD_LOCAL));
     g_source = "reserva";
     g_why = why;
@@ -172,11 +179,12 @@ extern "C" JNIEXPORT jint JNICALL Java_com_shield_app_ShieldNative_nativeBoot(JN
     const char *d = e->GetStringUTFChars(data, nullptr);
     const char *k = e->GetStringUTFChars(key, nullptr);
     int rc = -ENOEXEC;
-    if (!g_k) {
-        int from_package = load_kernel(e, r, d, k);
+    if (!g_booted) {
+        if (!g_k) load_kernel(e, r, d, k);  // without Shield Boot (older interface): as it always was
         if (g_k) {
+            g_booted = true;
             rc = g_k->boot(r, d);
-            if (from_package == 1) {
+            if (g_source == "pacote") {
                 if (rc == 0) kl_started(d);
                 else kl_reject(d, g_id.c_str());  // the next start uses the copy of the APK
             }
@@ -186,6 +194,31 @@ extern "C" JNIEXPORT jint JNICALL Java_com_shield_app_ShieldNative_nativeBoot(JN
     e->ReleaseStringUTFChars(data, d);
     e->ReleaseStringUTFChars(key, k);
     return rc;
+}
+
+// Shield Boot: picks the kernel before it starts, so the screen of the boot loader can say which one and why.
+// reserve: the person asked for the copy of the APK. Returns "pacote <build> <id>" or "reserva <build> <why>"
+extern "C" JNIEXPORT jstring JNICALL Java_com_shield_app_ShieldNative_nativePrepare(JNIEnv *e, jclass, jstring root, jstring data, jstring key,
+                                                                                   jboolean reserve) {
+    const char *r = e->GetStringUTFChars(root, nullptr);
+    const char *d = e->GetStringUTFChars(data, nullptr);
+    const char *k = e->GetStringUTFChars(key, nullptr);
+    if (!g_booted) {
+        if (g_k && reserve && g_source == "pacote") {
+            kl_started(d);  // it was not tried: it did not fail either
+            g_k = nullptr;
+        }
+        if (!g_k) {
+            g_rootfs = r;
+            if (reserve) load_reserve("escolhido");
+            else load_kernel(e, r, d, k);
+        }
+    }
+    e->ReleaseStringUTFChars(root, r);
+    e->ReleaseStringUTFChars(data, d);
+    e->ReleaseStringUTFChars(key, k);
+    std::string s = g_source + " " + (g_k ? g_k->version() : "-") + " " + (g_source == "pacote" ? g_id : g_why.empty() ? "-" : g_why);
+    return e->NewStringUTF(s.c_str());
 }
 
 // "pacote <build> <id>" or "reserva <build> <why>"; and whether another kernel was installed since the start

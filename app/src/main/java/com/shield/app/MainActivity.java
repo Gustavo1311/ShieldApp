@@ -182,64 +182,148 @@ public final class MainActivity extends Activity implements Platform, Hal.Permis
 
     private File baseDir() { return new File(getFilesDir(), "shieldos"); }
 
+    // ---------------- Shield Boot ----------------
+    private static final java.util.concurrent.LinkedBlockingQueue<String> bootChoice = new java.util.concurrent.LinkedBlockingQueue<>();
+    private static volatile boolean bootMenuOpen;
+    private static final long LOADER_MS = 1200;
+
+    /** The lines of the screen of the boot loader, from what ShieldNative.prepare said. */
+    private static String[] loaderLines(String info, boolean safe) {
+        String[] f = info.split(" ", 3);
+        String build = f.length > 1 ? f[1] : "-", why = f.length > 2 ? f[2] : "-";
+        String kernel = f[0].equals("pacote") ? T.t("Núcleo: pacote build %s · assinatura conferida", build)
+                : T.t("Núcleo: reserva do APK (build %s) · %s", build, reason(why));
+        return new String[] {"Shield Boot 1.0", kernel, safe ? T.t("Modo: segurança") : T.t("Modo: normal"), T.t("Iniciando o núcleo…"),
+            T.t("Toque e segure para abrir o menu de inicialização")};
+    }
+
+    private static String reason(String code) {
+        switch (code) {
+            case "ausente": return T.t("o pacote ainda não está instalado");
+            case "assinatura": return T.t("assinatura inválida");
+            case "danificado": return T.t("arquivo danificado");
+            case "falhou": return T.t("não terminou de iniciar");
+            case "incompativel": return T.t("não combina com este app");
+            case "escolhido": return T.t("escolhido no menu");
+            default: return code;
+        }
+    }
+
+    /** Shows the boot loader and waits: "normal", "seguranca", "reserva" or "reparar". A touch and hold (or, in
+     * the test, the extra boot_menu) opens the menu, and then it waits for the person. */
+    private static String askLoader(String info, boolean openMenu, long ms) {
+        bootChoice.clear();
+        bootMenuOpen = false;
+        Runnable menu = () -> {
+            bootMenuOpen = true;
+            onUi(a -> a.shell.bootMenu(c -> {
+                if (c.equals("apagar")) a.shell.bootReset();  // erasing restarts the app: nothing to wait for
+                else bootChoice.offer(c);
+            }));
+        };
+        onUi(a -> a.shell.bootLoader(loaderLines(info, false), menu));
+        if (openMenu) menu.run();
+        try {
+            String c = bootChoice.poll(ms, java.util.concurrent.TimeUnit.MILLISECONDS);
+            if (c == null && bootMenuOpen) c = bootChoice.take();
+            return c == null ? "normal" : c;
+        } catch (InterruptedException e) {
+            return "normal";
+        }
+    }
+
+    /** Safe mode: /boot/modo tells the system (init and the interface) to start only what came with it. */
+    private static void writeMode(File root, boolean safe) {
+        File f = new File(root, "boot/modo");
+        if (!safe) {
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+            return;
+        }
+        try (OutputStream o = new java.io.FileOutputStream(f)) {
+            o.write("seguranca\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            android.util.Log.e("Shield", "boot mode", e);
+        }
+    }
+
     private void startSystem() {
         askPermissions();
-        shell.bootProgress(T.t("Iniciando…"), -1);
+        shell.bootProgress("", -1);
         if (bootThread != null && bootThread.isAlive()) return;
         File base = baseDir();
         Context app = getApplicationContext();
+        boolean menuNow = testing && getIntent().getBooleanExtra("boot_menu", false);
+        long loaderMs = testing ? getIntent().getIntExtra("boot_loader_ms", (int) LOADER_MS) : LOADER_MS;  // the test reads the screen
         bootThread = new Thread(() -> {
             String notice, key;
-            try {
-                key = RootfsInstaller.readInfo(app).appkey;
-                notice = RootfsInstaller.install(app, base, new RootfsInstaller.Log() {
-                    private String last = "";
+            boolean repaired = false;
+            for (;;) {
+                try {
+                    key = RootfsInstaller.readInfo(app).appkey;
+                    notice = RootfsInstaller.install(app, base, new RootfsInstaller.Log() {
+                        private String last = "";
 
-                    @Override
-                    public void line(String s) {
-                        last = s;
-                        onUi(a -> a.shell.bootProgress(s, -1));
-                    }
+                        @Override
+                        public void line(String s) {
+                            last = s;
+                            onUi(a -> a.shell.bootProgress(s, -1));
+                        }
 
-                    @Override
-                    public void progress(int pct) {
-                        String s = last;
-                        onUi(a -> a.shell.bootProgress(s, pct));
-                    }
+                        @Override
+                        public void progress(int pct) {
+                            String s = last;
+                            onUi(a -> a.shell.bootProgress(s, pct));
+                        }
+                    });
+                } catch (Exception e) {
+                    String m = e instanceof java.net.UnknownHostException ? T.t("Sem conexão com a internet. O sistema precisa ser baixado na primeira vez.")
+                            : T.t("Falha ao instalar: %s", e.getMessage());
+                    onUi(a -> a.shell.bootError(m, a::startSystem));
+                    return;
+                }
+                if (repaired && notice != null) notice = T.t("Não foi possível reparar o sistema: conecte à internet e tente de novo pelo menu de inicialização.");
+                String said = notice, theKey = key;
+                onUi(a -> {
+                    a.key = theKey;
+                    a.shell.appKey(theKey);
+                    Hal.setOfficial(theKey, new Hal.Official() {
+                        @Override
+                        public byte[] download(String name, int build) throws IOException { return RootfsInstaller.fetchPackage(app, base, name, build); }
+
+                        @Override
+                        public void openWindow(String path) { onUi(m -> m.shell.openProgram(path)); }
+                    });
                 });
-            } catch (Exception e) {
-                String m = e instanceof java.net.UnknownHostException ? T.t("Sem conexão com a internet. O sistema precisa ser baixado na primeira vez.")
-                        : T.t("Falha ao instalar: %s", e.getMessage());
-                onUi(a -> a.shell.bootError(m, a::startSystem));
+                File data = new File(base, "private");
+                //noinspection ResultOfMethodCallIgnored
+                data.mkdirs();
+                String rootPath = RootfsInstaller.rootfs(base).getAbsolutePath();
+                String info = ShieldNative.prepare(rootPath, data.getAbsolutePath(), key, false);
+                String choice = info.isEmpty() ? "normal" : askLoader(info, menuNow && !repaired, loaderMs);
+                if (choice.equals("reparar")) {  // installs the system again over itself, then the boot loader once more
+                    onUi(a -> a.shell.bootProgress(T.t("Reparando o sistema…"), -1));
+                    RootfsInstaller.markRepair(base);
+                    repaired = true;
+                    continue;
+                }
+                if (choice.equals("reserva")) ShieldNative.prepare(rootPath, data.getAbsolutePath(), key, true);
+                writeMode(RootfsInstaller.rootfs(base), choice.equals("seguranca"));
+                onUi(a -> a.shell.bootProgress("", -1));  // the animation, until the lock screen
+                int r = ShieldNative.boot(rootPath, data.getAbsolutePath(), key);
+                if (r != 0) {
+                    onUi(a -> a.shell.bootError(T.t("O núcleo não iniciou (código %s).", r), a::startSystem));
+                    return;
+                }
+                onUi(a -> a.useSystemShell(() -> {
+                    a.shell.notice(said);
+                    a.shell.booted();
+                }));
+                int mode = ShieldNative.waitForHalt();
+                if (resetOnHalt) RootfsInstaller.factoryReset(base);
+                onUi(a -> a.halted(mode == ShieldNative.POWER_REBOOT || resetOnHalt));
                 return;
             }
-            onUi(a -> {
-                a.key = key;
-                a.shell.appKey(key);
-                Hal.setOfficial(key, new Hal.Official() {
-                    @Override
-                    public byte[] download(String name, int build) throws IOException { return RootfsInstaller.fetchPackage(app, base, name, build); }
-
-                    @Override
-                    public void openWindow(String path) { onUi(m -> m.shell.openProgram(path)); }
-                });
-                a.shell.bootProgress(T.t("Iniciando serviços…"), -1);
-            });
-            File data = new File(base, "private");
-            //noinspection ResultOfMethodCallIgnored
-            data.mkdirs();
-            int r = ShieldNative.boot(RootfsInstaller.rootfs(base).getAbsolutePath(), data.getAbsolutePath(), key);
-            if (r != 0) {
-                onUi(a -> a.shell.bootError(T.t("O núcleo não iniciou (código %s).", r), a::startSystem));
-                return;
-            }
-            onUi(a -> a.useSystemShell(() -> {
-                a.shell.notice(notice);
-                a.shell.booted();
-            }));
-            int mode = ShieldNative.waitForHalt();
-            if (resetOnHalt) RootfsInstaller.factoryReset(base);
-            onUi(a -> a.halted(mode == ShieldNative.POWER_REBOOT || resetOnHalt));
         }, "shield-boot");
         bootThread.start();
     }
@@ -287,7 +371,7 @@ public final class MainActivity extends Activity implements Platform, Hal.Permis
 
     @Override
     public void power(int mode) {
-        shell.bootProgress(mode == ShieldNative.POWER_REBOOT ? T.t("Reiniciando…") : T.t("Desligando…"), -1);
+        shell.bootProgress(mode == ShieldNative.POWER_REBOOT ? "" : T.t("Desligando…"), -1);  // restarting: only the animation
         ShieldNative.shutdown(mode);
     }
 

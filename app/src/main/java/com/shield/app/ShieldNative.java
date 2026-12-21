@@ -49,6 +49,12 @@ public final class ShieldNative {
         return r;
     }
 
+    /** Shield Boot: picks the kernel (reserve: the copy of the APK) before it starts. "pacote <build> <id>" or
+     * "reserva <build> <why>"; empty when the system already runs. */
+    public static synchronized String prepare(String rootfs, String data, String key, boolean reserve) {
+        return booted ? "" : nativePrepare(rootfs, data, key, reserve);
+    }
+
     /** Blocks until the system shuts down. */
     public static int waitForHalt() {
         return nativeWait();
@@ -95,6 +101,7 @@ public final class ShieldNative {
 
     private static native String kernelInfo();
     private static native int nativeBoot(String rootfs, String data, String key);
+    private static native String nativePrepare(String rootfs, String data, String key, boolean reserve);
     private static native int nativeWait();
     private static native void nativeInput(int tab, byte[] data);
     private static native void nativeResize(int tab, int cols, int rows);
