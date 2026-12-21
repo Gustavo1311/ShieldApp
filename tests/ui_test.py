@@ -123,6 +123,12 @@ def tap_node(n):
     time.sleep(0.6)
 
 
+def tap_last(t, timeout=25):
+    """The last one with this text: in the Ajustes of Véu a category and its first item have the same name."""
+    find(t, timeout)
+    tap_node([n for n in nodes() if match(n, t)][-1])
+
+
 def bell():
     """The top bar shows the bell of the notifications."""
     return any((n.get("content-desc") or "").startswith("Notificações: ") for n in nodes())
@@ -1860,7 +1866,7 @@ shot("veu-ajustes-pesquisa")
 key("KEYCODE_BACK")
 # the theme of the whole browser, whatever the one of the system
 for name, pic in (("Claro", "claro"), ("Escuro", "escuro")):
-    tap("Geral")
+    tap_last("Geral")
     tap_node(starting("Tema: "))
     find("Igual ao sistema")
     shot(f"veu-tema-{pic}-escolha")
@@ -1943,7 +1949,7 @@ need(not on_screen("Example Domain"), "Back closes the suggestions")
 find("https://example.com/")
 tap("Menu")  # the same list in the light theme: black on white, with the system in the dark one
 tap("Ajustes")
-tap("Geral")
+tap_last("Geral")
 tap_node(starting("Tema: "))
 tap("Claro")
 find("Tema: Claro")
