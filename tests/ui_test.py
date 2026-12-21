@@ -123,6 +123,12 @@ def tap_node(n):
     time.sleep(0.6)
 
 
+def tap_last(t, timeout=25):
+    """The last one with this text: in the Ajustes of Véu a category and its first item have the same name."""
+    find(t, timeout)
+    tap_node([n for n in nodes() if match(n, t)][-1])
+
+
 def bell():
     """The top bar shows the bell of the notifications."""
     return any((n.get("content-desc") or "").startswith("Notificações: ") for n in nodes())
@@ -1745,8 +1751,10 @@ find("Menu")
 find("Abas")
 shot("veu-inicio")
 page_tap(-100, 275)  # the + below the Instagram shortcut (first column, second row)
-find("Novo atalho")
-write("Endereço do site", "wikipedia.org")
+find("Novo atalho")  # the question in the center, over the page
+find("Nome")
+shot("veu-atalho-centro")
+write("Link", "wikipedia.org")
 tap("Salvar")
 find("Página da web")
 time.sleep(1)
@@ -1856,13 +1864,57 @@ tap("Pesquisa")
 find("Startpage")
 shot("veu-ajustes-pesquisa")
 key("KEYCODE_BACK")
+# the theme of the whole browser, whatever the one of the system
+for name, pic in (("Claro", "claro"), ("Escuro", "escuro")):
+    tap_last("Geral")
+    tap_node(starting("Tema: "))
+    find("Igual ao sistema")
+    shot(f"veu-tema-{pic}-escolha")
+    tap(name)
+    find(f"Tema: {name}")
+    shot(f"veu-tema-{pic}-geral")
+    key("KEYCODE_BACK")
+    shot(f"veu-tema-{pic}-ajustes")
+    tap("Privacidade e segurança")
+    shot(f"veu-tema-{pic}-privacidade")
+    key("KEYCODE_BACK")
+    key("KEYCODE_BACK")
+    find("Página da web")
+    shot(f"veu-tema-{pic}-inicio")
+    tap("Menu")
+    find("Fechar menu")
+    shot(f"veu-tema-{pic}-menu")
+    tap("Ajustes")
+# Tor: off at first, with only the switch; on, the options and a notification that stays
 tap("Rede Tor")
+find("Ativar tor")
+need(not on_screen("Pontes: desligadas"), "the Tor options only show with Tor on")
+shot("veu-ajustes-tor-desligado")
+tap("Ativar tor")
 find("Pontes: desligadas")
+shot("veu-ajustes-tor-conectando")
+find("Estado: Conectado ao Tor", 180)
 shot("veu-ajustes-tor")
-scroll("Conexão direta (sem Tor)")
-tap("Conexão direta (sem Tor)")
-tap("Usar conexão direta")
-text_with("os sites veem o seu endereço IP")  # the warning under the search bar
+tap(BAR)
+find("Notificação: Conectado à rede tor")
+shot("veu-tor-notificacao")
+if on_screen("Limpar tudo"):
+    tap("Limpar tudo")
+    tap(BAR)
+    find("Notificação: Conectado à rede tor")  # it stays
+key("KEYCODE_BACK")
+tap("Ativar tor")
+end = time.time() + 15
+while time.time() < end and on_screen("Pontes: desligadas"): time.sleep(1)
+need(not on_screen("Pontes: desligadas"), "with Tor off its options go away")
+tap(BAR)
+time.sleep(1)
+need(not on_screen("Notificação: Conectado à rede tor"), "with Tor off the notification goes away")
+key("KEYCODE_BACK")
+key("KEYCODE_BACK")
+key("KEYCODE_BACK")
+find("Pesquisar ou digitar endereço")
+step("Véu: light and dark theme, Ativar tor with its options and the notification that stays")
 write("Pesquisar ou digitar endereço", "example.com")
 key("KEYCODE_ENTER")
 end = time.time() + 90
@@ -1894,6 +1946,23 @@ for _ in range(3):  # the first Back may only close the keyboard
     key("KEYCODE_BACK")
     time.sleep(1)
 need(not on_screen("Example Domain"), "Back closes the suggestions")
+find("https://example.com/")
+tap("Menu")  # the same list in the light theme: black on white, with the system in the dark one
+tap("Ajustes")
+tap_last("Geral")
+tap_node(starting("Tema: "))
+tap("Claro")
+find("Tema: Claro")
+key("KEYCODE_BACK")
+key("KEYCODE_BACK")
+tap("https://example.com/")
+text_with("Example Domain")
+shot("veu-sugestoes-claro")
+for _ in range(3):
+    if not on_screen("Example Domain"):
+        break
+    key("KEYCODE_BACK")
+    time.sleep(1)
 find("https://example.com/")
 tap("Menu")
 tap("Histórico")
@@ -1964,6 +2033,8 @@ home()
 tap(BAR)
 if on_screen("Limpar tudo"):
     tap("Limpar tudo")
+else:
+    key("KEYCODE_BACK")  # nothing to clear: the panel is still open
 home()
 app("Terminal")
 time.sleep(3)
@@ -1994,6 +2065,8 @@ for _ in range(45):  # the reply came to this account too: its notice comes with
 tap(BAR)
 if on_screen("Limpar tudo"):
     tap("Limpar tudo")
+else:
+    key("KEYCODE_BACK")
 home()
 step("Email: local mail notice, reading and reply")
 

@@ -5,6 +5,22 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Véu: o Tor agora vem desligado, e os sites veem o seu endereço IP. Ative em Ajustes > Rede Tor > Ativar tor. As abas anônimas continuam sempre pelo Tor
+- Véu: Ativar tor conecta na hora e mostra as opções do Tor; uma notificação fixa no painel diz "Conectando à rede tor" ou "Conectado à rede tor". Se o Tor falhar, nada passa para a conexão direta
+- Véu: Ajustes > Geral > Tema: claro, com textos pretos, escuro, cinza com textos brancos, ou igual ao sistema. Vale para todo o navegador, também para o histórico da barra de pesquisa
+- Véu: o botão + da página inicial pergunta o nome e o link do atalho no centro da tela
+- Véu: novas descrições das opções de Ativar javascript
+- Véu: trocar o país de saída ou as pontes vale para todas as abas, e fechar o Véu encerra o Tor
+### en
+- Véu: Tor is now off by default, and sites see your IP address. Turn it on in Settings > Tor network > Turn on Tor. Anonymous tabs still always use Tor
+- Véu: Turn on Tor connects at once and shows the Tor options; a notification that stays in the panel says "Connecting to the Tor network" or "Connected to the Tor network". If Tor fails, nothing goes to the direct connection
+- Véu: Settings > General > Theme: light, with black text, dark, gray with white text, or the same as the system. It covers the whole browser, the history of the search bar included
+- Véu: the + button of the home page asks the name and the link of the shortcut in the center of the screen
+- Véu: new descriptions of the Enable JavaScript options
+- Véu: changing the exit country or the bridges reaches every tab, and closing Véu ends Tor
+
+## build-219
+### pt
 - Sistema: o núcleo agora vem no pacote shield-kernel e é atualizado pela central de atualizações, sem app novo; vale depois de reiniciar. O app guarda uma cópia de reserva e volta para ela sozinho se o núcleo do pacote não iniciar. Configurações > Sobre mostra qual está em uso
 - Sistema: as traduções e os ícones da interface vêm no pacote shield-base; textos e ícones novos chegam sem app novo
 - Sistema: Configurações e Instalador vêm nos pacotes app-settings e app-installer; o app guarda uma cópia, usada se o pacote faltar
