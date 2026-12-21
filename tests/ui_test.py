@@ -2033,6 +2033,8 @@ home()
 tap(BAR)
 if on_screen("Limpar tudo"):
     tap("Limpar tudo")
+else:
+    key("KEYCODE_BACK")  # nothing to clear: the panel is still open
 home()
 app("Terminal")
 time.sleep(3)
@@ -2063,6 +2065,8 @@ for _ in range(45):  # the reply came to this account too: its notice comes with
 tap(BAR)
 if on_screen("Limpar tudo"):
     tap("Limpar tudo")
+else:
+    key("KEYCODE_BACK")
 home()
 step("Email: local mail notice, reading and reply")
 
