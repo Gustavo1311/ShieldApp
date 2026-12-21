@@ -541,6 +541,8 @@ tap(BAR)
 tap("Captura de tela")
 find("Captura de tela: abrir na Galeria", 8)
 shot("screenshot-thumbnail")
+find("Captura salva na Galeria", 8)  # at the top of the screen for a few seconds, as on phones
+shot("notification-banner")
 for _ in range(20):
     pic = adb("shell", f"ls {DATA}/rootfs/home/ana/Midia/Capturas").decode()
     if ".png" in pic: break
@@ -548,8 +550,6 @@ for _ in range(20):
 need(".png" in pic, "the screenshot was not saved")
 adb("shell", f"rm -r {DATA}/rootfs/home/ana/Midia/Capturas")  # the gallery is tested empty
 starting("Notificações: ")
-find("Captura salva na Galeria", 8)  # at the top of the screen for a few seconds, as on phones
-shot("notification-banner")
 tap(BAR)
 find("Captura salva na Galeria")
 time.sleep(1)
