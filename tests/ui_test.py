@@ -2112,10 +2112,12 @@ need(not on_screen("https://example.com/"), "the Home button goes back to the ho
 step("Véu: home page with shortcuts, + adds one, menu, direct mode, Enter opens example.com and the history shows it")
 
 # a long page: the yellow bar under the search bar while it loads (no "Carregando"), and the bar that hides while scrolling
-LONG = "https://www.gnu.org/licenses/gpl-3.0.html"
+# big (about 530 KB): it takes a few seconds to be laid out, so the bar stays long enough to be seen
+LONG = "https://www.rfc-editor.org/rfc/rfc9293.html"
 write("Pesquisar ou digitar endereço", LONG)
 key("KEYCODE_ENTER")
 seen_bar = False
+frames = 0
 end = time.time() + 60
 while time.time() < end and not seen_bar:
     px, w, h, _ = boot_frame()
@@ -2123,7 +2125,10 @@ while time.time() < end and not seen_bar:
         seen_bar = True
         count += 1
         open(f"{shots}/{count:02d}-veu-carregando.png", "wb").write(png(px, w, h))
-    time.sleep(0.15)
+    elif w and frames < 4:  # what was on the screen, if the bar is never seen
+        frames += 1
+        open(f"{shots}/veu-carregando-quadro-{frames}.png", "wb").write(png(px, w, h))
+    time.sleep(0.1)
 need(seen_bar, "no yellow bar under the search bar while the page loaded")
 end = time.time() + 90
 while time.time() < end and not on_screen(LONG):
