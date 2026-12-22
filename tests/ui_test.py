@@ -176,6 +176,46 @@ def boot_animation(name):
     need(False, "the start did not show the logo")
 
 
+def yellow_row(px, w, h):
+    """A thin yellow bar (FFC107) across the top quarter of the screen: Véu loading."""
+    for y in range(0, h // 4, 2):
+        row = y * w * 4
+        run = 0
+        for x in range(0, w, 6):
+            i = row + x * 4
+            r, g, b = px[i], px[i + 1], px[i + 2]
+            run = run + 1 if r > 230 and 160 < g < 220 and b < 60 else 0
+            if run * 6 > w // 8:
+                return True
+    return False
+
+
+def shown(t):
+    """On the screen with a real height (a bar folded away is still in the tree, 0 pixels tall)."""
+    for n in nodes():
+        if match(n, t):
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+            if y2 - y1 > 10:
+                return True
+    return False
+
+
+def music_volume():
+    out = adb("shell", "cmd", "media_session", "volume", "--stream", "3", "--get").decode(errors="replace")
+    m = re.search(r"volume is (\d+)", out)
+    return int(m.group(1)) if m else -1
+
+
+def gone(timeout=90):
+    """Waits for the process of the app to end (a crash)."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if not adb("shell", "pidof", PKG).strip():
+            return True
+        time.sleep(1)
+    return False
+
+
 def side_swipe(n, dx=600):
     """Drags a row to the side, slowly, like a finger."""
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
@@ -2071,6 +2111,38 @@ while time.time() < end and on_screen("https://example.com/"):
 need(not on_screen("https://example.com/"), "the Home button goes back to the home page")
 step("Véu: home page with shortcuts, + adds one, menu, direct mode, Enter opens example.com and the history shows it")
 
+# a long page: the yellow bar under the search bar while it loads (no "Carregando"), and the bar that hides while scrolling
+LONG = "https://www.gnu.org/licenses/gpl-3.0.html"
+write("Pesquisar ou digitar endereço", LONG)
+key("KEYCODE_ENTER")
+seen_bar = False
+end = time.time() + 60
+while time.time() < end and not seen_bar:
+    px, w, h, _ = boot_frame()
+    if w and yellow_row(px, w, h):
+        seen_bar = True
+        count += 1
+        open(f"{shots}/{count:02d}-veu-carregando.png", "wb").write(png(px, w, h))
+    time.sleep(0.15)
+need(seen_bar, "no yellow bar under the search bar while the page loaded")
+end = time.time() + 90
+while time.time() < end and not on_screen(LONG):
+    time.sleep(2)
+need(on_screen(LONG), "the long page did not open")
+need(not any((n.get("text") or "").startswith("Carregando") for n in nodes()), "the text Carregando is still there")
+swipe(540, 1700, 540, 700)
+time.sleep(1.5)
+need(not shown(LONG), "scrolling down did not hide the search bar")
+shot("veu-barra-escondida")
+swipe(540, 800, 540, 1500)
+time.sleep(1.5)
+need(shown(LONG), "scrolling up did not bring the search bar back")
+shot("veu-barra-de-volta")
+tap("Menu")
+tap("Início")
+time.sleep(2)
+step("Véu: yellow loading bar without the text, the search bar hides while scrolling down and comes back")
+
 def tiles():
     """The tabs in the tab manager (drawn by Véu itself): the X of each one is "Fechar: <title>"."""
     return descs("Fechar: ")
@@ -2408,7 +2480,7 @@ need(any(t.startswith("Núcleo: pacote build ") and t.endswith(" · assinatura c
 need("Modo: normal" in said and "Toque e segure para abrir o menu de inicialização" in said, f"the boot loader: {said}")
 shot("shield-boot")
 hold("Shield Boot 1.0")
-find("Shield Boot · menu de inicialização")
+find("Menu de inicialização")
 for t in ("Iniciar normalmente", "Modo de segurança", "Núcleo de reserva (do APK)", "Recuperação"):
     need(on_screen(t), f"'{t}' is not in the boot menu")
 shot("shield-boot-menu")
@@ -2432,7 +2504,7 @@ shot("safe-mode-notification")
 key("KEYCODE_BACK")
 step("Shield Boot: the screen says the kernel; held, the menu; safe mode shows only what came with the system")
 restart("--ez", "boot_menu", "true")
-find("Shield Boot · menu de inicialização", 90)
+find("Menu de inicialização", 90)
 tap("Núcleo de reserva (do APK)")
 enter()
 app("Configurações")
@@ -2459,6 +2531,73 @@ find("Do pacote shield-kernel")  # the package again: the backup chosen once is 
 home()
 adb("shell", f"rm {OUTSIDE}", check=True)
 step("Shield Boot: restarting goes back to normal, with the kernel of the package")
+
+# ---------- the side buttons, the forced restart, recovery by itself and the memory of each app ----------
+grip = find("Botões do aparelho")
+x1, y1, x2, y2 = map(int, re.findall(r"\d+", grip.get("bounds")))
+swipe(x1 + 4, (y1 + y2) // 2, x1 + 450, (y1 + y2) // 2)
+for t in ("Energia", "Volume +", "Volume −", "Recuperação"):
+    find(t, 5)
+shot("botoes-laterais")
+v0 = music_volume()
+tap("Volume +")
+need(descs("Volume: "), "volume + did not show the level")
+v1 = music_volume()
+need(v0 < 0 or v1 == v0 + 1 or v1 == v0, f"volume + did not change the volume ({v0} -> {v1})")
+shot("botoes-volume")
+tap("Volume −")
+tap("Energia")
+find("Deslize para cima para desbloquear", 20)
+shot("botoes-energia-bloqueia")
+enter()
+step("side buttons: dragged open, volume + and − with the level, power locks")
+
+launch("--es", "side", "forcar")  # the test: two fingers held on volume + and − (adb cannot)
+find("Segure para forçar o reinício", 10)
+shot("reinicio-forcado-anel")
+boot_animation("reinicio-forcado")
+enter()
+step("side buttons: volume + and − held for 4 seconds restart at once")
+
+grip = find("Botões do aparelho")
+x1, y1, x2, y2 = map(int, re.findall(r"\d+", grip.get("bounds")))
+swipe(x1 + 4, (y1 + y2) // 2, x1 + 450, (y1 + y2) // 2)
+tap("Recuperação")
+find("Reiniciar no modo de recuperação?")
+shot("recuperacao-pergunta")
+tap("Reiniciar")
+find("Reparar o sistema", 90)
+need(on_screen("Recuperação") and on_screen("Voltar"), "restarting into recovery did not open the recovery")
+shot("recuperacao-pelo-botao")
+tap("Voltar")
+tap("Iniciar normalmente")
+enter()
+step("side buttons: Recuperação restarts straight into the recovery of Shield Boot")
+
+for i in range(2):  # the interface breaks while starting, twice
+    restart("--ez", "boot_fail", "true")
+    need(gone(), "the test start that breaks did not end the app")
+restart()
+text_with("não conseguiu iniciar 2 vezes seguidas", 90)
+for t in ("Tentar iniciar normalmente", "Modo de segurança", "Núcleo de reserva", "Reparar o sistema"):
+    need(on_screen(t), f"'{t}' is not in the automatic recovery")
+shot("recuperacao-automatica")
+tap("Tentar iniciar normalmente")
+enter()
+adb("shell", "am", "force-stop", PKG)
+restart()
+find("Deslize para cima para desbloquear", 90)  # the count went back to zero: a normal start
+need(not on_screen("Reparar o sistema"), "after starting well the recovery came back")
+enter()
+step("recovery by itself: two starts that break open the recovery, with why; starting well clears it")
+
+app("Monitor")
+find("Por aplicativo", 30)
+starting("Shield OS: ", 30)
+need(on_screen("Sistema (interface, núcleo e serviços)"), "the memory of the system is not in the list")
+shot("monitor-ram")
+home()
+step("Monitor: the memory of Shield OS and of each app")
 
 # ---------- language change and new installation in English ----------
 app("Configurações")

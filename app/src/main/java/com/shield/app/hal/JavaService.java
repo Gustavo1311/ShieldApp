@@ -29,6 +29,10 @@ public final class JavaService extends Service {
         return new Binder() {
             @Override
             protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
+                if (code == FIRST_CALL_TRANSACTION + 1 && reply != null) {  // the Monitor: the memory of this process
+                    reply.writeLong(android.os.Debug.getPss() * 1024);
+                    return true;
+                }
                 if (code != FIRST_CALL_TRANSACTION || used) return false;
                 used = true;
                 ParcelFileDescriptor sock = ParcelFileDescriptor.CREATOR.createFromParcel(data);

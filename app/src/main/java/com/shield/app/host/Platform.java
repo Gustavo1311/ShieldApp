@@ -27,4 +27,10 @@ public interface Platform {
     void usbImport(String tree, List<String> docs, String folder, Consumer<List<String>> done);
     /** Copies files of Shield OS to a folder of the drive (doc null: the top). */
     void usbExport(String tree, String doc, List<String> paths, Runnable done);
+
+    /** Restarts now: what "recuperacao" opens the recovery of Shield Boot; "" forces it (the side buttons). */
+    default void restartTo(String what) {}
+
+    /** The system got to the lock screen (or to the creation of the account): the start worked. */
+    default void bootReached() {}
 }

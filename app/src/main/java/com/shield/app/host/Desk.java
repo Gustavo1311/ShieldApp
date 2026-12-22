@@ -29,6 +29,11 @@ public interface Desk {
     default void bootMenu(java.util.function.Consumer<String> chosen) {}
     /** Shield Boot: asks before erasing everything (the system has not started: no password). */
     default void bootReset() {}
+    /** Shield Boot: the recovery screen, straight; why (not null): the system could not start, said in red, and
+     * then it also offers "normal", "seguranca" and "reserva". */
+    /** Only for the automated test: the side buttons ("abrir", "forcar", "soltar"). */
+    default void sideTest(String what) {}
+    default void bootRecovery(String why, java.util.function.Consumer<String> chosen) { bootMenu(chosen); }
 
     void openProgram(String path);
     void usbChanged(boolean attached, String[] device);

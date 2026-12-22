@@ -115,6 +115,8 @@ public final class MainActivity extends Activity implements Platform, Hal.Permis
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         self = this;
+        failBase = baseDir();
+        installCrashWatch();
         // privacy: no screenshots and no thumbnail in "recent apps".
         // Only the debug variant accepts turning this off, for the automated tests.
         boolean debug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
@@ -157,6 +159,10 @@ public final class MainActivity extends Activity implements Platform, Hal.Permis
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        if (testing && i.hasExtra("side")) {  // the test: two fingers on the volume buttons cannot be sent by adb
+            shell.sideTest(i.getStringExtra("side"));
+            return;
+        }
         String problem = ApkUpdate.status(this, i);  // answer of the Android installer
         if (problem != null) shell.toast(problem);
     }
@@ -210,19 +216,24 @@ public final class MainActivity extends Activity implements Platform, Hal.Permis
     }
 
     /** Shows the boot loader and waits: "normal", "seguranca", "reserva" or "reparar". A touch and hold (or, in
-     * the test, the extra boot_menu) opens the menu, and then it waits for the person. */
-    private static String askLoader(String info, boolean openMenu, long ms) {
+     * the test, the extra boot_menu) opens the menu, and then it waits for the person. recovery not null: the
+     * recovery screen at once ("" asked by the person, otherwise why the system could not start). */
+    private static String askLoader(String info, boolean openMenu, long ms, String recovery) {
         bootChoice.clear();
         bootMenuOpen = false;
+        java.util.function.Consumer<String> pick = c -> {
+            if (c.equals("apagar")) onUi(a -> a.shell.bootReset());  // erasing restarts the app: nothing to wait for
+            else bootChoice.offer(c);
+        };
         Runnable menu = () -> {
             bootMenuOpen = true;
-            onUi(a -> a.shell.bootMenu(c -> {
-                if (c.equals("apagar")) a.shell.bootReset();  // erasing restarts the app: nothing to wait for
-                else bootChoice.offer(c);
-            }));
+            onUi(a -> a.shell.bootMenu(pick));
         };
         onUi(a -> a.shell.bootLoader(loaderLines(info, false), menu));
-        if (openMenu) menu.run();
+        if (recovery != null) {
+            bootMenuOpen = true;
+            onUi(a -> a.shell.bootRecovery(recovery.isEmpty() ? null : recovery, pick));
+        } else if (openMenu) menu.run();
         try {
             String c = bootChoice.poll(ms, java.util.concurrent.TimeUnit.MILLISECONDS);
             if (c == null && bootMenuOpen) c = bootChoice.take();
@@ -230,6 +241,109 @@ public final class MainActivity extends Activity implements Platform, Hal.Permis
         } catch (InterruptedException e) {
             return "normal";
         }
+    }
+
+    // ---------------- starts that did not work: recovery by itself ----------------
+    private static final int FAILS_FOR_RECOVERY = 2;  // starts in a row that did not get to the lock screen
+    private static volatile boolean reached;           // this start got to the lock screen
+    private static File failBase;
+
+    private static String readText(File f) {
+        try {
+            return new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim();
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    private static void writeText(File f, String s) {
+        try (OutputStream o = new java.io.FileOutputStream(f)) {
+            o.write(s.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            android.util.Log.e("Shield", "boot state", e);
+        }
+    }
+
+    private static int failures(File base) {
+        try {
+            return Integer.parseInt(readText(new File(base, "boot.falhas")));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** Why the last starts failed, for the recovery screen (empty: not known). */
+    private static void failed(File base, String why) {
+        if (base != null && why != null) writeText(new File(base, "boot.motivo"), why);
+    }
+
+    /** The app is closing because of an error: before the lock screen, the start failed (it was already counted);
+     * after it, three of them in ten minutes also send the next start to recovery. */
+    private static void installCrashWatch() {
+        Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+        if (before instanceof CrashWatch) return;
+        Thread.setDefaultUncaughtExceptionHandler(new CrashWatch(before));
+    }
+
+    private static final class CrashWatch implements Thread.UncaughtExceptionHandler {
+        private final Thread.UncaughtExceptionHandler next;
+
+        CrashWatch(Thread.UncaughtExceptionHandler next) { this.next = next; }
+
+        @Override
+        public void uncaughtException(Thread t, Throwable e) {
+            try {
+                File base = failBase;
+                if (base != null) {
+                    String what = T.t("O app fechou com um erro: %s", String.valueOf(e.getClass().getSimpleName()));
+                    if (!reached) failed(base, what);
+                    else {
+                        long now = System.currentTimeMillis();
+                        StringBuilder keep = new StringBuilder();
+                        int recent = 1;
+                        for (String l : readText(new File(base, "boot.quedas")).split("\n")) {
+                            try {
+                                if (now - Long.parseLong(l.trim()) < 10 * 60_000L) {
+                                    keep.append(l.trim()).append('\n');
+                                    recent++;
+                                }
+                            } catch (NumberFormatException ignored) {
+                            }
+                        }
+                        writeText(new File(base, "boot.quedas"), keep.toString() + now + "\n");
+                        if (recent >= 3) {
+                            writeText(new File(base, "boot.falhas"), String.valueOf(FAILS_FOR_RECOVERY));
+                            failed(base, T.t("O Shield OS fechou com erro %s vezes em 10 minutos.", recent));
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            if (next != null) next.uncaughtException(t, e);
+        }
+    }
+
+    @Override
+    public void bootReached() {
+        if (reached) return;
+        if (testing && getIntent().getBooleanExtra("boot_fail", false))  // the test: the interface breaks while starting
+            throw new IllegalStateException("boot_fail (teste)");
+        reached = true;
+        File base = baseDir();
+        //noinspection ResultOfMethodCallIgnored
+        new File(base, "boot.falhas").delete();
+        //noinspection ResultOfMethodCallIgnored
+        new File(base, "boot.motivo").delete();
+    }
+
+    @Override
+    public void restartTo(String what) {
+        File base = baseDir();
+        if (what.equals("recuperacao")) writeText(new File(base, "boot.proxima"), "recuperacao");
+        if (ShieldNative.isBooted()) {
+            power(ShieldNative.POWER_REBOOT);
+            if (what.isEmpty()) ui.postDelayed(() -> halted(true), 3000);  // forced: the kernel did not stop in time
+        } else halted(true);
     }
 
     /** Safe mode: /boot/modo tells the system (init and the interface) to start only what came with it. */
@@ -300,7 +414,16 @@ public final class MainActivity extends Activity implements Platform, Hal.Permis
                 data.mkdirs();
                 String rootPath = RootfsInstaller.rootfs(base).getAbsolutePath();
                 String info = ShieldNative.prepare(rootPath, data.getAbsolutePath(), key, false);
-                String choice = info.isEmpty() ? "normal" : askLoader(info, menuNow && !repaired, loaderMs);
+                // recovery at once: asked (the side buttons) or the last starts did not get to the lock screen
+                File next = new File(base, "boot.proxima");
+                String recovery = readText(next).equals("recuperacao") ? "" : null;
+                //noinspection ResultOfMethodCallIgnored
+                next.delete();
+                if (!repaired && failures(base) >= FAILS_FOR_RECOVERY) {
+                    String why = readText(new File(base, "boot.motivo"));
+                    recovery = T.t("O Shield OS não conseguiu iniciar %s vezes seguidas.", failures(base)) + (why.isEmpty() ? "" : "\n" + why);
+                }
+                String choice = info.isEmpty() ? "normal" : askLoader(info, menuNow && !repaired, loaderMs, repaired ? null : recovery);
                 if (choice.equals("reparar")) {  // installs the system again over itself, then the boot loader once more
                     onUi(a -> a.shell.bootProgress(T.t("Reparando o sistema…"), -1));
                     RootfsInstaller.markRepair(base);
@@ -310,8 +433,11 @@ public final class MainActivity extends Activity implements Platform, Hal.Permis
                 if (choice.equals("reserva")) ShieldNative.prepare(rootPath, data.getAbsolutePath(), key, true);
                 writeMode(RootfsInstaller.rootfs(base), choice.equals("seguranca"));
                 onUi(a -> a.shell.bootProgress("", -1));  // the animation, until the lock screen
+                writeText(new File(base, "boot.falhas"), String.valueOf(failures(base) + 1));  // zeroed at the lock screen
+                failed(base, T.t("O sistema não chegou à tela de bloqueio."));
                 int r = ShieldNative.boot(rootPath, data.getAbsolutePath(), key);
                 if (r != 0) {
+                    failed(base, T.t("O núcleo não iniciou (código %s).", r));
                     onUi(a -> a.shell.bootError(T.t("O núcleo não iniciou (código %s).", r), a::startSystem));
                     return;
                 }
