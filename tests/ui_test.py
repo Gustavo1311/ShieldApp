@@ -1989,17 +1989,14 @@ if on_screen("Limpar tudo"):
     tap("Limpar tudo")
     tap(BAR)
     find("Notificação: Conectado à rede tor")  # it stays
-# the panel follows the theme: white with the dark theme off
-tap("Tema escuro: ligado")  # the tile closes the panel
-tap(BAR)
-find("Tema escuro: desligado")
-find("Notificação: Conectado à rede tor")
-shot("painel-claro")
-tap("Tema escuro: desligado")
-tap(BAR)
-find("Tema escuro: ligado")
-find("Notificação: Conectado à rede tor")
-shot("painel-escuro")
+# the panel follows the theme: white with the dark theme off (an earlier step may have left either one on)
+dark_now = on_screen("Tema escuro: ligado")
+for want in ([False, True] if dark_now else [True, False]):
+    tap("Tema escuro: desligado" if want else "Tema escuro: ligado")  # the tile closes the panel
+    tap(BAR)
+    find("Tema escuro: ligado" if want else "Tema escuro: desligado")
+    find("Notificação: Conectado à rede tor")
+    shot("painel-escuro" if want else "painel-claro")
 key("KEYCODE_BACK")
 tap("Ativar tor")
 end = time.time() + 15
