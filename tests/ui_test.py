@@ -2550,8 +2550,23 @@ need(descs("Volume: "), "volume + did not show the level")
 v1 = music_volume()
 need(v0 < 0 or v1 == v0 + 1 or v1 == v0, f"volume + did not change the volume ({v0} -> {v1})")
 shot("botoes-volume")
-tap("Volume −")
-tap("Energia")
+def side_tap(t):
+    """Taps a side button, opening the panel again when it already went away (it waits 5 s for a touch, and the
+    checks between two taps can take longer)."""
+    for _ in range(3):
+        n = next((n for n in nodes() if match(n, t)), None)
+        if n is not None:
+            bx1, by1, bx2, by2 = map(int, re.findall(r"\d+", n.get("bounds")))
+            adb("shell", "input", "tap", str((bx1 + bx2) // 2), str((by1 + by2) // 2))
+            time.sleep(0.6)
+            return
+        swipe(x1 + 4, (y1 + y2) // 2, x1 + 450, (y1 + y2) // 2)
+        time.sleep(0.5)
+    need(False, f"the side button {t!r} did not appear")
+
+
+side_tap("Volume −")
+side_tap("Energia")
 find("Deslize para cima para desbloquear", 20)
 shot("botoes-energia-bloqueia")
 enter()
