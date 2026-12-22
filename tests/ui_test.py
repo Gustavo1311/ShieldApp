@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Goes through the Shield OS interface on an Android emulator and saves screenshots.
 Usage: ui_test.py <app-debug.apk> <shieldos.zip> <screenshot folder> <app-release.apk>"""
-import json, os, re, struct, subprocess, sys, time, urllib.request, zipfile
+import json, os, re, struct, subprocess, sys, time, urllib.request, zipfile, zlib
 import imageio_ffmpeg
 import xml.etree.ElementTree as ET
 
@@ -129,41 +129,51 @@ def tap_last(t, timeout=25):
     tap_node([n for n in nodes() if match(n, t)][-1])
 
 
-def lit():
-    """True when the screen has something drawn (not all black)."""
+def boot_frame():
+    """The screen as raw pixels, and whether it is the start: the blue logo in the middle and nothing at the top
+    (black). The boot loader is white text, the lock screen and the home screen have the top drawn."""
     raw = adb("exec-out", "screencap")
     if len(raw) < 16:
-        return False
+        return raw, 0, 0, False
     w, h = struct.unpack_from("<II", raw)
     px = raw[len(raw) - w * h * 4:]
-    r, g = px[0::4], px[1::4]
-    return len(r) - r.count(0) + len(g) - g.count(0) > 4000
+    if len(px) != w * h * 4:
+        return raw, w, h, False
+    top = blue = 0
+    for y in range(0, h, 8):
+        row = y * w * 4
+        for x in range(0, w, 8):
+            i = row + x * 4
+            r, g, b = px[i], px[i + 1], px[i + 2]
+            if y < h // 5 and max(r, g, b) > 10:  # pure black (dark screens are gray)
+                top += 1
+            elif h // 4 < y < h * 3 // 4 and b > 150 and b > r + 60:
+                blue += 1
+    return px, w, h, top == 0 and blue > 40
+
+
+def png(px, w, h):
+    """PNG of raw RGBA pixels."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    rows = b"".join(b"\0" + px[y * w * 4:(y + 1) * w * 4] for y in range(h))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows, 1)) + chunk(b"IEND", b""))
 
 
 def boot_animation(name):
-    """The start: the logo and the name on black, with no text, until the lock screen."""
+    """The start: the logo (blue) on black, until the lock screen. The screen is read by its pixels: reading the
+    views takes longer than the animation lasts."""
     end = time.time() + 90
     while time.time() < end:
-        ns = nodes()
-        if any(match(n, "Deslize para cima para desbloquear") for n in ns):
-            break
-        if any(match(n, "Shield OS") for n in ns) and not any(match(n, "Shield Boot 1.0") for n in ns):
-            if not lit():  # the old process going away leaves the screen black
-                continue
-            pic = adb("exec-out", "screencap", "-p")
-            after = nodes()  # the picture came between the start and the start (or the lock screen)
-            if any(match(n, "Shield Boot 1.0") for n in after):
-                continue
-            if not any(match(n, "Shield OS") or match(n, "Deslize para cima para desbloquear") for n in after):
-                continue
+        px, w, h, start = boot_frame()
+        if start:
             global count
             count += 1
-            open(f"{shots}/{count:02d}-{name}.png", "wb").write(pic)
-            texts = [n.get("text") for n in ns if n.get("text")]
-            need(all(t == "Shield OS" for t in texts), f"the start shows text besides the name: {texts}")
+            open(f"{shots}/{count:02d}-{name}.png", "wb").write(png(px, w, h))
             return
         time.sleep(0.1)
-    need(False, "the start did not show the logo and the name")
+    need(False, "the start did not show the logo")
 
 
 def side_swipe(n, dx=600):

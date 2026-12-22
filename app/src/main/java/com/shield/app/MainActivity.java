@@ -361,7 +361,11 @@ public final class MainActivity extends Activity implements Platform, Hal.Permis
     }
 
     private void halted(boolean restart) {
-        if (restart) startActivity(Intent.makeRestartActivityTask(getComponentName()));
+        if (restart) {
+            Intent again = Intent.makeRestartActivityTask(getComponentName());
+            if (testing) again.putExtra("ui_test", true);  // the automated tests keep capturing the screen after restarting
+            startActivity(again);
+        }
         else finishAndRemoveTask();
         // the kernel does not restart inside the same process
         ui.postDelayed(() -> Runtime.getRuntime().exit(0), restart ? 0 : 300);
