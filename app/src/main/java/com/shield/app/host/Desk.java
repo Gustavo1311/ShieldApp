@@ -23,6 +23,12 @@ public interface Desk {
     void notice(String text);
     /** The kernel runs: account creation or the lock screen. */
     void booted();
+    /** Shield Boot, before the kernel: the screen of the boot loader; touched and held, it calls held. */
+    default void bootLoader(String[] lines, Runnable held) {}
+    /** Shield Boot: the boot menu; chosen gets "normal", "seguranca", "reserva", "reparar" or "apagar". */
+    default void bootMenu(java.util.function.Consumer<String> chosen) {}
+    /** Shield Boot: asks before erasing everything (the system has not started: no password). */
+    default void bootReset() {}
 
     void openProgram(String path);
     void usbChanged(boolean attached, String[] device);

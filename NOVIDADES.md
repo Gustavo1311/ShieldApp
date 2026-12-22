@@ -5,6 +5,13 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Sistema: novo carregador de inicialização Shield Boot. Ao ligar, mostra qual núcleo vai iniciar (o do pacote, com a assinatura conferida, ou a reserva do app e o motivo); toque e segure para abrir o menu: iniciar normalmente, modo de segurança (só o que veio com o sistema, até reiniciar), núcleo de reserva do app e recuperação (reparar o sistema mantendo contas, arquivos e cofre, ou apagar tudo)
+- Sistema: a inicialização agora é animada, com a logo e o nome do Shield OS em fundo preto, também ao reiniciar
+- Sistema: as notificações aparecem no topo da tela por alguns segundos, mesmo com o app aberto; ao abrir o painel elas ficam só na lista. Arraste uma notificação para o lado para apagá-la; as fixas voltam ao lugar
+- Sistema: com o tema escuro desligado, o painel e as notificações ficam claros, com textos pretos
+- Véu: Ajustes > Geral > Tema abre "Tema do navegador" no centro, com círculos que ficam azuis: Claro, Escuro ou Manter tema do sistema
+- Véu: a notificação do Tor mostra a porcentagem até conectar, também no topo da tela
+- Véu: a tela Rede Tor explica no topo: "Ativar a rede tor para navegar em segurança."
 - Véu: o Tor agora vem desligado, e os sites veem o seu endereço IP. Ative em Ajustes > Rede Tor > Ativar tor. As abas anônimas continuam sempre pelo Tor
 - Véu: Ativar tor conecta na hora e mostra as opções do Tor; uma notificação fixa no painel diz "Conectando à rede tor" ou "Conectado à rede tor". Se o Tor falhar, nada passa para a conexão direta
 - Véu: Ajustes > Geral > Tema: claro, com textos pretos, escuro, cinza com textos brancos, ou igual ao sistema. Vale para todo o navegador, também para o histórico da barra de pesquisa
@@ -12,6 +19,13 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 - Véu: novas descrições das opções de Ativar javascript
 - Véu: trocar o país de saída ou as pontes vale para todas as abas, e fechar o Véu encerra o Tor
 ### en
+- System: new boot loader Shield Boot. At start it shows which kernel will start (the one of the package, with its signature checked, or the backup in the app and why); touch and hold to open the menu: start normally, safe mode (only what came with the system, until restarting), backup kernel of the app and recovery (repair the system keeping accounts, files and the vault, or erase everything)
+- System: starting is now animated, with the logo and the name of Shield OS on black, also when restarting
+- System: notifications show at the top of the screen for a few seconds, even with the app open; opening the panel leaves them only in the list. Drag a notification to the side to clear it; the ones that stay come back
+- System: with the dark theme off, the panel and the notifications are light, with black text
+- Véu: Settings > General > Theme opens "Browser theme" in the center, with circles that turn blue: Light, Dark or Keep the system theme
+- Véu: the Tor notification shows the percentage until connected, also at the top of the screen
+- Véu: the Tor network screen explains at the top: "Turn on the tor network to browse safely."
 - Véu: Tor is now off by default, and sites see your IP address. Turn it on in Settings > Tor network > Turn on Tor. Anonymous tabs still always use Tor
 - Véu: Turn on Tor connects at once and shows the Tor options; a notification that stays in the panel says "Connecting to the Tor network" or "Connected to the Tor network". If Tor fails, nothing goes to the direct connection
 - Véu: Settings > General > Theme: light, with black text, dark, gray with white text, or the same as the system. It covers the whole browser, the history of the search bar included
