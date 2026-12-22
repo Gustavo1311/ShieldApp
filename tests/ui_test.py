@@ -178,14 +178,14 @@ def boot_animation(name):
 
 def yellow_row(px, w, h):
     """A thin yellow bar (FFC107) across the top quarter of the screen: Véu loading."""
-    for y in range(0, h // 4, 2):
+    for y in range(h // 20, h // 4, 2):  # under the status bar (its orange location icon)
         row = y * w * 4
         run = 0
         for x in range(0, w, 6):
             i = row + x * 4
             r, g, b = px[i], px[i + 1], px[i + 2]
             run = run + 1 if r > 230 and 160 < g < 220 and b < 60 else 0
-            if run * 6 > w // 8:
+            if run * 6 > w // 40:  # the bar starts short (5 %: connecting)
                 return True
     return False
 
