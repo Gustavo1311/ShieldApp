@@ -137,8 +137,15 @@ def boot_animation(name):
         if any(match(n, "Deslize para cima para desbloquear") for n in ns):
             break
         if any(match(n, "Shield OS") for n in ns) and not any(match(n, "Shield Boot 1.0") for n in ns):
-            shot(name)
-            texts = [n.get("text") for n in ns if n.get("text")]
+            time.sleep(0.8)  # the logo and the name fade in
+            pic = adb("exec-out", "screencap", "-p")
+            after = nodes()  # still the start after the picture (not the old process going away)
+            if not any(match(n, "Shield OS") for n in after):
+                continue
+            global count
+            count += 1
+            open(f"{shots}/{count:02d}-{name}.png", "wb").write(pic)
+            texts = [n.get("text") for n in ns + after if n.get("text")]
             need(all(t == "Shield OS" for t in texts), f"the start shows text besides the name: {texts}")
             return
         time.sleep(0.2)
@@ -1930,10 +1937,18 @@ need(abs(lead[0] - 540) < 60, f"the line of Rede Tor is not centered: {lead}")
 need(not on_screen("Pontes: desligadas"), "the Tor options only show with Tor on")
 shot("veu-ajustes-tor-desligado")
 tap("Ativar tor")
+# at the top: how far it is while connecting; with Tor already running (the anonymous tabs) it says connected at once
+end, seen = time.time() + 20, None
+while time.time() < end and not seen:
+    for n in nodes():
+        t = n.get("text") or ""
+        if t.startswith("Conectando à rede tor · ") or t == "Conectado à rede tor":
+            seen = t
+    time.sleep(0.3)
+need(seen, "no banner at the top when Tor turned on")
+need(seen == "Conectado à rede tor" or re.search(r" · \d+%$", seen), f"no percentage: {seen}")
+shot("veu-tor-aviso-topo")
 find("Pontes: desligadas")
-going = starting("Conectando à rede tor · ", 30)  # at the top, with how far it is
-need(re.search(r" · \d+%$", going.get("text") or going.get("content-desc") or ""), f"no percentage: {going.attrib}")
-shot("veu-tor-aviso-conectando")
 shot("veu-ajustes-tor-conectando")
 find("Estado: Conectado ao Tor", 180)
 shot("veu-ajustes-tor")
