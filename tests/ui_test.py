@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Goes through the Shield OS interface on an Android emulator and saves screenshots.
 Usage: ui_test.py <app-debug.apk> <shieldos.zip> <screenshot folder> <app-release.apk>"""
-import json, os, re, subprocess, sys, time, urllib.request, zipfile
+import json, os, re, struct, subprocess, sys, time, urllib.request, zipfile
 import imageio_ffmpeg
 import xml.etree.ElementTree as ET
 
@@ -129,6 +129,17 @@ def tap_last(t, timeout=25):
     tap_node([n for n in nodes() if match(n, t)][-1])
 
 
+def lit():
+    """True when the screen has something drawn (not all black)."""
+    raw = adb("exec-out", "screencap")
+    if len(raw) < 16:
+        return False
+    w, h = struct.unpack_from("<II", raw)
+    px = raw[len(raw) - w * h * 4:]
+    r, g = px[0::4], px[1::4]
+    return len(r) - r.count(0) + len(g) - g.count(0) > 4000
+
+
 def boot_animation(name):
     """The start: the logo and the name on black, with no text, until the lock screen."""
     end = time.time() + 90
@@ -137,18 +148,21 @@ def boot_animation(name):
         if any(match(n, "Deslize para cima para desbloquear") for n in ns):
             break
         if any(match(n, "Shield OS") for n in ns) and not any(match(n, "Shield Boot 1.0") for n in ns):
-            time.sleep(0.8)  # the logo and the name fade in
+            if not lit():  # the old process going away leaves the screen black
+                continue
             pic = adb("exec-out", "screencap", "-p")
-            after = nodes()  # still the start after the picture (not the old process going away)
-            if not any(match(n, "Shield OS") for n in after):
+            after = nodes()  # the picture came between the start and the start (or the lock screen)
+            if any(match(n, "Shield Boot 1.0") for n in after):
+                continue
+            if not any(match(n, "Shield OS") or match(n, "Deslize para cima para desbloquear") for n in after):
                 continue
             global count
             count += 1
             open(f"{shots}/{count:02d}-{name}.png", "wb").write(pic)
-            texts = [n.get("text") for n in ns + after if n.get("text")]
+            texts = [n.get("text") for n in ns if n.get("text")]
             need(all(t == "Shield OS" for t in texts), f"the start shows text besides the name: {texts}")
             return
-        time.sleep(0.2)
+        time.sleep(0.1)
     need(False, "the start did not show the logo and the name")
 
 
