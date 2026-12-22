@@ -2382,6 +2382,16 @@ def restart(*extra):
     launch("--ez", "ui_test", "true", *extra)
 
 
+def in_menu(name, word):
+    """Searches the menu (all its pages) for word; True when the app name shows up."""
+    tap(MENU)
+    write("Buscar aplicativos", word)
+    time.sleep(1.5)
+    there = on_screen(name)
+    home()
+    return there
+
+
 def enter():
     """Unlocks with the password: the fingerprint went away with the PIN of the phone (locksettings clear above)."""
     find("Deslize para cima para desbloquear", 90)
@@ -2412,9 +2422,10 @@ boot_animation("boot-animation-safe")
 enter()
 tap(MENU)
 find("Calculadora")
-need(not on_screen("Teste de fora"), "safe mode shows an app installed from outside")
+need(not on_screen("contador"), "safe mode shows a program the person installed")
 shot("safe-mode-menu")
 home()
+need(not in_menu("Teste de fora", "fora"), "safe mode shows an app installed from outside")
 tap(BAR)
 find("Notificação: Modo de segurança: só o que veio com o sistema. Reinicie para sair.")
 shot("safe-mode-notification")
@@ -2436,9 +2447,7 @@ adb("logcat", "-c")
 restart()
 boot_animation("boot-animation")
 enter()
-tap(MENU)
-find("Teste de fora")  # a normal start again: all of it
-home()
+need(in_menu("Teste de fora", "fora"), "after a normal start the app installed from outside is missing")  # all of it again
 tap(BAR)
 time.sleep(1)
 need(not on_screen("Notificação: Modo de segurança: só o que veio com o sistema. Reinicie para sair."), "safe mode stayed after restarting")
