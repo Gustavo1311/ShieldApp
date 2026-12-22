@@ -2383,10 +2383,10 @@ def restart(*extra):
 
 
 def enter():
+    """Unlocks with the password: the fingerprint went away with the PIN of the phone (locksettings clear above)."""
     find("Deslize para cima para desbloquear", 90)
-    swipe(500, 1500, 500, 600)
-    finger()
-    find(MENU)
+    unlock("segredo1")
+    find(MENU, 30)
 
 
 OUTSIDE = f"{DATA}/rootfs/usr/share/applications/teste-fora.app"
