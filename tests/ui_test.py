@@ -2620,7 +2620,7 @@ for i in range(2):  # the interface breaks while starting, twice
     need(gone(), "the test start that breaks did not end the app")
 restart()
 text_with("não conseguiu iniciar 2 vezes seguidas", 90)
-for t in ("Tentar iniciar normalmente", "Modo de segurança", "Núcleo de reserva", "Reparar o sistema"):
+for t in ("Tentar iniciar normalmente", "Modo de segurança", "Núcleo de reserva (do APK)", "Reparar o sistema"):
     need(on_screen(t), f"'{t}' is not in the automatic recovery")
 shot("recuperacao-automatica")
 tap("Tentar iniciar normalmente")
