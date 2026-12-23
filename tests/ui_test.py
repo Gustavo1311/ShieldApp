@@ -81,7 +81,8 @@ def logs():
     lines = log.splitlines()
     # only the processes of the app count: the uiautomator that reads the screen for this test can fall on its own
     bad = [l for i, l in enumerate(lines)
-           if ("FATAL EXCEPTION" in l and any(f"Process: {PKG}" in x for x in lines[i + 1:i + 4]))
+           if ("FATAL EXCEPTION" in l and any(f"Process: {PKG}" in x for x in lines[i + 1:i + 4])
+               and not any("boot_fail (teste)" in x for x in lines[i + 1:i + 5]))  # the crash the recovery test asks for
            or ("Fatal signal" in l and PKG in l) or ("ANR in " + PKG) in l]
     if bad:
         i = log.find(bad[0])
