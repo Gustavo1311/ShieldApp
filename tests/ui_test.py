@@ -2538,32 +2538,43 @@ adb("shell", f"rm {OUTSIDE}", check=True)
 step("Shield Boot: restarting goes back to normal, with the kernel of the package")
 
 # ---------- the side buttons, the forced restart, recovery by itself and the memory of each app ----------
+side_at = {}  # where each side button is (the panel always opens in the same place)
+side_touched = 0.0  # when the panel was last touched: it goes away by itself 5 s later
+
+
+def side_open():
+    global side_touched
+    swipe(x1 + 4, (y1 + y2) // 2, x1 + 450, (y1 + y2) // 2)
+    side_touched = time.time()
+    time.sleep(0.4)
+
+
 def side_tap(t):
-    """Taps a side button, opening the panel again when it already went away (it waits 5 s for a touch, and the
-    checks between two taps can take longer)."""
-    for _ in range(3):
-        n = next((n for n in nodes() if match(n, t)), None)
-        if n is not None:
-            bx1, by1, bx2, by2 = map(int, re.findall(r"\d+", n.get("bounds")))
-            adb("shell", "input", "tap", str((bx1 + bx2) // 2), str((by1 + by2) // 2))
-            time.sleep(0.6)
-            return
-        swipe(x1 + 4, (y1 + y2) // 2, x1 + 450, (y1 + y2) // 2)
-        time.sleep(0.5)
-    need(False, f"the side button {t!r} did not appear")
+    """Taps a side button where it was seen. A look at the screen can take longer than the 5 s the panel waits, so
+    near the end of them it waits for the panel to go away and opens it again (not on top of an open panel: the
+    drag would start on one of its buttons)."""
+    global side_touched
+    if time.time() - side_touched > 3:
+        time.sleep(max(0.0, side_touched + 5.8 - time.time()))
+        side_open()
+    adb("shell", "input", "tap", str(side_at[t][0]), str(side_at[t][1]))
+    side_touched = time.time()
+    time.sleep(0.6)
 
 
 grip = find("Botões do aparelho")
 x1, y1, x2, y2 = map(int, re.findall(r"\d+", grip.get("bounds")))
-swipe(x1 + 4, (y1 + y2) // 2, x1 + 450, (y1 + y2) // 2)
-seen = []
-for _ in range(3):  # all four in one look at the screen (each look takes a while, the panel waits 5 s)
-    now = nodes()
-    seen = [t for t in ("Energia", "Volume +", "Volume −", "Recuperação") if any(match(n, t) for n in now)]
-    if len(seen) == 4:
+for _ in range(3):  # all four in one look at the screen (each look takes a while)
+    side_open()
+    for n in nodes():
+        for t in ("Energia", "Volume +", "Volume −", "Recuperação"):
+            if match(n, t):
+                bx1, by1, bx2, by2 = map(int, re.findall(r"\d+", n.get("bounds")))
+                side_at[t] = ((bx1 + bx2) // 2, (by1 + by2) // 2)
+    if len(side_at) == 4:
         break
-    swipe(x1 + 4, (y1 + y2) // 2, x1 + 450, (y1 + y2) // 2)
-need(len(seen) == 4, f"dragging the bar showed {seen}, not the four buttons")
+    time.sleep(6)  # closed again: open it anew
+need(len(side_at) == 4, f"dragging the bar showed {sorted(side_at)}, not the four buttons")
 shot("botoes-laterais")
 adb("shell", "cmd", "media_session", "volume", "--stream", "3", "--set", "5")  # in the middle: + can go up
 v0 = music_volume()
@@ -2587,10 +2598,9 @@ boot_animation("reinicio-forcado")
 enter()
 step("side buttons: volume + and − held for 4 seconds restart at once")
 
-grip = find("Botões do aparelho")
-x1, y1, x2, y2 = map(int, re.findall(r"\d+", grip.get("bounds")))
-swipe(x1 + 4, (y1 + y2) // 2, x1 + 450, (y1 + y2) // 2)
-tap("Recuperação")
+find("Botões do aparelho")
+side_touched = 0.0  # restarted since: the panel is closed
+side_tap("Recuperação")
 find("Reiniciar no modo de recuperação?")
 shot("recuperacao-pergunta")
 tap("Reiniciar")
