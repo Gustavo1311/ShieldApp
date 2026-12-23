@@ -2142,6 +2142,8 @@ need(not shown(LONG), "scrolling down did not hide the search bar")
 shot("veu-barra-escondida")
 swipe(540, 800, 540, 1500)
 time.sleep(1.5)
+if not shown(LONG):
+    shot("veu-barra-nao-voltou")  # what the page shows, to tell a bar that stayed folded from a page that did not move
 need(shown(LONG), "scrolling up did not bring the search bar back")
 shot("veu-barra-de-volta")
 tap("Menu")
