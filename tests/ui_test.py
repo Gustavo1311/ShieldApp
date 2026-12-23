@@ -2614,6 +2614,9 @@ step("side buttons: Recuperação restarts straight into the recovery of Shield 
 
 for i in range(2):  # the interface breaks while starting, twice
     restart("--ez", "boot_fail", "true")
+    up = time.time() + 30  # right after "am start" there is no process yet: that is not the crash
+    while time.time() < up and not adb("shell", "pidof", PKG).strip():
+        time.sleep(0.3)
     need(gone(), "the test start that breaks did not end the app")
 restart()
 text_with("não conseguiu iniciar 2 vezes seguidas", 90)
