@@ -2565,12 +2565,14 @@ for _ in range(3):  # all four in one look at the screen (each look takes a whil
     swipe(x1 + 4, (y1 + y2) // 2, x1 + 450, (y1 + y2) // 2)
 need(len(seen) == 4, f"dragging the bar showed {seen}, not the four buttons")
 shot("botoes-laterais")
+adb("shell", "cmd", "media_session", "volume", "--stream", "3", "--set", "5")  # in the middle: + can go up
 v0 = music_volume()
 side_tap("Volume +")
-need(descs("Volume: "), "volume + did not show the level")
+shot("botoes-volume")  # right away: the level shows for 2 s, a look at the screen can take longer here
+level = descs("Volume: ")
 v1 = music_volume()
-need(v0 < 0 or v1 == v0 + 1 or v1 == v0, f"volume + did not change the volume ({v0} -> {v1})")
-shot("botoes-volume")
+need(v0 < 0 or v1 == v0 + 1 or (v0 >= 15 and v1 == v0), f"volume + did not change the volume ({v0} -> {v1})")
+print("       level seen:", bool(level))
 side_tap("Volume −")
 side_tap("Energia")
 find("Deslize para cima para desbloquear", 20)
