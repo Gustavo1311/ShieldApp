@@ -2538,18 +2538,6 @@ adb("shell", f"rm {OUTSIDE}", check=True)
 step("Shield Boot: restarting goes back to normal, with the kernel of the package")
 
 # ---------- the side buttons, the forced restart, recovery by itself and the memory of each app ----------
-grip = find("Botões do aparelho")
-x1, y1, x2, y2 = map(int, re.findall(r"\d+", grip.get("bounds")))
-swipe(x1 + 4, (y1 + y2) // 2, x1 + 450, (y1 + y2) // 2)
-for t in ("Energia", "Volume +", "Volume −", "Recuperação"):
-    find(t, 5)
-shot("botoes-laterais")
-v0 = music_volume()
-tap("Volume +")
-need(descs("Volume: "), "volume + did not show the level")
-v1 = music_volume()
-need(v0 < 0 or v1 == v0 + 1 or v1 == v0, f"volume + did not change the volume ({v0} -> {v1})")
-shot("botoes-volume")
 def side_tap(t):
     """Taps a side button, opening the panel again when it already went away (it waits 5 s for a touch, and the
     checks between two taps can take longer)."""
@@ -2565,6 +2553,24 @@ def side_tap(t):
     need(False, f"the side button {t!r} did not appear")
 
 
+grip = find("Botões do aparelho")
+x1, y1, x2, y2 = map(int, re.findall(r"\d+", grip.get("bounds")))
+swipe(x1 + 4, (y1 + y2) // 2, x1 + 450, (y1 + y2) // 2)
+seen = []
+for _ in range(3):  # all four in one look at the screen (each look takes a while, the panel waits 5 s)
+    now = nodes()
+    seen = [t for t in ("Energia", "Volume +", "Volume −", "Recuperação") if any(match(n, t) for n in now)]
+    if len(seen) == 4:
+        break
+    swipe(x1 + 4, (y1 + y2) // 2, x1 + 450, (y1 + y2) // 2)
+need(len(seen) == 4, f"dragging the bar showed {seen}, not the four buttons")
+shot("botoes-laterais")
+v0 = music_volume()
+side_tap("Volume +")
+need(descs("Volume: "), "volume + did not show the level")
+v1 = music_volume()
+need(v0 < 0 or v1 == v0 + 1 or v1 == v0, f"volume + did not change the volume ({v0} -> {v1})")
+shot("botoes-volume")
 side_tap("Volume −")
 side_tap("Energia")
 find("Deslize para cima para desbloquear", 20)
