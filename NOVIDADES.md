@@ -5,6 +5,26 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Sistema: o menu de inicialização (Shield Boot) ficou em cartões com ícones coloridos, com a logo no topo e o núcleo e o modo no rodapé
+- Sistema: uma barra fina no canto esquerdo da tela simula os botões do aparelho. Arraste-a para a direita: energia (toque bloqueia, segure abre o menu de energia), volume +, volume − e recuperação. Segure volume + e volume − juntos por 4 segundos para forçar o reinício
+- Sistema: se o Shield OS não conseguir iniciar duas vezes seguidas, a próxima partida abre sozinha a Recuperação do Shield Boot, com o motivo e as opções iniciar normalmente, modo de segurança e núcleo de reserva. A tela de erro do núcleo ganhou o botão Recuperação
+- Sistema: "Atualizar agora" pede a senha e instala na hora, sem abrir o Centro de atualização; uma notificação fixa mostra a instalação e, com partes novas do sistema, o Shield OS pergunta se quer reiniciar. Tocar em "Atualizações disponíveis" abre o aviso com as novidades
+- Monitor: mostra quanto o Shield OS usa de memória e a lista "Por aplicativo", do maior para o menor: o Tor e os programas Java medidos pelo Android, e as janelas (como cada aba do Véu) estimadas
+- Véu: num site, a barra de pesquisa some ao rolar a página para baixo e volta ao rolar para cima
+- Véu: enquanto o site carrega, uma barra amarela fina embaixo da barra de pesquisa mostra o andamento, no lugar do texto "Carregando"; o botão de recarregar vira um X para parar
+- Véu: o JavaScript sem restrição agora tem fetch, XMLHttpRequest, cookies e localStorage (guardado por site; nas abas anônimas, só até fechar a aba; Apagar histórico apaga), async/await e módulos (import e export). É a primeira etapa para sites como Instagram e Facebook, que ainda podem não funcionar
+### en
+- System: the boot menu (Shield Boot) now uses cards with colored icons, with the logo at the top and the kernel and mode at the bottom
+- System: a thin bar on the left edge of the screen stands in for the device buttons. Drag it to the right: power (tap locks, hold opens the power menu), volume +, volume − and recovery. Hold volume + and volume − together for 4 seconds to force a restart
+- System: if Shield OS cannot start twice in a row, the next start opens the Shield Boot recovery by itself, with the reason and the options start normally, safe mode and backup kernel. The kernel error screen got a Recovery button
+- System: "Update now" asks for the password and installs at once, without opening the Update Center; a notification that stays shows the install and, with new system parts, Shield OS asks whether to restart. Tapping "Updates available" opens the message with the news
+- Monitor: shows how much memory Shield OS uses and the list "By app", largest first: Tor and Java programs measured by Android, and the windows (like each Véu tab) estimated
+- Véu: on a site, the search bar hides while scrolling down and comes back when scrolling up
+- Véu: while a site loads, a thin yellow bar under the search bar shows the progress, instead of the text "Loading"; the reload button becomes an X to stop
+- Véu: unrestricted JavaScript now has fetch, XMLHttpRequest, cookies and localStorage (kept per site; in anonymous tabs only until the tab closes; Delete history erases it), async/await and modules (import and export). It is the first step for sites like Instagram and Facebook, which may still not work
+
+## build-250
+### pt
 - Sistema: novo carregador de inicialização Shield Boot. Ao ligar, mostra qual núcleo vai iniciar (o do pacote, com a assinatura conferida, ou a reserva do app e o motivo); toque e segure para abrir o menu: iniciar normalmente, modo de segurança (só o que veio com o sistema, até reiniciar), núcleo de reserva do app e recuperação (reparar o sistema mantendo contas, arquivos e cofre, ou apagar tudo)
 - Sistema: a inicialização agora é animada, com a logo e o nome do Shield OS em fundo preto, também ao reiniciar
 - Sistema: as notificações aparecem no topo da tela por alguns segundos, mesmo com o app aberto; ao abrir o painel elas ficam só na lista. Arraste uma notificação para o lado para apagá-la; as fixas voltam ao lugar

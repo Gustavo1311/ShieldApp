@@ -41,6 +41,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -294,6 +296,51 @@ public final class Hal {
         }
 
         @Override public void onServiceDisconnected(ComponentName n) {}
+    }
+
+    /** The memory of each process of Shield App, as Android counts it (PSS, in bytes): {the app (kernel, interface
+     * and native programs), Tor (-1: not running), then each Java program}. Slow: not on the screen thread. */
+    public static long[] memory() {
+        List<Long> out = new ArrayList<>();
+        out.add(android.os.Debug.getPss() * 1024);
+        long tor = -1;
+        android.app.ActivityManager am = (android.app.ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
+        List<android.app.ActivityManager.RunningAppProcessInfo> running = am == null ? null : am.getRunningAppProcesses();
+        if (running != null)
+            for (android.app.ActivityManager.RunningAppProcessInfo p : running)
+                if (p.processName.endsWith(":tor")) tor = pss(am, p.pid);
+        out.add(tor);
+        List<Isolated> now;
+        synchronized (programs) {
+            now = new ArrayList<>(programs.values());
+        }
+        for (Isolated c : now) {
+            if (c.binder == null) continue;
+            android.os.Parcel data = android.os.Parcel.obtain(), reply = android.os.Parcel.obtain();
+            try {
+                if (c.binder.transact(IBinder.FIRST_CALL_TRANSACTION + 1, data, reply, 0)) out.add(reply.readLong());
+            } catch (android.os.RemoteException | RuntimeException e) {
+                // gone meanwhile
+            } finally {
+                data.recycle();
+                reply.recycle();
+            }
+        }
+        long[] a = new long[out.size()];
+        for (int i = 0; i < a.length; i++) a[i] = out.get(i);
+        return a;
+    }
+
+    /** PSS of another process of this app: its own numbers in /proc, or Android's (slower, and kept for a while). */
+    private static long pss(android.app.ActivityManager am, int pid) {
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader("/proc/" + pid + "/smaps_rollup"))) {
+            for (String l; (l = r.readLine()) != null; )
+                if (l.startsWith("Pss:")) return Long.parseLong(l.replaceAll("[^0-9]", "")) * 1024;
+        } catch (IOException | NumberFormatException e) {
+            // an older kernel
+        }
+        android.os.Debug.MemoryInfo[] m = am.getProcessMemoryInfo(new int[] {pid});
+        return m.length == 0 ? -1 : m[0].getTotalPss() * 1024L;
     }
 
     /** Opens an isolated process and gives it the connection. Answers its number, to be used in javaStop. */
