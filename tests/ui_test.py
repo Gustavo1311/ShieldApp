@@ -2227,110 +2227,6 @@ need(not on_screen("Aba anônima: pesquisar ou digitar endereço"), "back in the
 home()
 step("Véu: tab manager with previews, the floating + button, X, anonymous tabs and Close all tabs")
 
-# ---------- Shield Backup ----------
-NOTE = "/home/ana/Documentos/nota-do-backup.txt"
-open("/tmp/nota.txt", "w").write("segredo-do-backup-8x\n")
-put("/tmp/nota.txt", f"{DATA}/rootfs{NOTE}")
-
-
-def typed(field, s):
-    """Types a text with symbols (a key of the backup): quoted for the shell of the phone."""
-    tap(field)
-    adb("shell", "input", "text", "'" + s + "'")
-    time.sleep(0.4)
-
-
-app("Shield Backup")
-find("Bem-vindo ao Shield Backup", 40)
-shot("backup-boas-vindas")
-tap("Começar")
-find("Escolha a conta")
-shot("backup-conta")
-tap("ana")
-seen_count = None
-end = time.time() + 30
-while time.time() < end and not seen_count:
-    seen_count = next((n for n in nodes() if (n.get("text") or "").endswith("arquivos encontrados…")), None)
-    if not seen_count and on_screen("Restaurar dados"): break
-if seen_count: shot("backup-procurando")
-find("Restaurar dados", 300)
-shot("backup-inicio")
-tap("Fazer backup")
-find("O que vai no backup", 300)
-for item in ("Galeria", "Arquivos", "Ajustes do sistema"):
-    find(item)
-need(on_screen("Véu") or scroll("Véu") is None, "Véu is not in the list")
-shot("backup-lista")
-swipe(540, 900, 540, 1700)
-tap("Galeria")
-find("Usar no backup", 30)
-shot("backup-galeria-escolher")
-tap("Usar no backup")
-find("O que vai no backup", 30)
-scroll("Véu")
-tap("Véu")
-find("Favoritos", 20)
-find("Torrents")
-shot("backup-veu-lista")
-tap("Pronto")
-find("O que vai no backup")
-key_text = ""
-for attempt in range(6):  # "%s" means a space to "input text": a key with % is skipped
-    scroll("Cerca de")
-    tap_last("Fazer backup")
-    find("Sua chave de segurança", 30)
-    k = find("Chave de segurança")
-    key_text = re.sub(r"\s+", "", k.get("text") or "")
-    need(len(key_text) == 20 and sum(ch in "!#$%&*+-=?@^_~" for ch in key_text) >= 4, f"the key is not 20 letters and symbols: {key_text!r}")
-    if "%" not in key_text: break
-    tap("Cancelar")
-shot("backup-chave")
-tap("Anotei a chave")
-find("Confirme a chave")
-typed("4 últimos caracteres", "ABCD" if key_text[-4:] != "ABCD" else "EFGH")
-tap("Confirmar")
-find("Não confere")
-tap("Ver a chave")
-tap("Anotei a chave")
-typed("4 últimos caracteres", key_text[-4:])
-tap("Confirmar")
-end = time.time() + 30
-while time.time() < end and not any((n.get("text") or "").startswith("Copiando") for n in nodes()):
-    if on_screen("Backup salvo"): break
-    time.sleep(0.3)
-shot("backup-copiando")
-find("Backup salvo", 600)
-shot("backup-salvo")
-sbk = adb("shell", f"ls {DATA}/rootfs/home/ana/Backup/").decode().split()
-sbk = [f for f in sbk if f.startswith("backup-ana-") and f.endswith(".sbk")]
-need(sbk, "no backup-ana-*.sbk in ~/Backup")
-need(b"segredo-do-backup-8x" not in adb("shell", f"cat {DATA}/rootfs/home/ana/Backup/{sbk[0]}"), "the backup has the text of a file in clear")
-step("Shield Backup: welcome, account, search, the list with icons, choosing in the Gallery, the Véu checklist, the key and the encrypted file")
-
-adb("shell", f"rm {DATA}/rootfs{NOTE}")
-tap("Concluir")
-tap("Restaurar dados")
-tap(sbk[0], 30)
-find("Chave de segurança")
-typed("Chave", "AAAAA BBBBB CCCCC DDDDD")
-tap("Abrir")
-find("Chave incorreta ou arquivo danificado", 120)
-shot("backup-chave-errada")
-need(not exists(NOTE, 2), "a wrong key wrote something")
-tap("Tentar de novo")
-typed("Chave", key_text[:10] + " " + key_text[10:])
-tap("Abrir")
-find("O que restaurar", 120)
-shot("backup-restaurar-lista")
-tap_last("Restaurar")
-find("Restaurar agora?")
-tap("Restaurar")
-find("Dados restaurados", 600)
-shot("backup-restaurado")
-need(exists(NOTE), "the file did not come back")
-need(b"segredo-do-backup-8x" in adb("shell", f"cat {DATA}/rootfs{NOTE}"), "the file came back changed")
-home()
-step("Shield Backup: a wrong key writes nothing; restoring brings back the deleted file")
 
 app("Terminal")
 term("mkdir -p ~/um-nome-de-pasta-bem-comprido-mesmo; clear; ls ~", 3)
@@ -2673,6 +2569,111 @@ find("Do pacote shield-kernel")  # the package again: the backup chosen once is 
 home()
 adb("shell", f"rm {OUTSIDE}", check=True)
 step("Shield Boot: restarting goes back to normal, with the kernel of the package")
+
+# ---------- Shield Backup (after a restart: the command comes with the kernel package, which applies then) ----------
+NOTE = "/home/ana/Documentos/nota-do-backup.txt"
+open("/tmp/nota.txt", "w").write("segredo-do-backup-8x\n")
+put("/tmp/nota.txt", f"{DATA}/rootfs{NOTE}")
+
+
+def typed(field, s):
+    """Types a text with symbols (a key of the backup): quoted for the shell of the phone."""
+    tap(field)
+    adb("shell", "input", "text", "'" + s + "'")
+    time.sleep(0.4)
+
+
+app("Shield Backup")
+find("Bem-vindo ao Shield Backup", 40)
+shot("backup-boas-vindas")
+tap("Começar")
+find("Escolha a conta")
+shot("backup-conta")
+tap("ana")
+seen_count = None
+end = time.time() + 30
+while time.time() < end and not seen_count:
+    seen_count = next((n for n in nodes() if (n.get("text") or "").endswith("arquivos encontrados…")), None)
+    if not seen_count and on_screen("Restaurar dados"): break
+if seen_count: shot("backup-procurando")
+find("Restaurar dados", 300)
+shot("backup-inicio")
+tap("Fazer backup")
+find("O que vai no backup", 300)
+for item in ("Galeria", "Arquivos", "Ajustes do sistema"):
+    find(item)
+need(on_screen("Véu") or scroll("Véu") is None, "Véu is not in the list")
+shot("backup-lista")
+swipe(540, 900, 540, 1700)
+tap("Galeria")
+find("Usar no backup", 30)
+shot("backup-galeria-escolher")
+tap("Usar no backup")
+find("O que vai no backup", 30)
+scroll("Véu")
+tap("Véu")
+find("Favoritos", 20)
+find("Torrents")
+shot("backup-veu-lista")
+tap("Pronto")
+find("O que vai no backup")
+key_text = ""
+for attempt in range(6):  # "%s" means a space to "input text": a key with % is skipped
+    scroll("Cerca de")
+    tap_last("Fazer backup")
+    find("Sua chave de segurança", 30)
+    k = find("Chave de segurança")
+    key_text = re.sub(r"\s+", "", k.get("text") or "")
+    need(len(key_text) == 20 and sum(ch in "!#$%&*+-=?@^_~" for ch in key_text) >= 4, f"the key is not 20 letters and symbols: {key_text!r}")
+    if "%" not in key_text: break
+    tap("Cancelar")
+shot("backup-chave")
+tap("Anotei a chave")
+find("Confirme a chave")
+typed("4 últimos caracteres", "ABCD" if key_text[-4:] != "ABCD" else "EFGH")
+tap("Confirmar")
+find("Não confere")
+tap("Ver a chave")
+tap("Anotei a chave")
+typed("4 últimos caracteres", key_text[-4:])
+tap("Confirmar")
+end = time.time() + 30
+while time.time() < end and not any((n.get("text") or "").startswith("Copiando") for n in nodes()):
+    if on_screen("Backup salvo"): break
+    time.sleep(0.3)
+shot("backup-copiando")
+find("Backup salvo", 600)
+shot("backup-salvo")
+sbk = adb("shell", f"ls {DATA}/rootfs/home/ana/Backup/").decode().split()
+sbk = [f for f in sbk if f.startswith("backup-ana-") and f.endswith(".sbk")]
+need(sbk, "no backup-ana-*.sbk in ~/Backup")
+need(b"segredo-do-backup-8x" not in adb("shell", f"cat {DATA}/rootfs/home/ana/Backup/{sbk[0]}"), "the backup has the text of a file in clear")
+step("Shield Backup: welcome, account, search, the list with icons, choosing in the Gallery, the Véu checklist, the key and the encrypted file")
+
+adb("shell", f"rm {DATA}/rootfs{NOTE}")
+tap("Concluir")
+tap("Restaurar dados")
+tap(sbk[0], 30)
+find("Chave de segurança")
+typed("Chave", "AAAAA BBBBB CCCCC DDDDD")
+tap("Abrir")
+find("Chave incorreta ou arquivo danificado", 120)
+shot("backup-chave-errada")
+need(not exists(NOTE, 2), "a wrong key wrote something")
+tap("Tentar de novo")
+typed("Chave", key_text[:10] + " " + key_text[10:])
+tap("Abrir")
+find("O que restaurar", 120)
+shot("backup-restaurar-lista")
+tap_last("Restaurar")
+find("Restaurar agora?")
+tap("Restaurar")
+find("Dados restaurados", 600)
+shot("backup-restaurado")
+need(exists(NOTE), "the file did not come back")
+need(b"segredo-do-backup-8x" in adb("shell", f"cat {DATA}/rootfs{NOTE}"), "the file came back changed")
+home()
+step("Shield Backup: a wrong key writes nothing; restoring brings back the deleted file")
 
 # ---------- the side buttons, the forced restart, recovery by itself and the memory of each app ----------
 side_at = {}  # where each side button is (the panel always opens in the same place)
