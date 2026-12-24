@@ -2583,6 +2583,12 @@ def typed(field, s):
     time.sleep(0.4)
 
 
+# what the system has for the backup command: its file in /bin and the kernel (with the native commands) in use
+print("diag /bin/backup:", adb("shell", f"ls -la {DATA}/rootfs/bin/backup; cat {DATA}/rootfs/bin/backup").decode(errors="ignore").strip(), flush=True)
+print("diag shield-kernel installed:", installed_version("shield-kernel"), flush=True)
+print("diag cache:", adb("shell", f"ls {DATA}/rootfs/var/cache/spi/ | grep -i kernel").decode(errors="ignore").split(), flush=True)
+print("diag kernel libs:", adb("shell", f"ls -la {DATA}/rootfs/usr/lib/native/ 2>&1; ls -la /data/data/{PKG}/files /data/data/{PKG}/files/* 2>&1 | grep -i kernel").decode(errors="ignore"), flush=True)
+print("diag backup in kernel:", adb("shell", f"for f in {DATA}/rootfs/usr/lib/native/shieldkernel-*.so.gz; do echo $f $(zcat $f | grep -c 'backup cifrado'); done").decode(errors="ignore").strip(), flush=True)
 app("Shield Backup")
 find("Bem-vindo ao Shield Backup", 40)
 shot("backup-boas-vindas")
