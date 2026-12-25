@@ -1538,7 +1538,12 @@ tap("Dentista cedo")
 scroll("Apagar evento")
 tap("Apagar evento")
 tap("Apagar")
-find("Nada neste dia")
+# the day may have a holiday (the emulator's date is the real one): what matters is that the event left
+for _ in range(20):
+    if not on_screen("Dentista cedo"):
+        break
+    time.sleep(0.5)
+need(not on_screen("Dentista cedo"), "the deleted event is still on the day")
 home()
 step("calendar: month, holidays, event with reminder in the notifications, week, day, edit and delete")
 
