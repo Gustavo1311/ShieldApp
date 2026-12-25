@@ -2168,13 +2168,19 @@ if w:
     count += 1
     open(f"{shots}/{count:02d}-veu-puxar-para-recarregar.png", "wb").write(png(px, w, h))
 pull.wait()
-seen_bar = False
-end = time.time() + 20
-while time.time() < end and not seen_bar:
+# the reload shows the yellow bar; a page that comes back fast can show it between two reads of the screen, so the
+# ring counts too: it goes away as soon as the reload begins (with nothing coming back it keeps turning for 8 s)
+let_go = time.time()
+seen_bar = ring_left = False
+end = let_go + 20
+while time.time() < end and not seen_bar and not ring_left:
     px, w, h, _ = boot_frame()
     seen_bar = bool(w) and yellow_row(px, w, h)
+    if not seen_bar and time.time() - let_go < 6:
+        ring_left = not on_screen("Solte para recarregar")
     time.sleep(0.1)
-need(seen_bar, "pulling the page down at the top did not reload it (no yellow bar)")
+print("pull:", "yellow bar" if seen_bar else "ring left" if ring_left else "nothing", flush=True)
+need(seen_bar or ring_left, "pulling the page down at the top did not reload it (no yellow bar, the ring kept turning)")
 shot("veu-recarregou")
 end = time.time() + 90
 while time.time() < end and not on_screen(LONG):
