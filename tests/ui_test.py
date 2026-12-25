@@ -1950,19 +1950,12 @@ tap("Usar esta pasta")
 find("Pasta de download: Download")
 key("KEYCODE_BACK")
 scroll("Torrent")
-tap("Torrent")  # always direct, never through Tor: off, and on only after the warning
-find("Ativar torrent")
+tap("Torrent")  # always on and always direct, never through Tor: no switch, the warning comes with the first torrent
 text_with("veem o seu IP")
-tap("Ativar torrent")
-text_with("Os outros participantes do torrent veem o seu IP")
-shot("veu-torrent-aviso")
-tap("Ativar")
 find("Limite de download: Sem limite")
 find("Enviar enquanto baixa")
+need(not on_screen("Ativar torrent"), "Ajustes > Torrent still has Ativar torrent")
 shot("veu-ajustes-torrent")
-tap("Ativar torrent")  # off again
-time.sleep(1)
-need(not on_screen("Enviar enquanto baixa"), "torrent did not turn off")
 key("KEYCODE_BACK")
 for _ in range(3): swipe(540, 900, 540, 1700)
 tap("Pesquisa")
@@ -2122,6 +2115,31 @@ while time.time() < end and on_screen("https://example.com/"):
     time.sleep(1)
 need(not on_screen("https://example.com/"), "the Home button goes back to the home page")
 step("Véu: home page with shortcuts, + adds one, menu, direct mode, Enter opens example.com and the history shows it")
+
+# pictures by themselves: an inline SVG (red), a WebP chosen by srcset (blue) and the green half of a CSS sprite
+here = os.path.dirname(os.path.abspath(__file__))
+put(os.path.join(here, "veu", "imagens.html"), "{}/rootfs/home/ana/Download/veu/imagens.html".format(DATA))
+put(os.path.join(here, "..", "os", "host", "tests", "webp", "blue.webp"), "{}/rootfs/home/ana/Download/veu/azul.webp".format(DATA))
+write("Pesquisar ou digitar endereço", "file:///home/ana/Download/veu/imagens.html")
+key("KEYCODE_ENTER")
+colors = {}
+end = time.time() + 40
+while time.time() < end:
+    px, w, h, _ = boot_frame()
+    colors = {"vermelho": 0, "azul": 0, "verde": 0}
+    for i in range(0, w * h * 4, 4 * 7):
+        r, g, b = px[i], px[i + 1], px[i + 2]
+        if r > 235 and g < 25 and b < 25: colors["vermelho"] += 1
+        elif abs(r - 0x15) < 14 and abs(g - 0x65) < 14 and abs(b - 0xC0) < 14: colors["azul"] += 1
+        elif g > 235 and r < 25 and b < 25: colors["verde"] += 1
+    if min(colors.values()) > 1500:
+        break
+    time.sleep(1)
+shot("veu-imagens-svg-webp-sprite")
+need(min(colors.values()) > 1500, "the pictures of the page did not all show by themselves: {}".format(colors))
+tap("Início")
+find("Pesquisar ou digitar endereço", 20)
+step("Véu: pictures load by themselves: inline SVG, WebP chosen in srcset and a CSS sprite")
 
 # a long page: the yellow bar under the search bar while it loads (no "Carregando"), and the bar that hides while scrolling
 # big (about 530 KB): it takes a few seconds to be laid out, so the bar stays long enough to be seen
@@ -2621,13 +2639,52 @@ for _ in range(6):  # back to the top of the list
 tap("Galeria")
 find("Usar no backup", 30)
 shot("backup-galeria-escolher")
+if on_screen("Selecionar tudo"):  # only with albums in Mídia
+    tap("Selecionar tudo")
+    find("Tirar tudo", 10)
+    shot("backup-galeria-tudo")
+    tap("Tirar tudo")
+    find("Nada escolhido: entra tudo", 10)
+tap("Usar no backup")
+find("O que vai no backup", 30)
+# Arquivos opens on the home screen of the file manager, already choosing (blue frames, Selecionar tudo)
+tap("Arquivos")
+find("Usar no backup", 30)
+find("Documentos")
+need(not on_screen("Lixeira") and not on_screen("Cofre"), "the start of the choice shows what stays out of the backup")
+shot("backup-arquivos-inicio")
+tap("Selecionar tudo")
+find("Tirar tudo", 10)
+text_with(" escolhidos", 10)
+shot("backup-arquivos-tudo")
+tap("Tirar tudo")
+find("Nada escolhido: entra tudo", 10)
+tap("Documentos")  # the folder opens, still choosing
+find("nota-do-backup.txt", 20)
+tap("nota-do-backup.txt")
+find("1 escolhidos", 10)
+shot("backup-arquivos-escolhido")
+key("KEYCODE_BACK")  # up to the start of the choice, then Usar no backup
+find("Documentos", 10)
 tap("Usar no backup")
 find("O que vai no backup", 30)
 scroll("Véu")
 tap("Véu")
+# a list at the bottom with square boxes and the names beside them, Selecionar tudo and Pronto
 find("Favoritos", 20)
 find("Torrents")
+find("Pronto")
 shot("backup-veu-lista")
+tap("Selecionar tudo") if on_screen("Selecionar tudo") else tap("Tirar tudo")
+time.sleep(0.5)
+marked = [n for n in nodes() if (n.get("content-desc") or "").startswith("Marcado: ")]
+unmarked = [n for n in nodes() if (n.get("content-desc") or "").startswith("Desmarcado: ")]
+need(marked or unmarked, "the rows of the list say whether they are checked")
+if not on_screen("Tirar tudo"):
+    tap("Selecionar tudo")
+find("Tirar tudo", 10)
+need(not [n for n in nodes() if (n.get("content-desc") or "").startswith("Desmarcado: ")], "Selecionar tudo checks every row")
+shot("backup-veu-tudo")
 tap("Pronto")
 find("O que vai no backup")
 key_text = ""
