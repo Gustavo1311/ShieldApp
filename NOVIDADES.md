@@ -5,6 +5,24 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Shield Backup: aplicativo novo que copia os arquivos, os dados dos aplicativos e os ajustes do sistema de uma conta para um arquivo cifrado na pasta Backup. Na primeira vez, mostra as boas-vindas, pede a conta (outra conta precisa da senha de um administrador) e procura tudo o que há para copiar
+- Shield Backup: em "Fazer backup", cada item tem ícone, tamanho e uma marca para tirar ou pôr. Galeria e Arquivos abrem o próprio app para escolher fotos, álbuns, pastas e arquivos ("Usar no backup"); o Véu e os outros apps mostram uma lista embaixo (favoritos, histórico, atalhos, ajustes, bloqueador, torrents)
+- Shield Backup: antes de copiar, aparece uma chave de segurança de 20 letras e símbolos, a única forma de abrir o backup, confirmada pelos 4 últimos caracteres. O andamento aparece na tela e numa notificação, com Cancelar
+- Shield Backup: "Restaurar dados" lista os backups da pasta Backup, pede a chave e deixa escolher o que volta; favoritos, histórico e atalhos do Véu são somados aos de agora. Com a chave errada ou o arquivo alterado, nada é escrito. O backup abre também em outro aparelho
+- Véu: na página de um site, puxar para baixo no topo mostra um ícone que gira e recarrega a página ao soltar
+- Véu: o JavaScript ganhou ArrayBuffer, arrays tipados (Uint8Array e outros), DataView, TextEncoder/TextDecoder e crypto.getRandomValues; geradores e funções async agora param de verdade em yield e await; scripts de até 8 MB. No Instagram, todos os scripts da página inicial já rodam sem erro, mas a página ainda não aparece
+- Sistema: os botões de navegação do Android ficam sempre escondidos; arraste da borda da tela para mostrá-los por alguns segundos
+### en
+- Shield Backup: new app that copies the files, app data and system settings of an account into an encrypted file in the Backup folder. The first time, it shows a welcome, asks for the account (another account needs an administrator password) and looks for everything there is to copy
+- Shield Backup: in "Back up", each item has an icon, size and a mark to leave it out or add it. Gallery and Files open the app itself to choose photos, albums, folders and files ("Use in the backup"); Véu and the other apps show a list at the bottom (bookmarks, history, shortcuts, settings, blocker, torrents)
+- Shield Backup: before copying, a security key of 20 letters and symbols appears, the only way to open the backup, confirmed by its last 4 characters. The progress shows on the screen and in a notification, with Cancel
+- Shield Backup: "Restore data" lists the backups in the Backup folder, asks for the key and lets you choose what comes back; Véu bookmarks, history and shortcuts are added to the current ones. With the wrong key or a changed file, nothing is written. The backup also opens on another device
+- Véu: on a site, pulling down at the top shows an icon that spins and reloads the page when released
+- Véu: JavaScript gained ArrayBuffer, typed arrays (Uint8Array and others), DataView, TextEncoder/TextDecoder and crypto.getRandomValues; generators and async functions now really pause at yield and await; scripts up to 8 MB. On Instagram, every script of the home page now runs without errors, but the page does not show yet
+- System: the Android navigation buttons always stay hidden; swipe from the edge of the screen to show them for a few seconds
+
+## build-284
+### pt
 - Sistema: o menu de inicialização (Shield Boot) ficou em cartões com ícones coloridos, com a logo no topo e o núcleo e o modo no rodapé
 - Sistema: uma barra fina no canto esquerdo da tela simula os botões do aparelho. Arraste-a para a direita: energia (toque bloqueia, segure abre o menu de energia), volume +, volume − e recuperação. Segure volume + e volume − juntos por 4 segundos para forçar o reinício
 - Sistema: se o Shield OS não conseguir iniciar duas vezes seguidas, a próxima partida abre sozinha a Recuperação do Shield Boot, com o motivo e as opções iniciar normalmente, modo de segurança e núcleo de reserva. A tela de erro do núcleo ganhou o botão Recuperação

@@ -535,6 +535,12 @@ if on_screen("Barra: Terminal"):
     raise SystemExit("FAILED: the customized bar was lost in the update")
 need(not on_screen("Barra: Programas"), "Programas is still in the bar after the update")
 need(exists("/data/System/ana/shield-ui/dock") and not exists("/home/ana/.config/dock", 2), "the bar was not moved to /data")
+# the navigation buttons of Android stay hidden (a swipe from the edge shows them for a moment)
+nav = [n.get("resource-id") for n in nodes() if (n.get("resource-id") or "").split("/")[-1] in ("back", "home", "recent_apps")
+       and (n.get("resource-id") or "").startswith("com.android.systemui:id/")]
+need(not nav, f"the navigation buttons of Android are on the screen: {nav}")
+shot("sem-botoes-do-android")
+step("the navigation buttons of Android are hidden")
 tap(MENU)
 for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Configurações", "Galeria", "Câmera", "Vídeo", "Música"]:
     find(a)
@@ -1532,7 +1538,12 @@ tap("Dentista cedo")
 scroll("Apagar evento")
 tap("Apagar evento")
 tap("Apagar")
-find("Nada neste dia")
+# the day may have a holiday (the emulator's date is the real one): what matters is that the event left
+for _ in range(20):
+    if not on_screen("Dentista cedo"):
+        break
+    time.sleep(0.5)
+need(not on_screen("Dentista cedo"), "the deleted event is still on the day")
 home()
 step("calendar: month, holidays, event with reminder in the notifications, week, day, edit and delete")
 
@@ -2146,6 +2157,35 @@ if not shown(LONG):
     shot("veu-barra-nao-voltou")  # what the page shows, to tell a bar that stayed folded from a page that did not move
 need(shown(LONG), "scrolling up did not bring the search bar back")
 shot("veu-barra-de-volta")
+# at the top of the page, pulling down shows the round reload icon; letting go reloads (the yellow bar)
+for _ in range(6):
+    swipe(540, 700, 540, 1700)
+time.sleep(1)
+pull = subprocess.Popen(["adb", "shell", "input", "swipe", "540", "700", "540", "1500", "2500"])
+time.sleep(1.8)
+px, w, h, _ = boot_frame()
+if w:
+    count += 1
+    open(f"{shots}/{count:02d}-veu-puxar-para-recarregar.png", "wb").write(png(px, w, h))
+pull.wait()
+# the reload shows the yellow bar; a page that comes back fast can show it between two reads of the screen, so the
+# ring counts too: it goes away as soon as the reload begins (with nothing coming back it keeps turning for 8 s)
+let_go = time.time()
+seen_bar = ring_left = False
+end = let_go + 20
+while time.time() < end and not seen_bar and not ring_left:
+    px, w, h, _ = boot_frame()
+    seen_bar = bool(w) and yellow_row(px, w, h)
+    if not seen_bar and time.time() - let_go < 6:
+        ring_left = not on_screen("Solte para recarregar")
+    time.sleep(0.1)
+print("pull:", "yellow bar" if seen_bar else "ring left" if ring_left else "nothing", flush=True)
+need(seen_bar or ring_left, "pulling the page down at the top did not reload it (no yellow bar, the ring kept turning)")
+shot("veu-recarregou")
+end = time.time() + 90
+while time.time() < end and not on_screen(LONG):
+    time.sleep(2)
+step("Véu: pulling down at the top of a site reloads it")
 tap("Menu")
 tap("Início")
 time.sleep(2)
@@ -2197,6 +2237,7 @@ find("Pesquisar ou digitar endereço", 20)
 need(not on_screen("Aba anônima: pesquisar ou digitar endereço"), "back in the normal tab")
 home()
 step("Véu: tab manager with previews, the floating + button, X, anonymous tabs and Close all tabs")
+
 
 app("Terminal")
 term("mkdir -p ~/um-nome-de-pasta-bem-comprido-mesmo; clear; ls ~", 3)
@@ -2539,6 +2580,115 @@ find("Do pacote shield-kernel")  # the package again: the backup chosen once is 
 home()
 adb("shell", f"rm {OUTSIDE}", check=True)
 step("Shield Boot: restarting goes back to normal, with the kernel of the package")
+
+# ---------- Shield Backup (after a restart: the command comes with the kernel package, which applies then) ----------
+NOTE = "/home/ana/Documentos/nota-do-backup.txt"
+open("/tmp/nota.txt", "w").write("segredo-do-backup-8x\n")
+put("/tmp/nota.txt", f"{DATA}/rootfs{NOTE}")
+
+
+def typed(field, s):
+    """Types a text with symbols (a key of the backup): quoted for the shell of the phone."""
+    tap(field)
+    adb("shell", "input", "text", "'" + s + "'")
+    time.sleep(0.4)
+
+
+app("Shield Backup")
+find("Bem-vindo ao Shield Backup", 40)
+shot("backup-boas-vindas")
+tap("Começar")
+find("Escolha a conta")
+shot("backup-conta")
+tap("ana")
+seen_count = None
+end = time.time() + 30
+while time.time() < end and not seen_count:
+    seen_count = next((n for n in nodes() if (n.get("text") or "").endswith("arquivos encontrados…")), None)
+    if not seen_count and on_screen("Restaurar dados"): break
+if seen_count: shot("backup-procurando")
+find("Restaurar dados", 300)
+shot("backup-inicio")
+tap("Fazer backup")
+find("O que vai no backup", 300)
+find("Galeria")
+find("Arquivos")
+shot("backup-lista")
+scroll("Véu")
+scroll("Ajustes do sistema")
+for _ in range(6):  # back to the top of the list
+    swipe(540, 700, 540, 1700)
+tap("Galeria")
+find("Usar no backup", 30)
+shot("backup-galeria-escolher")
+tap("Usar no backup")
+find("O que vai no backup", 30)
+scroll("Véu")
+tap("Véu")
+find("Favoritos", 20)
+find("Torrents")
+shot("backup-veu-lista")
+tap("Pronto")
+find("O que vai no backup")
+key_text = ""
+for attempt in range(6):  # "%s" means a space to "input text": a key with % is skipped
+    for _ in range(8):  # the button is at the end of the list
+        swipe(540, 1700, 540, 700)
+    tap_last("Fazer backup")
+    find("Sua chave de segurança", 30)
+    k = find("Chave de segurança")
+    key_text = re.sub(r"\s+", "", k.get("text") or "")
+    need(len(key_text) == 20 and sum(ch in "!#$%&*+-=?@^_~" for ch in key_text) >= 4, f"the key is not 20 letters and symbols: {key_text!r}")
+    if "%" not in key_text: break
+    tap("Cancelar")
+shot("backup-chave")
+tap("Anotei a chave")
+find("Confirme a chave")
+typed("4 últimos caracteres", "ABCD" if key_text[-4:] != "ABCD" else "EFGH")
+tap("Confirmar")
+find("Não confere")
+tap("Ver a chave")
+tap("Anotei a chave")
+typed("4 últimos caracteres", key_text[-4:])
+tap("Confirmar")
+end = time.time() + 30
+while time.time() < end and not any((n.get("text") or "").startswith("Copiando") for n in nodes()):
+    if on_screen("Backup salvo"): break
+    time.sleep(0.3)
+shot("backup-copiando")
+find("Backup salvo", 600)
+shot("backup-salvo")
+sbk = adb("shell", f"ls {DATA}/rootfs/home/ana/Backup/").decode().split()
+sbk = [f for f in sbk if f.startswith("backup-ana-") and f.endswith(".sbk")]
+need(sbk, "no backup-ana-*.sbk in ~/Backup")
+need(b"segredo-do-backup-8x" not in adb("shell", f"cat {DATA}/rootfs/home/ana/Backup/{sbk[0]}"), "the backup has the text of a file in clear")
+step("Shield Backup: welcome, account, search, the list with icons, choosing in the Gallery, the Véu checklist, the key and the encrypted file")
+
+adb("shell", f"rm {DATA}/rootfs{NOTE}")
+tap("Concluir")
+tap("Restaurar dados")
+tap(sbk[0], 30)
+find("Chave de segurança")
+typed("Chave", "AAAAA BBBBB CCCCC DDDDD")
+tap("Abrir")
+find("Chave incorreta ou arquivo danificado", 120)
+shot("backup-chave-errada")
+need(not exists(NOTE, 2), "a wrong key wrote something")
+tap("Tentar de novo")
+typed("Chave", key_text[:10] + " " + key_text[10:])
+tap("Abrir")
+find("O que restaurar", 120)
+shot("backup-restaurar-lista")
+scroll("Restaurar")
+tap_last("Restaurar")
+find("Restaurar agora?")
+tap("Restaurar")
+find("Dados restaurados", 600)
+shot("backup-restaurado")
+need(exists(NOTE), "the file did not come back")
+need(b"segredo-do-backup-8x" in adb("shell", f"cat {DATA}/rootfs{NOTE}"), "the file came back changed")
+home()
+step("Shield Backup: a wrong key writes nothing; restoring brings back the deleted file")
 
 # ---------- the side buttons, the forced restart, recovery by itself and the memory of each app ----------
 side_at = {}  # where each side button is (the panel always opens in the same place)
