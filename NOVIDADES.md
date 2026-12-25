@@ -5,6 +5,26 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Véu: as imagens agora carregam sozinhas, depois que a página aparece, de cima para baixo (em Ajustes dá para desligar "Carregar imagens" e voltar ao toque para carregar)
+- Véu: passa a mostrar imagens WebP (as fotos do Instagram e do Facebook), desenhos SVG (logos e ícones, em arquivo ou dentro da página), imagens de fundo do CSS (com posição, tamanho e repetição, como nos ícones em sprite) e escolhe o tamanho certo em srcset e <picture>
+- Véu: o DuckDuckGo voltou a aparecer: o estilo de <noscript> que escondia a página inteira com o JavaScript ligado não vale mais, e uma página que fica vazia com os scripts abre a versão sem scripts indicada por ela. O desafio de "escolha os quadrados" agora mostra as fotos, e a foto escolhida ganha borda e marca azuis
+- Véu: campos de texto e botões com display:block (comuns em telas de login, como as do Instagram e do Facebook) agora aparecem; antes ficavam como caixas vazias. O JavaScript ganhou URLSearchParams e document.currentScript. O login desses sites aparece, mas ainda pode não funcionar por completo
+- Véu: Ajustes > Torrent não tem mais "Ativar torrent": o torrent já vem ligado. No primeiro torrent aparece uma vez o aviso de que os outros participantes veem o seu IP
+- Shield Backup: em Arquivos e na Galeria, o que é escolhido ganha borda azul e uma marca quadrada azul, e há "Selecionar tudo" e "Tirar tudo" em cada tela de escolha
+- Shield Backup: tocar em Arquivos abre a tela inicial do gerenciador (Downloads, Mídia, Documentos e as suas pastas), já no modo de escolha
+- Shield Backup: o Véu, os ajustes do sistema e os outros apps abrem uma lista embaixo com caixas quadradas e o nome ao lado, com "Selecionar tudo" e Pronto
+### en
+- Véu: pictures now load by themselves, after the page shows, from the top down (in Settings, "Load images" can be turned off to go back to tap to load)
+- Véu: now shows WebP pictures (the photos of Instagram and Facebook), SVG drawings (logos and icons, in files or inside the page), CSS background pictures (with position, size and repeat, like sprite icons) and picks the right size in srcset and <picture>
+- Véu: DuckDuckGo shows again: the <noscript> style that hid the whole page with JavaScript on no longer applies, and a page left empty by its scripts opens the version without scripts it points to. The "choose the squares" challenge now shows its photos, and a chosen photo gets a blue frame and check
+- Véu: text fields and buttons with display:block (common on login screens, like Instagram's and Facebook's) now show; before they were empty boxes. JavaScript gained URLSearchParams and document.currentScript. The login of these sites shows, but may still not fully work
+- Véu: Settings > Torrent no longer has "Turn on torrent": torrent is on from the start. The first torrent shows once the warning that the other peers see your IP
+- Shield Backup: in Files and Gallery, what is chosen gets a blue frame and a blue square check, and every choosing screen has "Select all" and "Clear all"
+- Shield Backup: tapping Files opens the home screen of the file manager (Downloads, Media, Documents and your folders), already choosing
+- Shield Backup: Véu, the system settings and the other apps open a list at the bottom with square boxes and the name beside them, with "Select all" and Done
+
+## build-310
+### pt
 - Shield Backup: aplicativo novo que copia os arquivos, os dados dos aplicativos e os ajustes do sistema de uma conta para um arquivo cifrado na pasta Backup. Na primeira vez, mostra as boas-vindas, pede a conta (outra conta precisa da senha de um administrador) e procura tudo o que há para copiar
 - Shield Backup: em "Fazer backup", cada item tem ícone, tamanho e uma marca para tirar ou pôr. Galeria e Arquivos abrem o próprio app para escolher fotos, álbuns, pastas e arquivos ("Usar no backup"); o Véu e os outros apps mostram uma lista embaixo (favoritos, histórico, atalhos, ajustes, bloqueador, torrents)
 - Shield Backup: antes de copiar, aparece uma chave de segurança de 20 letras e símbolos, a única forma de abrir o backup, confirmada pelos 4 últimos caracteres. O andamento aparece na tela e numa notificação, com Cancelar
