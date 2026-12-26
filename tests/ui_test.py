@@ -2759,8 +2759,9 @@ tap("Prosseguir")
 find("Lembre-se")
 find(REMEMBER)
 shot("backup-lembre-se")
-tap("Cancelar")  # nothing is made
-find("O que vai no backup", 10)
+tap("Cancelar")  # nothing is made: back to the list, where it was (the title may be scrolled away)
+find("Ajustes do sistema", 10)
+need(not on_screen("Lembre-se") and not on_screen("Sua chave de segurança"), "Cancelar in Lembre-se did not close it")
 need(not [f for f in adb("shell", f"ls {DATA}/rootfs/home/ana/Backup/").decode().split() if f.startswith("backup-ana-")],
      "Cancelar in Lembre-se made a backup")
 key_text = key_dialog()
