@@ -5,6 +5,22 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Shield Backup: Véu, os ajustes do sistema e os outros apps mostram as suas partes logo abaixo do nome, na própria página, com caixas quadradas e "Selecionar tudo"; a lista que abria embaixo saiu
+- Shield Backup: tocar num arquivo (ou numa foto) volta direto para o backup, e embaixo de Arquivos (ou Galeria) aparece a lista do que foi escolhido, com um X para tirar cada item. Na tela de escolha ficam os botões Cancelar e Selecionar
+- Shield Backup: "Sincronização automática" na tela inicial: escolha a frequência (24 horas, 1 Semana, 1 Mês ou Personalizado, a cada N dias). O sistema faz o backup sozinho com uma chave guardada na sua conta, substitui o anterior (Backup/automatico.sbk) e avisa por notificação; com o Shield App fechado na hora, ele é feito quando o app abre. "Fazer agora" faz na hora
+- Shield Backup: os ajustes do sistema agora são Aparência (tema, cor, papel de parede e tamanho do texto), Conta (a senha da conta), Contas (as outras contas do aparelho), Idioma e região (idioma, fuso, formato da hora e primeiro dia da semana) e Privacidade. Conta e Contas pedem a senha de um administrador; ao restaurar, as contas que faltam são criadas com a senha que tinham, e as que existem não mudam
+- Arquivos: segurar um arquivo ou pasta mostra uma marca redonda em cada linha, com Cancelar e "Selecionar tudo" no topo
+- Galeria: a marca quadrada aparece só segurando uma foto ou álbum, com Cancelar e "Selecionar tudo" no topo
+### en
+- Shield Backup: Véu, the system settings and the other apps show their parts right below their name, on the page itself, with square boxes and "Select all"; the list that opened at the bottom is gone
+- Shield Backup: tapping a file (or a photo) goes straight back to the backup, and below Files (or Gallery) the list of what was chosen shows, with an X to remove each item. The choosing screen has the Cancel and Select buttons
+- Shield Backup: "Automatic sync" on the home screen: choose the frequency (24 hours, 1 Week, 1 Month or Custom, every N days). The system makes the backup by itself with a key kept in your account, replaces the previous one (Backup/automatico.sbk) and tells you in a notification; if Shield App is closed at that time, it is made when the app opens. "Back up now" makes it right away
+- Shield Backup: the system settings are now Appearance (theme, color, wallpaper and text size), Account (the account password), Accounts (the other accounts of the device), Language and region (language, time zone, hour format and first day of the week) and Privacy. Account and Accounts ask for an administrator password; when restoring, missing accounts are created with the password they had, and existing ones do not change
+- Files: holding a file or folder shows a round mark on every row, with Cancel and "Select all" at the top
+- Gallery: the square mark shows only when holding a photo or album, with Cancel and "Select all" at the top
+
+## build-316
+### pt
 - Véu: as imagens agora carregam sozinhas, depois que a página aparece, de cima para baixo (em Ajustes dá para desligar "Carregar imagens" e voltar ao toque para carregar)
 - Véu: passa a mostrar imagens WebP (as fotos do Instagram e do Facebook), desenhos SVG (logos e ícones, em arquivo ou dentro da página), imagens de fundo do CSS (com posição, tamanho e repetição, como nos ícones em sprite) e escolhe o tamanho certo em srcset e <picture>
 - Véu: o DuckDuckGo voltou a aparecer: o estilo de <noscript> que escondia a página inteira com o JavaScript ligado não vale mais, e uma página que fica vazia com os scripts abre a versão sem scripts indicada por ela. O desafio de "escolha os quadrados" agora mostra as fotos, e a foto escolhida ganha borda e marca azuis

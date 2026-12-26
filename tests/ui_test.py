@@ -1025,6 +1025,8 @@ tap("Criar")
 find("trabalho")
 hold("trabalho")
 find("1 selecionados")
+find("Selecionar tudo")  # at the top, with Cancelar
+find("Marcado: trabalho")  # the round mark
 tap("viagem")
 find("2 selecionados")
 shot("files-selection")
@@ -2636,57 +2638,80 @@ scroll("Véu")
 scroll("Ajustes do sistema")
 for _ in range(6):  # back to the top of the list
     swipe(540, 700, 540, 1700)
+def desc_starts(prefix):
+    return [n for n in nodes() if (n.get("content-desc") or "").startswith(prefix)]
+
+
+# the Gallery: Cancelar and Selecionar at the bottom; the boxes only after a long touch
 tap("Galeria")
-find("Usar no backup", 30)
+find("Selecionar", 30)
+need(not on_screen("Usar no backup") and not on_screen("Selecionar tudo"), "the Gallery opens without the boxes, with Cancelar and Selecionar")
 shot("backup-galeria-escolher")
-if on_screen("Selecionar tudo"):  # only with albums in Mídia
-    tap("Selecionar tudo")
-    find("Tirar tudo", 10)
-    shot("backup-galeria-tudo")
-    tap("Tirar tudo")
-    find("Nada escolhido: entra tudo", 10)
-tap("Usar no backup")
+album = next((n for n in nodes() if re.fullmatch(r"\d+ itens|1 item", n.get("text") or "")), None)
+if album:  # only with albums in Mídia
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", album.get("bounds")))
+    adb("shell", "input", "swipe", *map(str, ((x1 + x2) // 2, (y1 + y2) // 2, (x1 + x2) // 2, (y1 + y2) // 2, 900)))
+    time.sleep(0.8)
+    find("Selecionar tudo", 10)
+    need(desc_starts("Marcado: "), "a long touch on an album marks it with the square box")
+    shot("backup-galeria-segurar")
+    tap("Cancelar")  # the one at the top: out of choosing several
+    need(not on_screen("Selecionar tudo"), "Cancelar at the top ends choosing several")
+tap_last("Cancelar")  # at the bottom: back to the backup, nothing changed
 find("O que vai no backup", 30)
-# Arquivos opens on the home screen of the file manager, already choosing (blue frames, Selecionar tudo)
+# Arquivos opens on the home screen of the file manager, as the app is; a tap on a file takes it to the backup
 tap("Arquivos")
-find("Usar no backup", 30)
+find("Selecionar", 30)
 find("Documentos")
 need(not on_screen("Lixeira") and not on_screen("Cofre"), "the start of the choice shows what stays out of the backup")
+need(not desc_starts("Desmarcado: ") and not on_screen("Selecionar tudo"), "no marks before a long touch")
 shot("backup-arquivos-inicio")
-tap("Selecionar tudo")
-find("Tirar tudo", 10)
-text_with(" escolhidos", 10)
-shot("backup-arquivos-tudo")
-tap("Tirar tudo")
-find("Nada escolhido: entra tudo", 10)
-tap("Documentos")  # the folder opens, still choosing
+tap("Documentos")
 find("nota-do-backup.txt", 20)
 tap("nota-do-backup.txt")
-find("1 escolhidos", 10)
-shot("backup-arquivos-escolhido")
-key("KEYCODE_BACK")  # up to the start of the choice, then Usar no backup
-find("Documentos", 10)
-tap("Usar no backup")
 find("O que vai no backup", 30)
+find("Tirar da lista: nota-do-backup.txt", 10)
+shot("backup-arquivos-lista")
+# several: a long touch shows round marks, Selecionar tudo and Cancelar at the top
+tap("Arquivos")
+find("Documentos", 30)
+hold("Documentos")
+find("Selecionar tudo", 10)
+find("Marcado: Documentos", 10)
+shot("backup-arquivos-varios")
+tap("Selecionar tudo")
+find("Tirar tudo", 10)
+tap("Cancelar")  # the top one comes first
+need(not on_screen("Selecionar tudo"), "Cancelar at the top ends choosing several")
+hold("Documentos")
+find("Marcado: Documentos", 10)
+tap("Selecionar")
+find("O que vai no backup", 30)
+find("Tirar da lista: Documentos", 10)  # the folder takes the place of the file inside it
+need(not on_screen("Tirar da lista: nota-do-backup.txt"), "a folder chosen takes the place of the files chosen inside it")
+tap("Tirar da lista: Documentos")
+need(not on_screen("Tirar da lista: Documentos"), "the X takes the item off the list")
+# the Véu: its parts right below it, square boxes with the names beside them (no list at the bottom)
 scroll("Véu")
 tap("Véu")
-# a list at the bottom with square boxes and the names beside them, Selecionar tudo and Pronto
 find("Favoritos", 20)
-find("Torrents")
-find("Pronto")
-shot("backup-veu-lista")
-tap("Selecionar tudo") if on_screen("Selecionar tudo") else tap("Tirar tudo")
-time.sleep(0.5)
-marked = [n for n in nodes() if (n.get("content-desc") or "").startswith("Marcado: ")]
-unmarked = [n for n in nodes() if (n.get("content-desc") or "").startswith("Desmarcado: ")]
-need(marked or unmarked, "the rows of the list say whether they are checked")
+need(not on_screen("Pronto"), "the parts of the Véu open below it, not in a list at the bottom")
+shot("backup-veu-sanfona")
+need(desc_starts("Marcado: ") or desc_starts("Desmarcado: "), "the rows of the list say whether they are checked")
 if not on_screen("Tirar tudo"):
     tap("Selecionar tudo")
 find("Tirar tudo", 10)
-need(not [n for n in nodes() if (n.get("content-desc") or "").startswith("Desmarcado: ")], "Selecionar tudo checks every row")
+scroll("Torrents")
+need(not desc_starts("Desmarcado: "), "Selecionar tudo checks every row")
 shot("backup-veu-tudo")
-tap("Pronto")
-find("O que vai no backup")
+tap("Véu") if on_screen("Véu") else None
+# the system settings: Aparência, Conta, Contas, Idioma e região and Privacidade
+scroll("Ajustes do sistema")
+tap("Ajustes do sistema")
+for t in ("Aparência", "Conta", "Contas", "Idioma e região", "Privacidade"):
+    scroll(t)
+need(desc_starts("Desmarcado: Conta"), "Conta and Contas (an administrator password) are not marked at first")
+shot("backup-sistema-partes")
 key_text = ""
 for attempt in range(6):  # "%s" means a space to "input text": a key with % is skipped
     for _ in range(8):  # the button is at the end of the list
@@ -2744,8 +2769,54 @@ find("Dados restaurados", 600)
 shot("backup-restaurado")
 need(exists(NOTE), "the file did not come back")
 need(b"segredo-do-backup-8x" in adb("shell", f"cat {DATA}/rootfs{NOTE}"), "the file came back changed")
-home()
 step("Shield Backup: a wrong key writes nothing; restoring brings back the deleted file")
+
+# automatic sync: the card opens below with Frequência de sincronização and its square boxes
+tap("Concluir")
+tap("Sincronização automática")
+find("Frequência de sincronização", 20)
+for t in ("24 horas", "1 Semana", "1 Mês", "Personalizado"):
+    scroll(t)
+shot("backup-sincronizacao")
+for attempt in range(6):  # a key with % cannot be typed by "input text"
+    scroll("Sincronização automática")
+    tap_last("Sincronização automática")  # the switch
+    find("Sua chave de segurança", 60)
+    k = find("Chave de segurança")
+    auto_key = re.sub(r"\s+", "", k.get("text") or "")
+    if "%" not in auto_key: break
+    tap("Cancelar")
+tap("Anotei a chave")
+typed("4 últimos caracteres", auto_key[-4:])
+tap("Confirmar")
+scroll("Fazer agora")
+scroll("1 Semana")
+tap("1 Semana")
+find("Marcado: 1 Semana", 10)
+need(not desc_starts("Marcado: 24 horas"), "one frequency at a time")
+scroll("Personalizado")
+tap("Personalizado")
+typed("Dias", "3")
+tap("Salvar")
+scroll("Personalizado: a cada 3 dias")
+shot("backup-sincronizacao-ligada")
+need(b"frequencia=3" in adb("shell", f"cat {DATA}/rootfs/data/System/ana/app-backup/auto.conf"), "the frequency is kept for the system")
+scroll("Fazer agora")
+tap("Fazer agora")
+AUTO = f"{DATA}/rootfs/home/ana/Backup/automatico.sbk"
+end = time.time() + 300
+while time.time() < end and not exists("/home/ana/Backup/automatico.sbk", 1):
+    time.sleep(2)
+need(exists("/home/ana/Backup/automatico.sbk", 1), "the automatic backup was not made")
+need(b"segredo-do-backup-8x" not in adb("shell", f"cat {AUTO}"), "the automatic backup has the text of a file in clear")
+NOTICE = f"{DATA}/rootfs/data/System/ana/shield-notify/avisos.tsv"
+end = time.time() + 150  # the notifications read it once a minute
+while time.time() < end and b"No such file" not in adb("shell", f"ls {NOTICE} 2>&1"):
+    time.sleep(3)
+need(b"No such file" in adb("shell", f"ls {NOTICE} 2>&1"), "the notice of the automatic backup was not shown")
+shot("backup-sincronizacao-feita")
+home()
+step("Shield Backup: automatic sync with its frequency, the kept key, Fazer agora and the notification")
 
 # ---------- the side buttons, the forced restart, recovery by itself and the memory of each app ----------
 side_at = {}  # where each side button is (the panel always opens in the same place)
