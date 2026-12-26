@@ -701,6 +701,20 @@ find("onda.mp4", 60)
 find("praia.jpg")
 time.sleep(3)
 shot("gallery")
+
+
+def pixel(x, y):
+    """The color on the screen at x, y: a raw screencap (a header of 12 or 16 bytes, then RGBA rows)."""
+    raw = adb("exec-out", "screencap")
+    w, h = struct.unpack("<II", raw[:8])
+    head = len(raw) - w * h * 4
+    i = head + (y * w + x) * 4
+    return raw[i], raw[i + 1], raw[i + 2]
+
+
+x1, y1, x2, y2 = map(int, re.findall(r"\d+", find("praia.jpg").get("bounds")))
+seen = [pixel(x1 + (x2 - x1) * k // 8, (y1 + y2) // 2) for k in (1, 3, 5, 7)]  # off the edges between the bars
+need(max(max(p) - min(p) for p in seen) > 80, f"the thumbnail of praia.jpg is gray, not the photo: {seen}")
 tap("Novo álbum")
 write("Nome do álbum", "Ferias")
 tap("Criar")
@@ -2710,29 +2724,50 @@ scroll("Ajustes do sistema")
 tap("Ajustes do sistema")
 for t in ("Aparência", "Conta", "Contas", "Idioma e região", "Privacidade"):
     scroll(t)
-need(desc_starts("Desmarcado: Conta"), "Conta and Contas (an administrator password) are not marked at first")
+find("Marcado: Conta")  # one's own password goes without an administrator
+find("Desmarcado: Contas")  # the other accounts: only when chosen (ana is an administrator, so the row is there)
 shot("backup-sistema-partes")
-key_text = ""
-for attempt in range(6):  # "%s" means a space to "input text": a key with % is skipped
-    for _ in range(8):  # the button is at the end of the list
-        swipe(540, 1700, 540, 700)
-    tap_last("Fazer backup")
-    find("Sua chave de segurança", 30)
-    k = find("Chave de segurança")
-    key_text = re.sub(r"\s+", "", k.get("text") or "")
-    need(len(key_text) == 20 and sum(ch in "!#$%&*+-=?@^_~" for ch in key_text) >= 4, f"the key is not 20 letters and symbols: {key_text!r}")
-    if "%" not in key_text: break
-    tap("Cancelar")
+KEY_SAYS = "Essa é sua chave de segurança, salve em um lugar seguro e não compartilhe com ninguém."
+REMEMBER = "Você não poderá recuperar sem essa chave de segurança!"
+
+
+def check_key(k):
+    need(len(k) == 20 and " " not in k and sum(ch in "!#$%&*+-=?@^_~" for ch in k) >= 4 and sum(ch.isdigit() for ch in k) >= 2,
+         f"the key is not 20 letters, digits and symbols on one line: {k!r}")
+
+
+def key_dialog():
+    """Fazer backup until a key without % ("input text" reads %s as a space): the key, on one line."""
+    for attempt in range(6):
+        for _ in range(8):  # the button is at the end of the list
+            swipe(540, 1700, 540, 700)
+        tap_last("Fazer backup")
+        find("Sua chave de segurança", 30)
+        find(KEY_SAYS)
+        find("Copiar")
+        k = find("Chave de segurança").get("text") or ""
+        check_key(k)
+        if "%" not in k: return k
+        tap("Cancelar")
+    raise SystemExit("FAILED: every key had a %")
+
+
+key_text = key_dialog()
 shot("backup-chave")
+need(on_screen("Prosseguir") and on_screen("Cancelar"), "Prosseguir and Cancelar under the key")
+tap("Prosseguir")
+find("Lembre-se")
+find(REMEMBER)
+shot("backup-lembre-se")
+tap("Cancelar")  # nothing is made: back to the list, where it was (the title may be scrolled away)
+find("Ajustes do sistema", 10)
+need(not on_screen("Lembre-se") and not on_screen("Sua chave de segurança"), "Cancelar in Lembre-se did not close it")
+need(not [f for f in adb("shell", f"ls {DATA}/rootfs/home/ana/Backup/").decode().split() if f.startswith("backup-ana-")],
+     "Cancelar in Lembre-se made a backup")
+key_text = key_dialog()
+tap("Prosseguir")
+find("Lembre-se")
 tap("Anotei a chave")
-find("Confirme a chave")
-typed("4 últimos caracteres", "ABCD" if key_text[-4:] != "ABCD" else "EFGH")
-tap("Confirmar")
-find("Não confere")
-tap("Ver a chave")
-tap("Anotei a chave")
-typed("4 últimos caracteres", key_text[-4:])
-tap("Confirmar")
 end = time.time() + 30
 while time.time() < end and not any((n.get("text") or "").startswith("Copiando") for n in nodes()):
     if on_screen("Backup salvo"): break
@@ -2744,6 +2779,23 @@ sbk = adb("shell", f"ls {DATA}/rootfs/home/ana/Backup/").decode().split()
 sbk = [f for f in sbk if f.startswith("backup-ana-") and f.endswith(".sbk")]
 need(sbk, "no backup-ana-*.sbk in ~/Backup")
 need(b"segredo-do-backup-8x" not in adb("shell", f"cat {DATA}/rootfs/home/ana/Backup/{sbk[0]}"), "the backup has the text of a file in clear")
+# in Files, a backup is not text: a menu with Copiar and Compactar, not the notes
+app("Arquivos")
+scroll("Backup")
+tap("Backup")
+tap(sbk[0], 20)
+find("Compactar")
+need(on_screen("Copiar") and not on_screen("Notas"), "a backup opened as text")
+shot("files-sbk-menu")
+tap("Copiar")
+find("Colar aqui")
+tap("Cancelar")
+home()
+tap("Visão geral")
+tap("Fechar Arquivos")
+home()
+app("Shield Backup")
+find("Concluir", 20)
 step("Shield Backup: welcome, account, search, the list with icons, choosing in the Gallery, the Véu checklist, the key and the encrypted file")
 
 adb("shell", f"rm {DATA}/rootfs{NOTE}")
@@ -2766,13 +2818,29 @@ tap_last("Restaurar")
 find("Restaurar agora?")
 tap("Restaurar")
 find("Dados restaurados", 600)
-shot("backup-restaurado")
+# a restore always ends with a restart, the only way out: init applies the rest before the start animation ends
+find("É necessário reiniciar", 30)
+find("O sistema irá reiniciar para aplicar todas as alterações.")
+shot("backup-reiniciar")
+need(not on_screen("Concluir"), "the restart notice has more than Reiniciar")
+key("KEYCODE_BACK")
+time.sleep(1)
+need(on_screen("É necessário reiniciar"), "Back closed the restart notice")
 need(exists(NOTE), "the file did not come back")
 need(b"segredo-do-backup-8x" in adb("shell", f"cat {DATA}/rootfs{NOTE}"), "the file came back changed")
-step("Shield Backup: a wrong key writes nothing; restoring brings back the deleted file")
+tap("Reiniciar")
+enter()
+need(exists(NOTE), "the file did not stay after the restart")
+need(b"No such file" in adb("shell", f"ls {DATA}/rootfs/var/lib/shield-backup/pendente 2>&1"), "what the restore left was not applied at the start")
+step("Shield Backup: a wrong key writes nothing; restoring brings back the deleted file, then the system restarts")
 
 # automatic sync: the card opens below with Frequência de sincronização and its square boxes
-tap("Concluir")
+app("Shield Backup")
+if on_screen("Começar"):
+    tap("Começar")
+if on_screen("Escolha a conta"):
+    tap("ana")
+find("Sincronização automática", 300)
 tap("Sincronização automática")
 find("Frequência de sincronização", 20)
 for t in ("24 horas", "1 Semana", "1 Mês", "Personalizado"):
@@ -2782,13 +2850,13 @@ for attempt in range(6):  # a key with % cannot be typed by "input text"
     scroll("Sincronização automática")
     tap_last("Sincronização automática")  # the switch
     find("Sua chave de segurança", 60)
-    k = find("Chave de segurança")
-    auto_key = re.sub(r"\s+", "", k.get("text") or "")
+    auto_key = find("Chave de segurança").get("text") or ""
+    check_key(auto_key)
     if "%" not in auto_key: break
     tap("Cancelar")
+tap("Prosseguir")
+find("Lembre-se")
 tap("Anotei a chave")
-typed("4 últimos caracteres", auto_key[-4:])
-tap("Confirmar")
 scroll("Fazer agora")
 scroll("1 Semana")
 tap("1 Semana")

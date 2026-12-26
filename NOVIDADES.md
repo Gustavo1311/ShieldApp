@@ -5,6 +5,20 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Shield Backup: a chave de segurança agora tem números e aparece numa linha só, sem espaços (arraste para o lado para ver o resto), com "Copiar" em azul em cima e os botões Cancelar e Prosseguir lado a lado. Prosseguir mostra "Lembre-se": sem a chave não dá para restaurar. "Anotei a chave" começa o backup, sem precisar digitar os últimos caracteres
+- Shield Backup: toda conta faz o backup da própria senha (Conta) sem administrador; só administradores levam as outras contas do aparelho (Contas). Ao restaurar sem administrador, volta o que é da pessoa; Privacidade, Contas e o idioma do aparelho precisam de um administrador
+- Shield Backup: depois de restaurar, aparece "É necessário reiniciar" com o botão Reiniciar. Na volta, o sistema aplica o que é do aparelho todo antes de terminar a animação de início
+- Arquivos: tocar num backup (.sbk) abre um menu com Copiar e Compactar, em vez de abrir o arquivo nas notas
+- Galeria: as fotos voltaram a aparecer na grade; estavam cinza e só apareciam ao tocar
+### en
+- Shield Backup: the security key now has digits and shows on a single line, without spaces (drag sideways to see the rest), with a blue "Copy" above it and the Cancel and Continue buttons side by side. Continue shows "Remember": without the key nothing can be restored. "I wrote down the key" starts the backup, with no need to type the last characters
+- Shield Backup: every account backs up its own password (Account) without an administrator; only administrators take the other accounts of the device (Accounts). Restoring without an administrator brings back what is the person's; Privacy, Accounts and the language of the device need an administrator
+- Shield Backup: after restoring, "A restart is needed" shows with the Restart button. On the way back, the system applies what belongs to the whole device before the start animation ends
+- Files: tapping a backup (.sbk) opens a menu with Copy and Compress instead of opening the file in the notes
+- Gallery: photos show in the grid again; they were gray and only appeared when tapped
+
+## build-326
+### pt
 - Shield Backup: Véu, os ajustes do sistema e os outros apps mostram as suas partes logo abaixo do nome, na própria página, com caixas quadradas e "Selecionar tudo"; a lista que abria embaixo saiu
 - Shield Backup: tocar num arquivo (ou numa foto) volta direto para o backup, e embaixo de Arquivos (ou Galeria) aparece a lista do que foi escolhido, com um X para tirar cada item. Na tela de escolha ficam os botões Cancelar e Selecionar
 - Shield Backup: "Sincronização automática" na tela inicial: escolha a frequência (24 horas, 1 Semana, 1 Mês ou Personalizado, a cada N dias). O sistema faz o backup sozinho com uma chave guardada na sua conta, substitui o anterior (Backup/automatico.sbk) e avisa por notificação; com o Shield App fechado na hora, ele é feito quando o app abre. "Fazer agora" faz na hora
