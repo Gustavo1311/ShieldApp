@@ -465,6 +465,16 @@ def term(line, wait=2):
     time.sleep(wait)
 
 
+def find_any(texts, timeout=25):
+    """Which of the texts shows first."""
+    end = time.time() + timeout
+    while time.time() < end:
+        for t in texts:
+            if on_screen(t): return t
+        time.sleep(0.5)
+    find(texts[0], 1)
+
+
 def exists(path, timeout=40):
     for _ in range(timeout):
         if b"yes" in adb("shell", f"[ -s '{DATA}/rootfs{path}' ] && echo yes"): return True
@@ -2628,6 +2638,7 @@ def typed(field, s):
     time.sleep(0.4)
 
 
+put("/tmp/praia.jpg", f"{DATA}/rootfs/home/ana/Midia/Viagem/mar-do-backup.jpg")  # an album, to choose inside it
 app("Shield Backup")
 find("Bem-vindo ao Shield Backup", 40)
 shot("backup-boas-vindas")
@@ -2648,12 +2659,26 @@ find("O que vai no backup", 300)
 find("Galeria")
 find("Arquivos")
 shot("backup-lista")
-scroll("Véu")
-scroll("Ajustes do sistema")
-for _ in range(6):  # back to the top of the list
-    swipe(540, 700, 540, 1700)
+
+
 def desc_starts(prefix):
     return [n for n in nodes() if (n.get("content-desc") or "").startswith(prefix)]
+
+
+# nothing is chosen at first, and no mark of its own on the right: an item goes in by what is chosen in it
+need(not desc_starts("Tirar do backup") and not desc_starts("Pôr no backup"), "the items still have the mark on the right")
+need(not [n for n in nodes() if (n.get("content-desc") or "").endswith(": no backup")], "an item starts in the backup")
+shot("backup-nada-marcado")
+scroll("Véu")
+scroll("Ajustes do sistema")
+need(not on_screen("shieldUI") and not on_screen("Atualizações do sistema"), "the data of the system itself is offered in the backup")
+for _ in range(8):
+    swipe(540, 1700, 540, 700)
+tap_last("Fazer backup")
+time.sleep(2)
+need(not on_screen("Sua chave de segurança"), "Fazer backup with nothing chosen asked for a key")
+for _ in range(8):  # back to the top of the list
+    swipe(540, 700, 540, 1700)
 
 
 # the Gallery: Cancelar and Selecionar at the bottom; the boxes only after a long touch
@@ -2672,6 +2697,22 @@ if album:  # only with albums in Mídia
     tap("Cancelar")  # the one at the top: out of choosing several
     need(not on_screen("Selecionar tudo"), "Cancelar at the top ends choosing several")
 tap_last("Cancelar")  # at the bottom: back to the backup, nothing changed
+find("O que vai no backup", 30)
+# a photo chosen inside an album goes back to the backup, not to the start of the Gallery
+tap("Galeria")
+find("Selecionar", 30)
+tap("Viagem")
+tap("mar-do-backup.jpg", 30)
+find("O que vai no backup", 30)
+find("Tirar da lista: mar-do-backup.jpg", 10)
+shot("backup-galeria-album-voltou")
+tap("Tirar da lista: mar-do-backup.jpg")
+need(not on_screen("Tirar da lista: mar-do-backup.jpg"), "the X takes the photo off the list")
+tap("Galeria")  # Cancelar inside an album: back to the backup as well
+find("Selecionar", 30)
+tap("Viagem")
+find("mar-do-backup.jpg", 30)
+tap_last("Cancelar")
 find("O que vai no backup", 30)
 # Arquivos opens on the home screen of the file manager, as the app is; a tap on a file takes it to the backup
 tap("Arquivos")
@@ -2694,7 +2735,7 @@ find("Selecionar tudo", 10)
 find("Marcado: Documentos", 10)
 shot("backup-arquivos-varios")
 tap("Selecionar tudo")
-find("Tirar tudo", 10)
+find("Remover tudo", 10)  # choosing for a backup
 tap("Cancelar")  # the top one comes first
 need(not on_screen("Selecionar tudo"), "Cancelar at the top ends choosing several")
 hold("Documentos")
@@ -2705,6 +2746,12 @@ find("Tirar da lista: Documentos", 10)  # the folder takes the place of the file
 need(not on_screen("Tirar da lista: nota-do-backup.txt"), "a folder chosen takes the place of the files chosen inside it")
 tap("Tirar da lista: Documentos")
 need(not on_screen("Tirar da lista: Documentos"), "the X takes the item off the list")
+need([n for n in nodes() if (n.get("content-desc") or "") == "Arquivos: fora do backup"], "with the last file off the list, Files is still in the backup")
+tap("Arquivos")  # the note again: it is what the restore brings back
+find("Documentos", 30)
+tap("Documentos")
+tap("nota-do-backup.txt", 20)
+find("Tirar da lista: nota-do-backup.txt", 30)
 # the Véu: its parts right below it, square boxes with the names beside them (no list at the bottom)
 scroll("Véu")
 tap("Véu")
@@ -2712,9 +2759,10 @@ find("Favoritos", 20)
 need(not on_screen("Pronto"), "the parts of the Véu open below it, not in a list at the bottom")
 shot("backup-veu-sanfona")
 need(desc_starts("Marcado: ") or desc_starts("Desmarcado: "), "the rows of the list say whether they are checked")
-if not on_screen("Tirar tudo"):
+if not on_screen("Remover tudo"):
     tap("Selecionar tudo")
-find("Tirar tudo", 10)
+find("Remover tudo", 10)
+need(not on_screen("Tirar tudo"), "the backup still says Tirar tudo")
 scroll("Torrents")
 need(not desc_starts("Desmarcado: "), "Selecionar tudo checks every row")
 shot("backup-veu-tudo")
@@ -2724,7 +2772,12 @@ scroll("Ajustes do sistema")
 tap("Ajustes do sistema")
 for t in ("Aparência", "Conta", "Contas", "Idioma e região", "Privacidade"):
     scroll(t)
-find("Marcado: Conta")  # one's own password goes without an administrator
+find("Desmarcado: Conta")  # nothing is chosen at first
+find("Desmarcado: Contas")
+for t in ("Aparência", "Conta", "Idioma e região", "Privacidade"):  # one's own password goes without an administrator
+    scroll(t)
+    tap(t)
+    find("Marcado: " + t, 10)
 find("Desmarcado: Contas")  # the other accounts: only when chosen (ana is an administrator, so the row is there)
 shot("backup-sistema-partes")
 KEY_SAYS = "Essa é sua chave de segurança, salve em um lugar seguro e não compartilhe com ninguém."
@@ -2800,6 +2853,8 @@ step("Shield Backup: welcome, account, search, the list with icons, choosing in 
 
 adb("shell", f"rm {DATA}/rootfs{NOTE}")
 tap("Concluir")
+need(sbk[0].encode() in adb("shell", f"cat {DATA}/rootfs/data/System/ana/app-backup/chaves.tsv"), "the key of the backup was not kept")
+adb("shell", f"rm {DATA}/rootfs/data/System/ana/app-backup/chaves.tsv")  # as after a reinstall: the key is asked
 tap("Restaurar dados")
 tap(sbk[0], 30)
 find("Chave de segurança")
@@ -2817,6 +2872,14 @@ scroll("Restaurar")
 tap_last("Restaurar")
 find("Restaurar agora?")
 tap("Restaurar")
+# the line under the bar: what is coming back ("Arquivos  ›  Documentos/nota-do-backup.txt"), on one line
+end = time.time() + 120
+named = None
+while time.time() < end and not named and not on_screen("Dados restaurados"):
+    named = next((n for n in nodes() if "  ›  " in (n.get("text") or "")), None)
+    time.sleep(0.3)
+if named: shot("backup-restaurando-nome")
+need(named or on_screen("Dados restaurados"), "the restore did not say what is coming back")
 find("Dados restaurados", 600)
 # a restore always ends with a restart, the only way out: init applies the rest before the start animation ends
 find("É necessário reiniciar", 30)
@@ -2832,7 +2895,31 @@ tap("Reiniciar")
 enter()
 need(exists(NOTE), "the file did not stay after the restart")
 need(b"No such file" in adb("shell", f"ls {DATA}/rootfs/var/lib/shield-backup/pendente 2>&1"), "what the restore left was not applied at the start")
-step("Shield Backup: a wrong key writes nothing; restoring brings back the deleted file, then the system restarts")
+# the key is not asked again: this phone kept it when it was typed
+app("Shield Backup")
+find("Restaurar dados", 300)
+tap("Restaurar dados")
+tap(sbk[0], 30)
+find("O que restaurar", 120)
+need(not on_screen("Digite a chave de 20 caracteres que apareceu quando o backup foi feito."), "the key was asked again")
+shot("backup-sem-chave")
+key("KEYCODE_BACK")
+find("Restaurar dados", 30)
+tap("Restaurar dados")
+# deleting: a long touch selects, Excluir asks first and deletes for good
+find(sbk[0], 30)
+hold(sbk[0])
+find("Excluir (1)", 10)
+find("Marcado: " + sbk[0], 10)
+shot("backup-excluir")
+tap("Excluir (1)")
+find("Excluir 1 backup?", 10)
+tap_last("Excluir")
+find("Nenhum backup", 30)
+need(not exists("/home/ana/Backup/" + sbk[0], 1), "the backup was not deleted")
+need(sbk[0].encode() not in adb("shell", f"cat {DATA}/rootfs/data/System/ana/app-backup/chaves.tsv 2>&1"), "the key of a deleted backup stayed")
+home()
+step("Shield Backup: a wrong key writes nothing; restoring brings back the deleted file, then the system restarts; the key is kept, and backups are deleted")
 
 # automatic sync: the card opens below with Frequência de sincronização and its square boxes
 app("Shield Backup")
@@ -2849,6 +2936,16 @@ shot("backup-sincronizacao")
 for attempt in range(6):  # a key with % cannot be typed by "input text"
     scroll("Sincronização automática")
     tap_last("Sincronização automática")  # the switch
+    if find_any(("Sua chave de segurança", "O que vai no backup"), 60) == "O que vai no backup":  # nothing chosen yet
+        scroll("Ajustes do sistema")
+        tap("Ajustes do sistema")
+        scroll("Aparência")
+        tap("Aparência")
+        find("Marcado: Aparência", 10)
+        key("KEYCODE_BACK")
+        find("Sincronização automática", 30)
+        scroll("Sincronização automática")
+        tap_last("Sincronização automática")
     find("Sua chave de segurança", 60)
     auto_key = find("Chave de segurança").get("text") or ""
     check_key(auto_key)
