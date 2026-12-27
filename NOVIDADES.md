@@ -5,6 +5,24 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Shield Backup: em "Fazer backup" nada vem marcado e a marca azul à direita saiu: um item entra no backup pelo que é escolhido nele (as caixas das partes, ou o que for tocado na Galeria e em Arquivos). "Tirar tudo" virou "Remover tudo"
+- Shield Backup: escolher uma foto dentro de um álbum da Galeria (ou tocar em Selecionar ou Cancelar) volta para o backup, e não mais para o início da Galeria
+- Shield Backup: o sistema guarda a chave de cada backup feito ou aberto no aparelho, e restaurar de novo não pede a chave. Ela só é pedida depois de reinstalar o app, resetar o sistema ou num backup de outro aparelho
+- Shield Backup: ao restaurar, aparece embaixo da barra o que está voltando (o arquivo ou o ajuste, com "…" quando o nome é grande)
+- Shield Backup: em "Restaurar dados", segure um backup para selecionar e excluir os backups anteriores; um aviso confirma antes de apagar de vez
+- Shield Backup: a restauração não trava mais. Os registros do próprio Shield Backup (a pasta oculta .cache) entravam em Arquivos e podiam tomar o lugar do registro da restauração. Escolher nada em Arquivos ou na Galeria deixa o item de fora, em vez de levar tudo
+- Shield Backup: "Atualizações do sistema" e "shieldUI", que são do próprio sistema, não aparecem mais na lista
+### en
+- Shield Backup: in "Back up" nothing comes checked and the blue mark on the right is gone: an item goes into the backup by what is chosen in it (the boxes of its parts, or what is tapped in Gallery and Files). "Tirar tudo" became "Remove all"
+- Shield Backup: choosing a photo inside a Gallery album (or tapping Select or Cancel) goes back to the backup, no longer to the start of the Gallery
+- Shield Backup: the system keeps the key of every backup made or opened on the device, and restoring again does not ask for it. It is asked only after reinstalling the app, resetting the system or for a backup from another device
+- Shield Backup: while restoring, what is coming back shows below the bar (the file or the setting, with "…" when the name is long)
+- Shield Backup: in "Restore data", hold a backup to select and delete earlier backups; a notice confirms before deleting for good
+- Shield Backup: restoring no longer hangs. Shield Backup's own logs (the hidden .cache folder) went into Files and could take the place of the restore's log. Choosing nothing in Files or Gallery leaves the item out, instead of taking everything
+- Shield Backup: "System updates" and "shieldUI", which belong to the system itself, no longer show in the list
+
+## build-336
+### pt
 - Shield Backup: a chave de segurança agora tem números e aparece numa linha só, sem espaços (arraste para o lado para ver o resto), com "Copiar" em azul em cima e os botões Cancelar e Prosseguir lado a lado. Prosseguir mostra "Lembre-se": sem a chave não dá para restaurar. "Anotei a chave" começa o backup, sem precisar digitar os últimos caracteres
 - Shield Backup: toda conta faz o backup da própria senha (Conta) sem administrador; só administradores levam as outras contas do aparelho (Contas). Ao restaurar sem administrador, volta o que é da pessoa; Privacidade, Contas e o idioma do aparelho precisam de um administrador
 - Shield Backup: depois de restaurar, aparece "É necessário reiniciar" com o botão Reiniciar. Na volta, o sistema aplica o que é do aparelho todo antes de terminar a animação de início
