@@ -2910,11 +2910,14 @@ tap_last("Restaurar")
 find("Restaurar agora?")
 # only the title, and the buttons side by side: Cancelar on the left, Restaurar on the right
 need(not on_screen("Favoritos, histórico e atalhos do Véu são somados aos de agora. Os outros arquivos com o mesmo nome são substituídos pelos do backup."), "the restore notice still has the text under the title")
-no_b = list(map(int, re.findall(r"\d+", [n for n in nodes() if match(n, "Cancelar")][-1].get("bounds"))))
-yes_b = list(map(int, re.findall(r"\d+", [n for n in nodes() if match(n, "Restaurar")][-1].get("bounds"))))
-need(abs((no_b[1] + no_b[3]) - (yes_b[1] + yes_b[3])) < 20 and no_b[2] <= yes_b[0], f"Cancelar and Restaurar are not side by side: {no_b} {yes_b}")
+box = lambda n: list(map(int, re.findall(r"\d+", n.get("bounds"))))
+no_b = box([n for n in nodes() if match(n, "Cancelar")][-1])
+yes_n = [n for n in nodes() if match(n, "Restaurar")]  # the one of the page is behind the notice
+yes_n.sort(key=lambda n: abs((box(n)[1] + box(n)[3]) - (no_b[1] + no_b[3])))
+yes_b = box(yes_n[0])
+need(abs((no_b[1] + no_b[3]) - (yes_b[1] + yes_b[3])) < 20 and no_b[2] <= yes_b[0], f"Cancelar and Restaurar are not side by side: {no_b} {[box(n) for n in yes_n]}")
 shot("backup-aviso-restaurar")
-tap_last("Restaurar")
+tap_node(yes_n[0])
 # the line under the bar: what is coming back ("Arquivos  ›  Documentos/nota-do-backup.txt"), on one line
 end = time.time() + 120
 named = None
