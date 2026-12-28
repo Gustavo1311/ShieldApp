@@ -2358,13 +2358,8 @@ tap("Entrar com o Google")
 find("JavaScript ligado só para entrar na conta", 60)
 shot("email-gmail-veu")
 key("KEYCODE_BACK")
-end = time.time() + 30
-told = False
-while time.time() < end and not (told and on_screen("Login cancelado")):
-    told |= on_screen("JavaScript do Véu desligado de novo")
-    time.sleep(0.3)
-need(told, "Email did not say JavaScript of Véu is off again")
-find("Login cancelado", 10)
+find("Login cancelado", 30)
+need(any((n.get("text") or "").startswith("JavaScript do Véu desligado de novo") for n in nodes()), "Email did not say JavaScript of Véu is off again")
 need(on_screen("Usar senha de app"), "the cancelled login does not offer the app password")
 tap("Fechar")
 adb("shell", f"rm -f {OAUTH}")
