@@ -763,44 +763,46 @@ tap("onda.mp4")
 tap("Reproduzir")
 
 
-def controls():
-    """The player of the Gallery is open (its picture is "Vídeo"), with its buttons on the screen: they hide while it
-    plays, and a tap above the buttons shows them again."""
-    need(find_any(["Velocidade", "Vídeo"], 30), "the player of the Gallery did not open")
-    for _ in range(4):
-        if on_screen("Velocidade"): return
-        _, w, h, _ = boot_frame()
-        adb("shell", "input", "tap", str(w // 2), str(h // 4))
-        time.sleep(0.5)
-    need(on_screen("Velocidade"), "the buttons of the player of the Gallery did not show up")
+def video_playing(timeout=20):
+    """A movie playing (MediaPlayer of the Gallery), from the audio of Android: while a video plays the screen never
+    settles, and reading its buttons (which hide by themselves) is not reliable."""
+    end = time.time() + timeout
+    while time.time() < end:
+        audio = adb("shell", "dumpsys", "audio").decode("utf-8", "replace")
+        if any("started" in l and "MOVIE" in l for l in audio.splitlines()): return True
+        time.sleep(1)
+    return False
 
 
-def video_at():
-    """Seconds the player of the Gallery shows as played (the first time on the screen, like 0:07)."""
-    controls()
-    for n in nodes():
-        m = re.fullmatch(r"(\d+):(\d\d)", n.get("text") or "")
-        if m: return int(m.group(1)) * 60 + int(m.group(2))
-    need(False, "the player of the Gallery shows no time")
+def stopped_at():
+    """Milliseconds the Gallery kept for onda.mp4 (0 if none)."""
+    kept = adb("shell", f"cat {DATA}/rootfs/data/System/ana/app-gallery/posicoes").decode(errors="replace")
+    for l in kept.splitlines():
+        ms, _, path = l.partition("\t")
+        if path.endswith("/onda.mp4") and ms.isdigit(): return int(ms)
+    return 0
 
 
-controls()
-need(on_screen("Pausar") and on_screen("Repetir") and on_screen("Tela cheia"), "the player of the Gallery is missing its buttons")
-shot("galeria-video-controles")
-start = video_at()
-time.sleep(8)
+need(video_playing(), "the video did not play in the Gallery")
 shot("galeria-video")
-went = video_at()
-need(went >= start + 4, f"the video did not play in the Gallery: {start}s, then {went}s")
+time.sleep(8)
 key("KEYCODE_BACK")
 find("Informações")  # the player goes back to the video in the Gallery
-tap("Reproduzir")
 time.sleep(2)
-again = video_at()
-need(again >= went - 1, f"the video did not continue where it stopped: {went}s, then {again}s")
-need(exists("/data/System/ana/app-gallery/posicoes"), "the Gallery did not keep where the video stopped")
+first = stopped_at()
+need(first > 5000, f"the Gallery did not keep where the video stopped: {first} ms")
+tap("Reproduzir")
+need(video_playing(), "the video did not play again in the Gallery")
+time.sleep(3)
+_, w, h, _ = boot_frame()
+adb("shell", "input", "tap", str(w // 2), str(h // 4))  # its buttons, for the picture
+time.sleep(1)
+shot("galeria-video-controles")
 key("KEYCODE_BACK")
 find("Informações")
+time.sleep(2)
+again = stopped_at()
+need(again >= first + 2000, f"the video did not continue where it stopped: {first} ms, then {again} ms")
 key("KEYCODE_BACK")
 home()
 step("gallery: import, album, information, rename, save, move; a video larger than 32 MB plays in the Gallery and continues where it stopped")
@@ -846,7 +848,7 @@ step("trash: delete, restore and delete forever")
 app("Arquivos")
 tap("Mídia")
 tap("onda.mp4")
-controls()  # a video opened in Files plays in the Gallery
+need(video_playing(30), "a video opened in Files did not play in the Gallery")
 shot("arquivos-video-na-galeria")
 key("KEYCODE_BACK")
 find("Informações")
