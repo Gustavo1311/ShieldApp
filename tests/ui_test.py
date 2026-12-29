@@ -965,7 +965,9 @@ tap("Bloquear")
 time.sleep(2)
 need(not camera_open(), "the camera stayed on with the screen locked")
 unlock("segredo1")
-tap("Última foto")
+tap("Última foto")  # the last one is a video: it plays in the Gallery
+find_any(["Velocidade", "Vídeo"], 30)
+key("KEYCODE_BACK")
 find("Informações")
 key("KEYCODE_BACK")
 find("Gravar vídeo")  # opened by Camera: goes back to it
