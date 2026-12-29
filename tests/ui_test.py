@@ -555,7 +555,11 @@ tap(MENU)
 for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Configurações", "Galeria", "Câmera", "Música"]:
     find(a)
 need(not on_screen("Programas"), "Programas is still in the app menu")
-need(not on_screen("Vídeo"), "the Video app is still in the menu: videos play in the Gallery")
+if on_screen("Vídeo"):  # what is still there, to tell an old entry from a package that did not go away
+    seen = [(n.get("class"), n.get("text"), n.get("content-desc"), n.get("bounds")) for n in nodes() if match(n, "Vídeo")]
+    left = adb("shell", f"ls {DATA}/rootfs/var/lib/spi/installed/ {DATA}/rootfs/usr/share/applications/; cat {DATA}/rootfs/etc/spi/retired; "
+               f"grep -a -i -E 'spi|video' {DATA}/rootfs/var/log/boot.log | tail -30").decode(errors="replace")
+    need(False, f"the Video app is still in the menu: videos play in the Gallery. {seen}\n{left}")
 time.sleep(2)
 shot("menu-aligned")
 need(not on_screen("sysinfo") and not on_screen("hello-shield"), "command-line tools are still in the menu")
