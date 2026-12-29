@@ -5,6 +5,14 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- O app Vídeo saiu do sistema: os vídeos ficam e tocam na Galeria, com os mesmos controles (voltar e avançar 10 segundos, velocidade, repetir e tela cheia) e continuando de onde pararam. Vídeos abertos no Arquivos e no Email também tocam na Galeria
+- Câmera: durante a gravação, o botão de parar ficou menor: um anel com um quadradinho vermelho no meio, e não mais um quadrado vermelho do tamanho do botão
+### en
+- The Video app left the system: videos stay and play in the Gallery, with the same controls (back and forward 10 seconds, speed, repeat and full screen) and continuing where they stopped. Videos opened in Files and Email also play in the Gallery
+- Camera: while recording, the stop button is smaller: a ring with a small red square in the middle, no longer a red square the size of the button
+
+## build-358
+### pt
 - Shield Backup: restaurar pede a chave de segurança toda vez. A chave continua aparecendo uma vez, ao fazer o backup, e o sistema não guarda mais nenhuma (a lista que a versão anterior guardou é apagada)
 - Shield Backup: o aviso "Restaurar agora?" ficou só com o título, e os botões Cancelar e Restaurar ficam lado a lado
 - Shield Backup: na sincronização automática, "Selecionar items de backup" abre a mesma lista de "Fazer backup", com o botão Escolher. O que vai nos backups automáticos fica separado do que é escolhido em "Fazer backup"

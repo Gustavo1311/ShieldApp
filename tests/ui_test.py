@@ -552,9 +552,10 @@ need(not nav, f"the navigation buttons of Android are on the screen: {nav}")
 shot("sem-botoes-do-android")
 step("the navigation buttons of Android are hidden")
 tap(MENU)
-for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Configurações", "Galeria", "Câmera", "Vídeo", "Música"]:
+for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Configurações", "Galeria", "Câmera", "Música"]:
     find(a)
 need(not on_screen("Programas"), "Programas is still in the app menu")
+need(not on_screen("Vídeo"), "the Video app is still in the menu: videos play in the Gallery")
 time.sleep(2)
 shot("menu-aligned")
 need(not on_screen("sysinfo") and not on_screen("hello-shield"), "command-line tools are still in the menu")
@@ -759,12 +760,41 @@ app("Galeria")
 tap("Tudo")
 tap("onda.mp4")
 tap("Reproduzir")
-time.sleep(6)
-shot("video")
+
+
+def video_at():
+    """Seconds the player of the Gallery shows as played (the first time on the screen, like 0:07)."""
+    if not on_screen("Velocidade"):  # the controls hide while playing: a tap above the buttons shows them
+        _, w, h, _ = boot_frame()
+        adb("shell", "input", "tap", str(w // 2), str(h // 4))
+        find("Velocidade", 10)
+    for n in nodes():
+        m = re.fullmatch(r"(\d+):(\d\d)", n.get("text") or "")
+        if m: return int(m.group(1)) * 60 + int(m.group(2))
+    need(False, "the player of the Gallery shows no time")
+
+
+find("Velocidade", 20)
+need(on_screen("Pausar") and on_screen("Repetir") and on_screen("Tela cheia"), "the player of the Gallery is missing its buttons")
+shot("galeria-video-controles")
+start = video_at()
+time.sleep(8)
+shot("galeria-video")
+went = video_at()
+need(went >= start + 4, f"the video did not play in the Gallery: {start}s, then {went}s")
 key("KEYCODE_BACK")
-find("Informações")  # opened by Gallery: goes back to it
+find("Informações")  # the player goes back to the video in the Gallery
+tap("Reproduzir")
+find("Velocidade", 20)
+time.sleep(2)
+again = video_at()
+need(again >= went - 1, f"the video did not continue where it stopped: {went}s, then {again}s")
+need(exists("/data/System/ana/app-gallery/posicoes"), "the Gallery did not keep where the video stopped")
+key("KEYCODE_BACK")
+find("Informações")
+key("KEYCODE_BACK")
 home()
-step("gallery: import, album, information, rename, save, move and video larger than 32 MB")
+step("gallery: import, album, information, rename, save, move; a video larger than 32 MB plays in the Gallery and continues where it stopped")
 
 photo = f"{DATA}/rootfs/home/ana/Midia/Ferias/praia_azul.jpg"
 def in_trash():
@@ -804,14 +834,20 @@ tap("Fechar Arquivos")
 home()
 step("trash: delete, restore and delete forever")
 
-app("Vídeo")
-find("onda.mp4")
-time.sleep(1)
-shot("video-list")
-tap("Lixeira")
-find("A lixeira está vazia")
+app("Arquivos")
+tap("Mídia")
+tap("onda.mp4")
+find("Velocidade", 30)  # a video opened in Files plays in the Gallery
+shot("arquivos-video-na-galeria")
 key("KEYCODE_BACK")
+find("Informações")
+key("KEYCODE_BACK")
+find("onda.mp4")  # opened by Files: goes back to it
 home()
+tap("Visão geral")
+tap("Fechar Galeria")
+home()
+step("Files: a video opens and plays in the Gallery")
 app("Música")
 tap("Importar do Android")
 pick("mar.mp3")
@@ -867,6 +903,15 @@ x, y = center("Gravar vídeo")
 adb("shell", "input", "tap", str(x), str(y))
 time.sleep(7)
 shot("camera-recording")
+# stopping: a ring with a small red square in the middle, not a red square the size of the button
+stop = next((n for n in nodes() if n.get("content-desc") == "Parar gravação"), None)
+need(stop is not None, "no Parar gravação while recording")
+x1, y1, x2, y2 = map(int, re.findall(r"\d+", stop.get("bounds")))
+px, w, h, _ = boot_frame()
+red = sum(1 for yy in range(y1, y2) for xx in range(x1, x2)
+          if px[(yy * w + xx) * 4] > 180 and px[(yy * w + xx) * 4 + 1] < 80 and px[(yy * w + xx) * 4 + 2] < 80)
+need(red < 0.4 * (x2 - x1) * (y2 - y1), f"the red of Parar gravação is too big: {red} of {(x2 - x1) * (y2 - y1)} pixels")
+need(red > 0.03 * (x2 - x1) * (y2 - y1), f"Parar gravação has no red square: {red} pixels")
 adb("shell", "input", "tap", str(x), str(y))
 time.sleep(4)
 vids = [f for f in saved() if f.endswith(".mp4")]
