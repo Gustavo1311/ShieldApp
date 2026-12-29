@@ -763,19 +763,28 @@ tap("onda.mp4")
 tap("Reproduzir")
 
 
-def video_at():
-    """Seconds the player of the Gallery shows as played (the first time on the screen, like 0:07)."""
-    if not on_screen("Velocidade"):  # the controls hide while playing: a tap above the buttons shows them
+def controls():
+    """The player of the Gallery is open (its picture is "Vídeo"), with its buttons on the screen: they hide while it
+    plays, and a tap above the buttons shows them again."""
+    need(find_any(["Velocidade", "Vídeo"], 30), "the player of the Gallery did not open")
+    for _ in range(4):
+        if on_screen("Velocidade"): return
         _, w, h, _ = boot_frame()
         adb("shell", "input", "tap", str(w // 2), str(h // 4))
-        find("Velocidade", 10)
+        time.sleep(0.5)
+    need(on_screen("Velocidade"), "the buttons of the player of the Gallery did not show up")
+
+
+def video_at():
+    """Seconds the player of the Gallery shows as played (the first time on the screen, like 0:07)."""
+    controls()
     for n in nodes():
         m = re.fullmatch(r"(\d+):(\d\d)", n.get("text") or "")
         if m: return int(m.group(1)) * 60 + int(m.group(2))
     need(False, "the player of the Gallery shows no time")
 
 
-find("Velocidade", 20)
+controls()
 need(on_screen("Pausar") and on_screen("Repetir") and on_screen("Tela cheia"), "the player of the Gallery is missing its buttons")
 shot("galeria-video-controles")
 start = video_at()
@@ -786,7 +795,6 @@ need(went >= start + 4, f"the video did not play in the Gallery: {start}s, then 
 key("KEYCODE_BACK")
 find("Informações")  # the player goes back to the video in the Gallery
 tap("Reproduzir")
-find("Velocidade", 20)
 time.sleep(2)
 again = video_at()
 need(again >= went - 1, f"the video did not continue where it stopped: {went}s, then {again}s")
@@ -838,7 +846,7 @@ step("trash: delete, restore and delete forever")
 app("Arquivos")
 tap("Mídia")
 tap("onda.mp4")
-find("Velocidade", 30)  # a video opened in Files plays in the Gallery
+controls()  # a video opened in Files plays in the Gallery
 shot("arquivos-video-na-galeria")
 key("KEYCODE_BACK")
 find("Informações")
