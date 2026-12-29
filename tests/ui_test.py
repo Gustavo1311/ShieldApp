@@ -858,6 +858,9 @@ key("KEYCODE_BACK")
 find("Informações")
 key("KEYCODE_BACK")
 find("onda.mp4")  # opened by Files: goes back to it
+adb("shell", "input", "keycombination", "KEYCODE_ALT_LEFT", "KEYCODE_F4")  # Files and the Gallery close, like before this step
+time.sleep(1.5)
+need(not on_screen("onda.mp4"), "Alt+F4 did not close Files")
 app("Galeria")
 find("Tudo")
 adb("shell", "input", "keycombination", "KEYCODE_ALT_LEFT", "KEYCODE_F4")  # closes the Gallery: the overview later counts on it
