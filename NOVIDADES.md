@@ -5,6 +5,24 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Shield Backup: restaurar pede a chave de segurança toda vez. A chave continua aparecendo uma vez, ao fazer o backup, e o sistema não guarda mais nenhuma (a lista que a versão anterior guardou é apagada)
+- Shield Backup: o aviso "Restaurar agora?" ficou só com o título, e os botões Cancelar e Restaurar ficam lado a lado
+- Shield Backup: na sincronização automática, "Selecionar items de backup" abre a mesma lista de "Fazer backup", com o botão Escolher. O que vai nos backups automáticos fica separado do que é escolhido em "Fazer backup"
+- Shield Backup: "O que restaurar" mostra a data do backup, e não mais um número
+- Email: Outlook / Hotmail entra pela página da Microsoft, aberta dentro do próprio Email
+- Email: o Gmail pode entrar pela página do Google no Véu, sem senha de app nem verificação em duas etapas. O JavaScript do Véu liga só nessa janela e desliga ao voltar, com um aviso. Se o Google recusar o Véu, "Usar senha de app" continua lá
+- Email: o login da Microsoft e do Google precisa do ID do app registrado em cada um, em /etc/shield/email-oauth.conf (microsoft.id, google.id e google.secret). Sem ele, o Email avisa que o login não está configurado
+### en
+- Shield Backup: restoring asks for the security key every time. The key still shows once, when the backup is made, and the system no longer keeps any (the list the previous version kept is erased)
+- Shield Backup: the "Restaurar agora?" notice has only its title, and the Cancel and Restore buttons are side by side
+- Shield Backup: in automatic sync, "Select backup items" opens the same list as "Back up", with the Choose button. What goes into automatic backups is kept apart from what is chosen in "Back up"
+- Shield Backup: "What to restore" shows the date of the backup, no longer a number
+- Email: Outlook / Hotmail signs in through the Microsoft page, opened inside Email itself
+- Email: Gmail can sign in through the Google page in Véu, with no app password or 2-step verification. Véu's JavaScript turns on only in that window and off when coming back, with a notice. If Google refuses Véu, "Use an app password" is still there
+- Email: signing in with Microsoft and Google needs the ID of the app registered with each, in /etc/shield/email-oauth.conf (microsoft.id, google.id and google.secret). Without it, Email says the sign-in is not set up
+
+## build-344
+### pt
 - Shield Backup: em "Fazer backup" nada vem marcado e a marca azul à direita saiu: um item entra no backup pelo que é escolhido nele (as caixas das partes, ou o que for tocado na Galeria e em Arquivos). "Tirar tudo" virou "Remover tudo"
 - Shield Backup: escolher uma foto dentro de um álbum da Galeria (ou tocar em Selecionar ou Cancelar) volta para o backup, e não mais para o início da Galeria
 - Shield Backup: o sistema guarda a chave de cada backup feito ou aberto no aparelho, e restaurar de novo não pede a chave. Ela só é pedida depois de reinstalar o app, resetar o sistema ou num backup de outro aparelho
