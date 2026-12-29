@@ -555,11 +555,8 @@ tap(MENU)
 for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Configurações", "Galeria", "Câmera", "Música"]:
     find(a)
 need(not on_screen("Programas"), "Programas is still in the app menu")
-if on_screen("Vídeo"):  # what is still there, to tell an old entry from a package that did not go away
-    seen = [(n.get("class"), n.get("text"), n.get("content-desc"), n.get("bounds")) for n in nodes() if match(n, "Vídeo")]
-    left = adb("shell", f"ls {DATA}/rootfs/var/lib/spi/installed/ {DATA}/rootfs/usr/share/applications/; cat {DATA}/rootfs/etc/spi/retired; "
-               f"grep -a -i -E 'spi|video' {DATA}/rootfs/var/log/boot.log | tail -30").decode(errors="replace")
-    need(False, f"the Video app is still in the menu: videos play in the Gallery. {seen}\n{left}")
+# still installed on this first start (the spi of the old kernel ran), but out of the menu
+need(not on_screen("Vídeo"), "the Video app is still in the menu: videos play in the Gallery")
 time.sleep(2)
 shot("menu-aligned")
 need(not on_screen("sysinfo") and not on_screen("hello-shield"), "command-line tools are still in the menu")
@@ -1442,7 +1439,7 @@ time.sleep(2)
 need(not lying(), "with portrait mode on the Gallery lay down")
 tilt(False)
 home()
-step("portrait: the system stands up, only Camera, Video and Gallery follow the phone")
+step("portrait: the system stands up, only Camera and Gallery follow the phone")
 
 key("KEYCODE_POWER")
 time.sleep(1)
@@ -1470,6 +1467,10 @@ if on_screen("Barra: Terminal"):
     raise SystemExit("FAILED: the bar was not remembered")
 need(on_screen("Monitor") and on_screen("Cofre"), "the home screen was not remembered")
 need(exists("/data/System/ana/shield-ui/home"), "the home screen is not in /data")
+# the first start after the update ran the spi of the kernel that was installed; this one removes the Video app
+need(b"yes" not in adb("shell", f"[ -e {DATA}/rootfs/var/lib/spi/installed/app-video.manifest ] && echo yes"),
+     "the Video app is still installed after restarting: it left the system")
+need(b"yes" not in adb("shell", f"[ -e {DATA}/rootfs/usr/share/applications/video.app ] && echo yes"), "video.app is still there")
 app("Cofre")
 find("Cofre trancado")
 step("data and bar kept, vault locked after restarting")
