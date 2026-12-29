@@ -858,6 +858,11 @@ key("KEYCODE_BACK")
 find("Informações")
 key("KEYCODE_BACK")
 find("onda.mp4")  # opened by Files: goes back to it
+app("Galeria")
+find("Tudo")
+adb("shell", "input", "keycombination", "KEYCODE_ALT_LEFT", "KEYCODE_F4")  # closes the Gallery: the overview later counts on it
+time.sleep(1.5)
+need(not on_screen("Tudo"), "Alt+F4 did not close the Gallery")
 home()
 step("Files: a video opens and plays in the Gallery")
 app("Música")
