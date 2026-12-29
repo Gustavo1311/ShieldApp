@@ -764,13 +764,17 @@ tap("Reproduzir")
 
 
 def video_playing(timeout=20):
-    """A movie playing (MediaPlayer of the Gallery), from the audio of Android: while a video plays the screen never
-    settles, and reading its buttons (which hide by themselves) is not reliable."""
+    """A video moving on the screen (the Gallery plays it): two captures a moment apart differ in the middle. While a
+    video plays the screen never settles, and reading its buttons (which hide by themselves) is not reliable."""
     end = time.time() + timeout
     while time.time() < end:
-        audio = adb("shell", "dumpsys", "audio").decode("utf-8", "replace")
-        if any("started" in l and "MOVIE" in l for l in audio.splitlines()): return True
-        time.sleep(1)
+        a, w, h, _ = boot_frame()
+        time.sleep(1.5)
+        b, w2, h2, _ = boot_frame()
+        if w and (w, h) == (w2, h2) and len(a) == len(b) == w * h * 4:
+            mid = slice((h // 3) * w * 4, (2 * h // 3) * w * 4)  # the pixels come without the header
+            if a[mid] != b[mid] and max(a[mid]) > 40: return True
+        time.sleep(0.5)
     return False
 
 
