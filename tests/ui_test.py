@@ -552,9 +552,11 @@ need(not nav, f"the navigation buttons of Android are on the screen: {nav}")
 shot("sem-botoes-do-android")
 step("the navigation buttons of Android are hidden")
 tap(MENU)
-for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Configurações", "Galeria", "Câmera", "Vídeo", "Música"]:
+for a in ["Arquivos", "Terminal", "Editor de Texto", "Cofre", "Monitor", "Calculadora", "Configurações", "Galeria", "Câmera", "Música"]:
     find(a)
 need(not on_screen("Programas"), "Programas is still in the app menu")
+# still installed on this first start (the spi of the old kernel ran), but out of the menu
+need(not on_screen("Vídeo"), "the Video app is still in the menu: videos play in the Gallery")
 time.sleep(2)
 shot("menu-aligned")
 need(not on_screen("sysinfo") and not on_screen("hello-shield"), "command-line tools are still in the menu")
@@ -759,12 +761,55 @@ app("Galeria")
 tap("Tudo")
 tap("onda.mp4")
 tap("Reproduzir")
-time.sleep(6)
-shot("video")
+
+
+def video_playing(timeout=20):
+    """A video moving on the screen (the Gallery plays it): two captures a moment apart differ in the middle. While a
+    video plays the screen never settles, and reading its buttons (which hide by themselves) is not reliable."""
+    end = time.time() + timeout
+    while time.time() < end:
+        a, w, h, _ = boot_frame()
+        time.sleep(1.5)
+        b, w2, h2, _ = boot_frame()
+        if w and (w, h) == (w2, h2) and len(a) == len(b) == w * h * 4:
+            mid = slice((h // 3) * w * 4, (2 * h // 3) * w * 4)  # the pixels come without the header
+            if a[mid] != b[mid] and max(a[mid]) > 40: return True
+        time.sleep(0.5)
+    return False
+
+
+def stopped_at():
+    """Milliseconds the Gallery kept for onda.mp4 (0 if none)."""
+    kept = adb("shell", f"cat {DATA}/rootfs/data/System/ana/app-gallery/posicoes").decode(errors="replace")
+    for l in kept.splitlines():
+        ms, _, path = l.partition("\t")
+        if path.endswith("/onda.mp4") and ms.isdigit(): return int(ms)
+    return 0
+
+
+need(video_playing(), "the video did not play in the Gallery")
+shot("galeria-video")
+time.sleep(8)
 key("KEYCODE_BACK")
-find("Informações")  # opened by Gallery: goes back to it
+find("Informações")  # the player goes back to the video in the Gallery
+time.sleep(2)
+first = stopped_at()
+need(first > 5000, f"the Gallery did not keep where the video stopped: {first} ms")
+tap("Reproduzir")
+need(video_playing(), "the video did not play again in the Gallery")
+time.sleep(3)
+_, w, h, _ = boot_frame()
+adb("shell", "input", "tap", str(w // 2), str(h // 4))  # its buttons, for the picture
+time.sleep(1)
+shot("galeria-video-controles")
+key("KEYCODE_BACK")
+find("Informações")
+time.sleep(2)
+again = stopped_at()
+need(again >= first + 2000, f"the video did not continue where it stopped: {first} ms, then {again} ms")
+key("KEYCODE_BACK")
 home()
-step("gallery: import, album, information, rename, save, move and video larger than 32 MB")
+step("gallery: import, album, information, rename, save, move; a video larger than 32 MB plays in the Gallery and continues where it stopped")
 
 photo = f"{DATA}/rootfs/home/ana/Midia/Ferias/praia_azul.jpg"
 def in_trash():
@@ -804,14 +849,25 @@ tap("Fechar Arquivos")
 home()
 step("trash: delete, restore and delete forever")
 
-app("Vídeo")
-find("onda.mp4")
-time.sleep(1)
-shot("video-list")
-tap("Lixeira")
-find("A lixeira está vazia")
+app("Arquivos")
+tap("Mídia")
+tap("onda.mp4")
+need(video_playing(30), "a video opened in Files did not play in the Gallery")
+shot("arquivos-video-na-galeria")
 key("KEYCODE_BACK")
+find("Informações")
+key("KEYCODE_BACK")
+find("onda.mp4")  # opened by Files: goes back to it
+adb("shell", "input", "keycombination", "KEYCODE_ALT_LEFT", "KEYCODE_F4")  # Files and the Gallery close, like before this step
+time.sleep(1.5)
+need(not on_screen("onda.mp4"), "Alt+F4 did not close Files")
+app("Galeria")
+find("Tudo")
+adb("shell", "input", "keycombination", "KEYCODE_ALT_LEFT", "KEYCODE_F4")  # closes the Gallery: the overview later counts on it
+time.sleep(1.5)
+need(not on_screen("Tudo"), "Alt+F4 did not close the Gallery")
 home()
+step("Files: a video opens and plays in the Gallery")
 app("Música")
 tap("Importar do Android")
 pick("mar.mp3")
@@ -867,6 +923,15 @@ x, y = center("Gravar vídeo")
 adb("shell", "input", "tap", str(x), str(y))
 time.sleep(7)
 shot("camera-recording")
+# stopping: a ring with a small red square in the middle, not a red square the size of the button
+stop = next((n for n in nodes() if n.get("content-desc") == "Parar gravação"), None)
+need(stop is not None, "no Parar gravação while recording")
+x1, y1, x2, y2 = map(int, re.findall(r"\d+", stop.get("bounds")))
+px, w, h, _ = boot_frame()
+red = sum(1 for yy in range(y1, y2) for xx in range(x1, x2)
+          if px[(yy * w + xx) * 4] > 180 and px[(yy * w + xx) * 4 + 1] < 80 and px[(yy * w + xx) * 4 + 2] < 80)
+need(red < 0.4 * (x2 - x1) * (y2 - y1), f"the red of Parar gravação is too big: {red} of {(x2 - x1) * (y2 - y1)} pixels")
+need(red > 0.03 * (x2 - x1) * (y2 - y1), f"Parar gravação has no red square: {red} pixels")
 adb("shell", "input", "tap", str(x), str(y))
 time.sleep(4)
 vids = [f for f in saved() if f.endswith(".mp4")]
@@ -908,7 +973,9 @@ tap("Bloquear")
 time.sleep(2)
 need(not camera_open(), "the camera stayed on with the screen locked")
 unlock("segredo1")
-tap("Última foto")
+tap("Última foto")  # the last one is a video: it plays in the Gallery
+find_any(["Velocidade", "Vídeo"], 30)
+key("KEYCODE_BACK")
 find("Informações")
 key("KEYCODE_BACK")
 find("Gravar vídeo")  # opened by Camera: goes back to it
@@ -1393,7 +1460,7 @@ time.sleep(2)
 need(not lying(), "with portrait mode on the Gallery lay down")
 tilt(False)
 home()
-step("portrait: the system stands up, only Camera, Video and Gallery follow the phone")
+step("portrait: the system stands up, only Camera and Gallery follow the phone")
 
 key("KEYCODE_POWER")
 time.sleep(1)
@@ -1421,6 +1488,10 @@ if on_screen("Barra: Terminal"):
     raise SystemExit("FAILED: the bar was not remembered")
 need(on_screen("Monitor") and on_screen("Cofre"), "the home screen was not remembered")
 need(exists("/data/System/ana/shield-ui/home"), "the home screen is not in /data")
+# the first start after the update ran the spi of the kernel that was installed; this one removes the Video app
+need(b"yes" not in adb("shell", f"[ -e {DATA}/rootfs/var/lib/spi/installed/app-video.manifest ] && echo yes"),
+     "the Video app is still installed after restarting: it left the system")
+need(b"yes" not in adb("shell", f"[ -e {DATA}/rootfs/usr/share/applications/video.app ] && echo yes"), "video.app is still there")
 app("Cofre")
 find("Cofre trancado")
 step("data and bar kept, vault locked after restarting")
