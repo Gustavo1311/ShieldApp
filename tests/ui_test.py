@@ -2031,6 +2031,13 @@ tap("Menu")
 tap("Download")  # nothing in it yet: an icon and a line in the center
 find("Nenhum download baixado")
 shot("veu-download-vazio")
+# the history before any page: an icon in the center and a line under it
+tap("Menu")
+tap("Histórico")
+if find_any(["Nenhum histórico encontrado", "Hoje"], 20) == "Nenhum histórico encontrado":
+    need(any(n.get("content-desc") == "Nenhum histórico encontrado" for n in nodes()), "the empty history has no icon")
+    shot("veu-historico-vazio")
+key("KEYCODE_BACK")
 put("/tmp/praia.jpg", f"{DATA}/rootfs/home/ana/vazia/praia.jpg")
 tap("Menu")
 tap("Download")
@@ -2048,8 +2055,8 @@ find("Pasta de download: Download")
 key("KEYCODE_BACK")
 scroll("Torrent")
 tap("Torrent")  # always on and always direct, never through Tor: no switch, the warning comes with the first torrent
-text_with("veem o seu IP")
 find("Limite de download: Sem limite")
+need(not any("veem o seu IP" in (n.get("text") or "") for n in nodes()), "Ajustes > Torrent still has the line at the top")
 find("Enviar enquanto baixa")
 need(not on_screen("Ativar torrent"), "Ajustes > Torrent still has Ativar torrent")
 shot("veu-ajustes-torrent")
@@ -2098,7 +2105,7 @@ for name, pic, now in (("Claro", "claro", "Manter tema do sistema"), ("Escuro", 
 # Tor: off at first, with only the switch; on, the options and a notification that stays
 tap("Rede Tor")
 find("Ativar tor")
-lead = center("Ativar a rede tor para navegar em segurança.")
+lead = center("Ative a rede tor para navegar em segurança.")
 need(abs(lead[0] - 540) < 60, f"the line of Rede Tor is not centered: {lead}")
 need(not on_screen("Pontes: desligadas"), "the Tor options only show with Tor on")
 shot("veu-ajustes-tor-desligado")
@@ -2401,17 +2408,19 @@ else:
 home()
 step("Email: local mail notice, reading and reply")
 
-# Outlook and Gmail: the login in the page of the provider. Without the IDs it says so; with them, Outlook opens the
-# page of Microsoft inside Email and Gmail opens Véu, with JavaScript only for that window
+# Outlook and Gmail: the login in the page of the provider, with the IDs that come in the package app-mail. An
+# administrator may turn one off in /etc/shield/email-oauth.conf (an empty ID): then it says so. With them, Outlook
+# opens the page of Microsoft inside Email and Gmail opens Véu, with JavaScript only for that window
 OAUTH = f"{DATA}/rootfs/etc/shield/email-oauth.conf"
-adb("shell", f"rm -f {OAUTH}")
+need(exists("/usr/share/app-mail/oauth.conf"), "the IDs of the logins did not come in the package app-mail")
+adb("shell", f"printf 'microsoft.id=\\n' > {OAUTH}")
 app("Email")
 tap("Ajustes", 30)
 tap("Adicionar conta")
 tap("Outlook / Hotmail")
 find("Login com a Microsoft não configurado", 20)
 tap("Fechar")
-adb("shell", f"printf 'microsoft.id=00000000-0000-0000-0000-000000000000\\ngoogle.id=teste.apps.googleusercontent.com\\ngoogle.secret=teste\\n' > {OAUTH}")
+adb("shell", f"rm -f {OAUTH}")
 tap("Adicionar conta")
 tap("Outlook / Hotmail")
 find("Entrar com a Microsoft", 20)
@@ -2435,7 +2444,7 @@ need(on_screen("Usar senha de app"), "the cancelled login does not offer the app
 tap("Fechar")
 adb("shell", f"rm -f {OAUTH}")
 home()
-step("Email: Outlook inside Email and Gmail in Véu, with JavaScript only for the login")
+step("Email: the IDs come in the system; Outlook inside Email and Gmail in Véu, with JavaScript only for the login")
 
 app("Calendário")
 tap("Feriados")
@@ -3208,6 +3217,58 @@ need(on_screen("Sistema (interface, núcleo e serviços)"), "the memory of the s
 shot("monitor-ram")
 home()
 step("Monitor: the memory of Shield OS and of each app")
+
+# ---------- Ajustes > Sobre > Restaurar: what goes, a backup first, the password, and the system starts again ----------
+# without being downloaded (the system stays; accounts, files and programs of the people go, the backups are kept)
+def sbks(folder):
+    out = adb("shell", f"ls {DATA}/rootfs{folder} 2>/dev/null").decode("utf-8", "replace")
+    return [l for l in out.split() if l.endswith(".sbk")]
+
+
+backups = sbks("/home/ana/Backup")
+need(backups, "there is no backup of the account before restoring")
+need(b"yes" not in adb("shell", f"[ -e {DATA}/shieldos.zip ] && echo yes"), "the system zip is still on the phone before restoring")
+app("Configurações")
+scroll("Sobre")
+tap("Sobre")
+scroll("Restaurar")
+need(not on_screen("Apagar tudo e reinstalar"), "Sobre still says Apagar tudo e reinstalar")
+tap("Restaurar")
+find("Você deseja restaurar todo o sistema?")
+find("Você irá perder todos os dados como: conta, fotos e vídeos.")
+for t in ("Contas e senhas", "Fotos e vídeos", "Arquivos e documentos", "Emails", "Cofre"):
+    find(t)
+shot("restaurar-lista")
+scroll("Prosseguir")
+for t in ("Programas que você instalou", "Digitais cadastradas", "Discos virtuais", "Ajustes do sistema"):
+    scroll(t)
+shot("restaurar-lista-fim")
+tap("Prosseguir")
+find("Fazer backup?")
+find("Faça backup para poder recuperar os seus arquivos após restaurar.")
+both = [n for n in nodes() if n.get("text") in ("Fazer backup", "Prosseguir")]
+need(len(both) == 2, f"the two buttons are not there: {[n.get('text') for n in both]}")
+tops = [re.findall(r"\d+", n.get("bounds"))[1] for n in both]
+need(tops[0] == tops[1], "Fazer backup and Prosseguir are not side by side")
+shot("restaurar-backup")
+tap("Prosseguir")
+find("Confirme sua senha", 20)
+write("Senha", "segredo1")
+tap("Confirmar")
+find("Crie sua conta", 180)
+shot("restaurar-conta")
+need(not exists("/home/ana/Documentos/nota-do-backup.txt", 3), "the files of the account are still there after restoring")
+need(exists("/etc/os-release", 3) and exists("/usr/share/applications/gallery.app", 3), "the system itself went away")
+need(b"yes" not in adb("shell", f"[ -e {DATA}/shieldos.zip ] && echo yes"), "the system was downloaded again")
+kept = sbks("/var/lib/shield-backup/guardados")
+need(sorted(kept) == sorted(backups), f"the backups were not kept: {kept} (before: {backups})")
+account(*PT)
+find("Você pode mudar isso depois em Configurações.", 60)
+tap("Continuar")
+tap("Começar a usar")
+find(MENU)
+need(sorted(sbks("/home/ana/Backup")) == sorted(backups), "the kept backups did not go to the folder Backup of the new account")
+step("Ajustes > Restaurar: the list, a backup first, the password; the system starts again without downloading and the backups stay")
 
 # ---------- language change and new installation in English ----------
 app("Configurações")
