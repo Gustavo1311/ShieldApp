@@ -5,6 +5,20 @@ A seção mais nova fica no topo. Ao gerar uma versão, o CI usa a primeira seç
 
 ## Nova versão
 ### pt
+- Ajustes > Sobre: "Apagar tudo e reinstalar" virou "Restaurar". Ele mostra o que será apagado (contas, fotos e vídeos, arquivos, emails, cofre, programas instalados, digitais, discos e ajustes), oferece fazer um backup antes e pede a senha. O sistema se restaura sozinho, sem baixar nada de novo, e os backups da pasta Backup passam para a primeira conta criada depois
+- Email: o login do Outlook / Hotmail e do Gmail já vem configurado no sistema, sem senha de app. Um administrador ainda pode trocar os IDs em /etc/shield/email-oauth.conf
+- Véu: no menu, tocar e segurar Downloads (e os outros ícones) não vibra mais; só o Bloqueador de anúncio tem opções ao segurar
+- Véu: o histórico vazio mostra um ícone no centro e "Nenhum histórico encontrado"
+- Véu: em Rede Tor, o texto agora diz "Ative a rede tor para navegar em segurança", e em Torrent saiu o texto do topo
+### en
+- Settings > About: "Erase everything and reinstall" became "Restore". It shows what will be erased (accounts, photos and videos, files, emails, vault, installed programs, fingerprints, disks and settings), offers a backup first and asks for the password. The system restores itself without downloading anything again, and the backups in the Backup folder go to the first account created afterwards
+- Email: the Outlook / Hotmail and Gmail logins come set up in the system, without an app password. An administrator can still change the IDs in /etc/shield/email-oauth.conf
+- Véu: in the menu, touching and holding Downloads (and the other icons) no longer vibrates; only the Ad blocker has options when held
+- Véu: the empty history shows an icon in the center and "No history found"
+- Véu: in Tor network, the text now says "Turn on the tor network to browse safely", and the text at the top of Torrent is gone
+
+## build-384
+### pt
 - O app Vídeo saiu do sistema: os vídeos ficam e tocam na Galeria, com os mesmos controles (voltar e avançar 10 segundos, velocidade, repetir e tela cheia) e continuando de onde pararam. Vídeos abertos no Arquivos e no Email também tocam na Galeria
 - Câmera: durante a gravação, o botão de parar ficou menor: um anel com um quadradinho vermelho no meio, e não mais um quadrado vermelho do tamanho do botão
 ### en

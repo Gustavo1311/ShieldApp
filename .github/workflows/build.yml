@@ -70,6 +70,8 @@ jobs:
           KEYSTORE_B64: ${{ secrets.SHIELD_KEYSTORE_B64 }}
           SPI_KEY: ${{ secrets.SHIELD_SPI_KEY }}
           SHIELD_KEYSTORE_PASS: ${{ secrets.SHIELD_KEYSTORE_PASS }}
+          # the "secret" of the app of Email registered in Google: goes in the package app-mail, never in the code
+          SHIELD_GOOGLE_OAUTH_SECRET: ${{ secrets.GOOGLE_OAUTH_SECRET }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/shield.p12"
