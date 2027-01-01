@@ -1542,6 +1542,8 @@ adb("shell", f"echo x >> {DATA}/rootfs/usr/lib/apps/calculator.dex", check=True)
 app("Calculadora")
 find("Aplicativo recusado")
 tap("Fechar")
+time.sleep(1)
+need(not on_screen("Abrindo Calculadora"), "the screen of the icon stayed after the app was refused")
 step("tampered code is refused")
 
 # ---------- parts of the system ----------
