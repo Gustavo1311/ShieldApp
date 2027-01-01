@@ -3278,7 +3278,11 @@ open("/tmp/do-shield.txt", "w").write("veio-do-shield\n")
 put("/tmp/do-shield.txt", f"{DATA}/rootfs/home/ana/Documentos/do-shield.txt")
 app("Transferência")
 find("Armazenamentos", 30)
-need(len([n for n in nodes() if match(n, "Shield OS")]) == 2 and len([n for n in nodes() if match(n, "Android")]) == 2, "the two columns do not both list Android and Shield OS")
+def columns_with(t):  # the rows of the two columns that show it (a row and its text are two nodes)
+    return {int(re.findall(r"\d+", n.get("bounds"))[0]) < 540 for n in nodes() if match(n, t)}
+
+
+need(columns_with("Shield OS") == {True, False} and columns_with("Android") == {True, False}, "the two columns do not both list Android and Shield OS")
 need(on_screen("Sistema"), "the administrator does not see Sistema")
 shot("transfer-inicio")
 tap("Android")
