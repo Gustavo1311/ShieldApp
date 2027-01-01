@@ -95,6 +95,7 @@ def step(s):
 
 
 def unlock(password):
+    files_dialog(3)  # after an update of the APK it comes once, over the lock screen
     find("Deslize para cima para desbloquear")
     swipe(500, 1500, 500, 600)
     write("Senha", password)
@@ -436,15 +437,24 @@ def permissions(*refuse):
         asked.append(kind)
         time.sleep(1)
     need(len(asked) == 3, f"permissions asked: {asked}")
-    # then, once, the access to the files of Android (Transferência), unless it is already given: not now,
-    # the test gives it by appops when it needs it
-    end = time.time() + 10
-    while time.time() < end:
-        if on_screen("Acesso aos arquivos"):
+    files_dialog(10)
+
+
+def files_dialog(wait=0):
+    """The dialog of Android that asks, once (and once after an update), for the access to the files
+    (Transferência): not now, the test gives it by appops when it needs it."""
+    end = time.time() + wait
+    while True:
+        ns = nodes()
+        if any(match(n, "Acesso aos arquivos") for n in ns):
             shot("permission-files")
-            need(on_screen("Permitir"), "the dialog of the files has no Permitir")
-            tap("Agora não")
-            break
+            b = next((n for n in ns if (n.get("text") or "").lower() == "agora não"), None)
+            need(b is not None and any((n.get("text") or "").lower() == "permitir" for n in ns), "the dialog of the files has no Permitir or Agora não")
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", b.get("bounds")))
+            adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+            time.sleep(1)
+            return True
+        if time.time() >= end: return False
         time.sleep(1)
 
 
