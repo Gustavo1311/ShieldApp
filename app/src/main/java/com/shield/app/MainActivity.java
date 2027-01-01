@@ -52,7 +52,7 @@ import java.util.function.Function;
 
 /** Installs and starts Shield OS and hosts the graphical interface. */
 public final class MainActivity extends Activity implements Platform, Hal.PermissionRequester {
-    private static final int REQ_FILE = 41, REQ_PERMS = 42, REQ_IMPORT = 43, REQ_EXPORT = 44, REQ_USB = 45;
+    private static final int REQ_FILE = 41, REQ_PERMS = 42, REQ_IMPORT = 43, REQ_EXPORT = 44, REQ_USB = 45, REQ_STORAGE = 46;
     /** Tests only (debug variant): pretends a USB device came or went. */
     private static final String TEST_USB = "com.shield.app.TEST_USB", TEST_UPDATE = "com.shield.app.TEST_UPDATE", TEST_DRIVE = "com.shield.app.TEST_DRIVE";
     private static final int MAX_IMPORT = 32 * 1024 * 1024;
@@ -793,6 +793,215 @@ public final class MainActivity extends Activity implements Platform, Hal.Permis
         return getContentResolver().insert(base, v);
     }
 
+    // ---------------- the internal storage of Android (Shield Transfer) ----------------
+
+    private Consumer<Boolean> storageAsked;
+
+    @Override
+    public boolean androidAllowed() {
+        if (Build.VERSION.SDK_INT >= 30) return android.os.Environment.isExternalStorageManager();
+        return checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override
+    public void androidAsk(Consumer<Boolean> ok) {
+        if (androidAllowed()) {
+            ok.accept(true);
+            return;
+        }
+        storageAsked = ok;
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
+            } catch (RuntimeException e) {  // some phones only have the list of all the apps
+                try {
+                    startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                } catch (RuntimeException e2) {
+                    storageAsked = null;
+                    ok.accept(false);
+                }
+            }
+        } else requestPermissions(new String[] {Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE);
+    }
+
+    private void storageAnswered() {
+        Consumer<Boolean> ok = storageAsked;
+        if (ok == null) return;
+        storageAsked = null;
+        ok.accept(androidAllowed());
+    }
+
+    @Override
+    public String androidRoot() {
+        return androidAllowed() ? android.os.Environment.getExternalStorageDirectory().getAbsolutePath() : null;
+    }
+
+    @Override
+    public long[] androidSpace() {
+        File r = android.os.Environment.getExternalStorageDirectory();
+        return new long[] {r.getTotalSpace(), r.getUsableSpace()};
+    }
+
+    /** Only inside the internal storage: nothing of the app itself nor of the system. */
+    private File inStorage(String path) throws IOException {
+        File root = android.os.Environment.getExternalStorageDirectory().getCanonicalFile(), f = new File(path).getCanonicalFile();
+        if (!f.getPath().equals(root.getPath()) && !f.getPath().startsWith(root.getPath() + "/")) throw new IOException(T.t("fora do armazenamento interno"));
+        return f;
+    }
+
+    @Override
+    public List<String[]> androidList(String path) {
+        if (!androidAllowed()) return null;
+        try {
+            File[] all = inStorage(path).listFiles();
+            if (all == null) return null;
+            List<String[]> out = new ArrayList<>();
+            for (File f : all)
+                out.add(new String[] {f.getName(), f.isDirectory() ? "d" : "f", String.valueOf(f.isDirectory() ? 0 : f.length()), String.valueOf(f.lastModified())});
+            return out;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static int countFiles(File f) {
+        if (!f.isDirectory()) return 1;
+        int n = 0;
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) n += countFiles(k);
+        return n;
+    }
+
+    @Override
+    public void androidImport(List<String> paths, String folder, java.util.function.BiConsumer<Integer, Integer> progress,
+                              java.util.function.BooleanSupplier cancel, Consumer<String> done) {
+        new Thread(() -> {
+            String error = null;
+            try {
+                List<File> from = new ArrayList<>();
+                int total = 0;
+                for (String p : paths) {
+                    File f = inStorage(p);
+                    from.add(f);
+                    total += countFiles(f);
+                }
+                int[] count = {0};
+                for (File f : from) {
+                    if (cancel.getAsBoolean()) break;
+                    importOne(f, folder, count, total, progress, cancel);
+                }
+            } catch (Exception e) {
+                error = e.getMessage() == null ? e.toString() : e.getMessage();
+            }
+            String err = error;
+            ui.post(() -> done.accept(err));
+        }, "android-importar").start();
+    }
+
+    private void importOne(File f, String folder, int[] count, int total, java.util.function.BiConsumer<Integer, Integer> progress,
+                           java.util.function.BooleanSupplier cancel) throws IOException {
+        if (cancel.getAsBoolean()) return;
+        if (f.isDirectory()) {
+            String to = Media.unused(folder, f.getName());
+            Session.Result r = Session.now("run", "", "mkdir", "-p", "--", to);
+            if (!r.ok()) throw new IOException(r.error());
+            File[] kids = f.listFiles();
+            if (kids != null) for (File k : kids) importOne(k, to, count, total, progress, cancel);
+            return;
+        }
+        String path = Media.unused(folder, f.getName());
+        try (InputStream in = new java.io.FileInputStream(f);
+             OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(Session.open(path, true))) {
+            copy(in, out);
+        } catch (IOException e) {
+            Session.now("run", "", "rm", "-f", "--", path);
+            throw e;
+        }
+        count[0]++;
+        int n = count[0];
+        ui.post(() -> progress.accept(n, total));
+    }
+
+    @Override
+    public void androidExport(List<String> paths, String folder, java.util.function.BiConsumer<Integer, Integer> progress,
+                              java.util.function.BooleanSupplier cancel, Consumer<String> done) {
+        new Thread(() -> {
+            String error = null;
+            try {
+                File to = inStorage(folder);
+                int total = 0;
+                for (String p : paths) total += countShield(p);
+                int[] count = {0};
+                for (String p : paths) {
+                    if (cancel.getAsBoolean()) break;
+                    exportOne(p, to, count, total, progress, cancel);
+                }
+            } catch (Exception e) {
+                error = e.getMessage() == null ? e.toString() : e.getMessage();
+            }
+            String err = error;
+            ui.post(() -> done.accept(err));
+        }, "android-exportar").start();
+    }
+
+    /** A folder of Shield OS: its rows (name, type, size, modified, mode); null for a file. */
+    private static List<String[]> shieldDir(String path) {
+        Session.Result r = Session.now("ls", path);
+        return r.ok() ? r.rows(5) : null;
+    }
+
+    private static int countShield(String path) {
+        List<String[]> kids = shieldDir(path);
+        if (kids == null) return 1;
+        int n = 0;
+        for (String[] k : kids) if (!k[1].equals("c")) n += k[1].equals("d") ? countShield(path + "/" + k[0]) : 1;
+        return n;
+    }
+
+    private static File unusedFile(File dir, String name) {
+        File f = new File(dir, name);
+        int dot = name.lastIndexOf('.'), i = 1;
+        String stem = dot > 0 ? name.substring(0, dot) : name, ext = dot > 0 ? name.substring(dot) : "";
+        while (f.exists()) f = new File(dir, stem + " (" + i++ + ")" + ext);
+        return f;
+    }
+
+    private void exportOne(String path, File dir, int[] count, int total, java.util.function.BiConsumer<Integer, Integer> progress,
+                           java.util.function.BooleanSupplier cancel) throws IOException {
+        if (cancel.getAsBoolean()) return;
+        String name = path.substring(path.lastIndexOf('/') + 1);
+        List<String[]> kids = shieldDir(path);
+        if (kids != null) {
+            File to = unusedFile(dir, name);
+            if (!to.mkdirs()) throw new IOException(T.t("não foi possível criar %s", to.getName()));
+            for (String[] k : kids) if (!k[1].equals("c")) exportOne(path + "/" + k[0], to, count, total, progress, cancel);
+            return;
+        }
+        File to = unusedFile(dir, name);
+        try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(Session.open(path, false)); OutputStream out = new java.io.FileOutputStream(to)) {
+            copy(in, out);
+        } catch (IOException e) {
+            to.delete();
+            throw e;
+        }
+        android.media.MediaScannerConnection.scanFile(this, new String[] {to.getPath()}, null, null);  // shows up in the Gallery of Android
+        count[0]++;
+        int n = count[0];
+        ui.post(() -> progress.accept(n, total));
+    }
+
+    @Override
+    public String usbMkdir(String tree, String doc, String name) {
+        try {
+            Uri t = Uri.parse(tree);
+            Uri parent = DocumentsContract.buildDocumentUriUsingTree(t, doc != null ? doc : DocumentsContract.getTreeDocumentId(t));
+            Uri made = DocumentsContract.createDocument(getContentResolver(), parent, DocumentsContract.Document.MIME_TYPE_DIR, name);
+            return made == null ? null : DocumentsContract.getDocumentId(made);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     // ---------------- life cycle ----------------
 
     @Override
@@ -805,6 +1014,7 @@ public final class MainActivity extends Activity implements Platform, Hal.Permis
     protected void onResume() {
         super.onResume();
         shell.away(false);
+        storageAnswered();  // back from the screen of Android where "Acesso a todos os arquivos" is turned on
     }
 
     @Override
@@ -837,6 +1047,10 @@ public final class MainActivity extends Activity implements Platform, Hal.Permis
 
     @Override
     public void onRequestPermissionsResult(int req, String[] names, int[] results) {
+        if (req == REQ_STORAGE) {
+            storageAnswered();
+            return;
+        }
         android.content.SharedPreferences.Editor e = granted().edit();
         for (int i = 0; i < names.length; i++) e.putBoolean(names[i], results[i] == PackageManager.PERMISSION_GRANTED);
         e.apply();

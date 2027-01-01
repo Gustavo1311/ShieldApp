@@ -28,6 +28,28 @@ public interface Platform {
     /** Copies files of Shield OS to a folder of the drive (doc null: the top). */
     void usbExport(String tree, String doc, List<String> paths, Runnable done);
 
+    // ---- the internal storage of Android (Shield Transfer): with "Acesso a todos os arquivos" ----
+
+    /** True when Shield App may read and write the whole internal storage of Android. */
+    default boolean androidAllowed() { return false; }
+    /** Asks Android for it (its screen of the permission); ok receives whether it was given. */
+    default void androidAsk(Consumer<Boolean> ok) { ok.accept(false); }
+    /** The top of the internal storage (/storage/emulated/0), or null when this app cannot reach it. */
+    default String androidRoot() { return null; }
+    /** Total and free bytes of the internal storage. */
+    default long[] androidSpace() { return new long[] {0, 0}; }
+    /** Files of a folder of Android: name, "d" or "f", size, modified (ms); null when it failed. */
+    default List<String[]> androidList(String path) { return null; }
+    /** Copies files and folders (whole) of Android into a folder of Shield OS. progress: done, total files; cancel
+     * stops between files; done gets null or the error. */
+    default void androidImport(List<String> paths, String folder, java.util.function.BiConsumer<Integer, Integer> progress,
+                               java.util.function.BooleanSupplier cancel, Consumer<String> done) { done.accept("indisponível"); }
+    /** Copies files and folders (whole) of Shield OS into a folder of Android. */
+    default void androidExport(List<String> paths, String folder, java.util.function.BiConsumer<Integer, Integer> progress,
+                               java.util.function.BooleanSupplier cancel, Consumer<String> done) { done.accept("indisponível"); }
+    /** Creates a folder inside a folder of a drive (doc null: the top); its id, or null. Runs outside the screen thread. */
+    default String usbMkdir(String tree, String doc, String name) { return null; }
+
     /** Restarts now: what "recuperacao" opens the recovery of Shield Boot; "" forces it (the side buttons). */
     default void restartTo(String what) {}
 
