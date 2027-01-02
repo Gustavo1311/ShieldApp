@@ -95,6 +95,7 @@ def step(s):
 
 
 def unlock(password):
+    files_dialog(3)  # after an update of the APK it comes once, over the lock screen
     find("Deslize para cima para desbloquear")
     swipe(500, 1500, 500, 600)
     write("Senha", password)
@@ -436,6 +437,25 @@ def permissions(*refuse):
         asked.append(kind)
         time.sleep(1)
     need(len(asked) == 3, f"permissions asked: {asked}")
+    files_dialog(10)
+
+
+def files_dialog(wait=0):
+    """The dialog of Android that asks, once (and once after an update), for the access to the files
+    (Transferência): not now, the test gives it by appops when it needs it."""
+    end = time.time() + wait
+    while True:
+        ns = nodes()
+        if any(match(n, "Acesso aos arquivos") for n in ns):
+            shot("permission-files")
+            b = next((n for n in ns if (n.get("text") or "").lower() == "agora não"), None)
+            need(b is not None and any((n.get("text") or "").lower() == "permitir" for n in ns), "the dialog of the files has no Permitir or Agora não")
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", b.get("bounds")))
+            adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+            time.sleep(1)
+            return True
+        if time.time() >= end: return False
+        time.sleep(1)
 
 
 def refused(what, act):
@@ -1427,7 +1447,15 @@ need(not on_screen("Suas pastas"), "Back went to the start of Files")
 app("Monitor")
 find("Recursos")
 shot("monitor")
-app("Calculadora")
+home()
+tap(MENU)
+x1, y1, x2, y2 = map(int, re.findall(r"\d+", find("Calculadora").get("bounds")))
+adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+grab = subprocess.Popen(["adb", "exec-out", "screencap", "-p"], stdout=open(f"{shots}/abrindo-calculadora.png", "wb"))
+seen = on_screen("Abrindo Calculadora")  # the icon before the app: 300 ms at least, a dump may come later
+grab.wait()
+print("splash of the Calculator " + ("seen" if seen else "not caught (too fast for uiautomator)"))
+find("=")
 for k in ["7", "×", "6", "="]:
     tap(k)
 find("42")
@@ -1514,6 +1542,8 @@ adb("shell", f"echo x >> {DATA}/rootfs/usr/lib/apps/calculator.dex", check=True)
 app("Calculadora")
 find("Aplicativo recusado")
 tap("Fechar")
+time.sleep(1)
+need(not on_screen("Abrindo Calculadora"), "the screen of the icon stayed after the app was refused")
 step("tampered code is refused")
 
 # ---------- parts of the system ----------
@@ -2549,6 +2579,10 @@ tap("Contas")
 tap("Apagar bia")
 tap("Apagar")
 find("Confirme sua senha")  # always asks, even if confirmed recently
+cx, cy = center("Cancelar")
+ox, oy = center("Confirmar")
+need(abs(cy - oy) < 10 and cx < ox, f"Cancelar and Confirmar are not side by side, Cancelar on the left: {cx},{cy} {ox},{oy}")
+shot("senha-botoes")
 confirm_password()
 time.sleep(3)
 need(not on_screen("bia"), "account was not deleted")
@@ -3285,25 +3319,40 @@ def columns_with(t):  # the rows of the two columns that show it (a row and its 
 need(columns_with("Shield OS") == {True, False} and columns_with("Android") == {True, False}, "the two columns do not both list Android and Shield OS")
 need(on_screen("Sistema"), "the administrator does not see Sistema")
 shot("transfer-inicio")
+need(on_screen("Transferência") and not on_screen("Shield Transfer"), "the title is not Transferência")
+need(not on_screen("Copiar para a direita") and not on_screen("Copiar para a esquerda"), "the arrows are still there")
 tap("Android")
 tap("Download", 30)
-tap("do-android.txt", 30)
-find("1 marcados")
+find("do-android.txt", 30)
 tap("Shield OS")
 tap("Documentos", 30)
+find("do-shield.txt", 30)
+hx, hy = center("Ajustar a largura das colunas")
+need(abs(hx - 540) < 40, f"the columns are not the same width with Android open: the handle is at {hx}")
 shot("transfer-colunas")
-tap("Copiar para a direita")
-need(exists("/home/ana/Documentos/do-android.txt"), "the file of Android did not come to Shield OS")
+
+
+def drag(name, x, y):  # a long press on the row, then it goes to (x, y): the copy of Android's drag and drop
+    fx, fy = center(name)
+    adb("shell", "input", "draganddrop", str(fx), str(fy), str(x), str(y), "1500")
+    time.sleep(1)
+
+
+drag("do-android.txt", 810, 1700)  # onto the right column, Documentos open in it
+need(exists("/home/ana/Documentos/do-android.txt"), "the dragged file of Android did not come to Shield OS")
 need(b"veio-do-android" in adb("shell", f"cat {DATA}/rootfs/home/ana/Documentos/do-android.txt"), "the file of Android came changed")
-tap("do-shield.txt", 30)
-tap("Copiar para a esquerda")
+drag("do-shield.txt", 270, 1700)  # and back onto the left column, Download open in it
 end = time.time() + 40
 while time.time() < end and b"veio-do-shield" not in adb("shell", "cat /sdcard/Download/do-shield.txt 2>/dev/null"):
     time.sleep(1)
-need(b"veio-do-shield" in adb("shell", "cat /sdcard/Download/do-shield.txt 2>/dev/null"), "the file of Shield OS did not go to Android")
+need(b"veio-do-shield" in adb("shell", "cat /sdcard/Download/do-shield.txt 2>/dev/null"), "the dragged file of Shield OS did not go to Android")
 shot("transfer-copiado")
+swipe(hx, hy, hx + 200, hy)  # the handle in the middle: the left column gets wider
+nx, _ = center("Ajustar a largura das colunas")
+need(nx > hx + 100, f"the handle did not move: {hx} -> {nx}")
+shot("transfer-alca")
 home()
-step("Shield Transfer: Android and Shield OS side by side; a file copied each way")
+step("Transferência: Android and Shield OS side by side, a file dragged each way, the handle between the columns")
 
 # ---------- Ajustes > Sobre > Restaurar: what goes, a backup first, the password, and the system starts again ----------
 # without being downloaded (the system stays; accounts, files and programs of the people go, the backups are kept)

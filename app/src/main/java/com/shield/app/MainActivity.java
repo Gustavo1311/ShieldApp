@@ -1039,7 +1039,10 @@ public final class MainActivity extends Activity implements Platform, Hal.Permis
 
     /** Asked once, when the app opens for the first time. */
     private void askPermissions() {
-        if (granted().getBoolean("asked", false)) return;
+        if (granted().getBoolean("asked", false)) {
+            askFiles();  // installed before this question existed: asked once after the update
+            return;
+        }
         granted().edit().putBoolean("asked", true).apply();
         requestPermissions(new String[] {Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO,
                 Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_PERMS);
@@ -1054,6 +1057,20 @@ public final class MainActivity extends Activity implements Platform, Hal.Permis
         android.content.SharedPreferences.Editor e = granted().edit();
         for (int i = 0; i < names.length; i++) e.putBoolean(names[i], results[i] == PackageManager.PERMISSION_GRANTED);
         e.apply();
+        askFiles();
+    }
+
+    /** Once (at the first start, or once after an update): the access to all the files, for Transferência. */
+    private void askFiles() {
+        if (granted().getBoolean("asked_files", false) || isFinishing()) return;
+        granted().edit().putBoolean("asked_files", true).apply();
+        if (androidAllowed()) return;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(T.t("Acesso aos arquivos"))
+                .setMessage(T.t("O Shield App precisa de acesso a todos os arquivos para copiar entre o Android e o Shield OS (Transferência)."))
+                .setNegativeButton(T.t("Agora não"), null)
+                .setPositiveButton(T.t("Permitir"), (d, w) -> androidAsk(ok -> {}))
+                .show();
     }
 
     @Override
